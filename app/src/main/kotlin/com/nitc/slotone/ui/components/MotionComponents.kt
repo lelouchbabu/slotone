@@ -1,6 +1,11 @@
 package com.nitc.slotone.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -110,7 +115,7 @@ fun BrandMark(size: Dp = 26.dp) {
 
         // Top-left active Slot 1 tile (Cobalt)
         drawRoundRect(
-            color = SlotOneColors.Accent,
+            color = Color(0xFF2563EB),
             topLeft = Offset(0f, 0f),
             size = Size(tileW, tileH),
             cornerRadius = r,
@@ -138,7 +143,7 @@ fun BrandMark(size: Dp = 26.dp) {
 
         // Top-right tile (Ink)
         drawRoundRect(
-            color = SlotOneColors.InkPrimary,
+            color = Color(0xFF0F172A),
             topLeft = Offset(tileW + gap, 0f),
             size = Size(tileW, tileH),
             cornerRadius = r,
@@ -152,7 +157,7 @@ fun BrandMark(size: Dp = 26.dp) {
         )
         // Bottom-right tile (Ink)
         drawRoundRect(
-            color = SlotOneColors.InkPrimary,
+            color = Color(0xFF0F172A),
             topLeft = Offset(tileW + gap, tileH + gap),
             size = Size(tileW, tileH),
             cornerRadius = r,
@@ -273,7 +278,7 @@ private data class NavTabMeta(
 private val NAV_TABS = listOf(
     NavTabMeta(NavTab.TODAY, Icons.Rounded.Today, "Today"),
     NavTabMeta(NavTab.TASKS, Icons.Rounded.TaskAlt, "Tasks"),
-    NavTabMeta(NavTab.TIMETABLE, Icons.Rounded.GridView, "Sheet"),
+    NavTabMeta(NavTab.TIMETABLE, Icons.Rounded.GridView, "Week"),
     NavTabMeta(NavTab.CALENDAR, Icons.Rounded.CalendarMonth, "Calendar"),
     NavTabMeta(NavTab.ATTENDANCE, Icons.AutoMirrored.Rounded.FactCheck, "Stats"),
 )
@@ -309,14 +314,14 @@ fun FloatingBottomDock(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(60.dp)
+                .height(66.dp)
                 .shadow(
-                    elevation = 10.dp,
-                    shape = RoundedCornerShape(30.dp),
+                    elevation = if (SlotOneColors.dark) 0.dp else 10.dp,
+                    shape = RoundedCornerShape(25.dp),
                     ambientColor = Color(0xFF0F172A).copy(alpha = 0.08f),
                     spotColor = Color(0xFF0F172A).copy(alpha = 0.12f),
                 ),
-            shape = RoundedCornerShape(30.dp),
+            shape = RoundedCornerShape(25.dp),
             color = SlotOneColors.Surface,
             border = BorderStroke(0.75.dp, SlotOneColors.Hairline),
         ) {
@@ -340,8 +345,8 @@ fun FloatingBottomDock(
                         .offset(x = indicatorOffset)
                         .width(slotWidth)
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(26.dp))
-                        .background(SlotOneColors.InkPrimary),
+                        .clip(RoundedCornerShape(21.dp))
+                        .background(if (SlotOneColors.dark) SlotOneColors.SurfaceMuted else SlotOneColors.AccentSoft),
                 )
 
                 Row(
@@ -351,7 +356,12 @@ fun FloatingBottomDock(
                     NAV_TABS.forEach { item ->
                         val selected = item.tab == activeTab
                         val tint by animateColorAsState(
-                            targetValue = if (selected) Color.White else SlotOneColors.InkMuted,
+                            targetValue = when {
+                                SlotOneColors.dark && selected -> SlotOneColors.InkPrimary
+                                SlotOneColors.dark -> SlotOneColors.InkMuted
+                                selected -> SlotOneColors.Accent
+                                else -> SlotOneColors.InkSecondary
+                            },
                             label = "dockTint",
                         )
 
@@ -359,7 +369,8 @@ fun FloatingBottomDock(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
-                                .clip(RoundedCornerShape(26.dp))
+                                .clip(RoundedCornerShape(21.dp))
+                                .semantics { this.selected = selected }
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
@@ -374,15 +385,15 @@ fun FloatingBottomDock(
                         ) {
                             Icon(
                                 imageVector = item.icon,
-                                contentDescription = item.label,
+                                contentDescription = null,
                                 tint = tint,
-                                modifier = Modifier.size(19.dp),
+                                modifier = Modifier.size(22.dp),
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = item.label,
                                 color = tint,
-                                fontSize = 9.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                 maxLines = 1,
                             )
@@ -400,54 +411,52 @@ fun AnimatedToastOverlay(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    AnimatedVisibility(
-        visible = toast != null,
-        enter = slideInVertically(initialOffsetY = { it / 2 }) + fadeIn(),
-        exit = slideOutVertically(targetOffsetY = { it / 2 }) + fadeOut(),
+    AnimatedContent(
+        targetState = toast,
+        transitionSpec = {
+            (slideInVertically { it / 3 } + fadeIn()) togetherWith
+                (slideOutVertically { it / 4 } + fadeOut())
+        },
+        label = "Confirmation",
         modifier = modifier,
-    ) {
-        if (toast != null) {
-            val (icon, tint) = when (toast.tone) {
-                ToastTone.SUCCESS -> Icons.Rounded.CheckCircle to SlotOneColors.Safe
-                ToastTone.CANCEL -> Icons.Rounded.ErrorOutline to SlotOneColors.Danger
-                ToastTone.EXTRA -> Icons.Rounded.AutoAwesome to SlotOneColors.Accent
-                ToastTone.NEUTRAL -> Icons.Rounded.DateRange to SlotOneColors.InkSecondary
+    ) { message ->
+        if (message != null) {
+            val (icon, tint, bg) = when (message.tone) {
+                ToastTone.SUCCESS -> Triple(Icons.Rounded.CheckCircle, SlotOneColors.Safe, SlotOneColors.SafeSoft)
+                ToastTone.CANCEL -> Triple(Icons.Rounded.ErrorOutline, SlotOneColors.Danger, SlotOneColors.DangerSoft)
+                ToastTone.EXTRA -> Triple(Icons.Rounded.CalendarMonth, SlotOneColors.Accent, SlotOneColors.AccentSoft)
+                ToastTone.NEUTRAL -> Triple(Icons.Rounded.DateRange, SlotOneColors.InkSecondary, SlotOneColors.SurfaceMuted)
             }
-
             Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp)
-                    .shadow(10.dp, RoundedCornerShape(18.dp)),
-                shape = RoundedCornerShape(18.dp),
-                color = SlotOneColors.InkPrimary,
+                modifier = Modifier.padding(horizontal = 18.dp).fillMaxWidth()
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+                shape = RoundedCornerShape(20.dp),
+                color = SlotOneColors.Surface,
+                shadowElevation = 8.dp,
+                border = BorderStroke(1.dp, SlotOneColors.HairlineStrong),
             ) {
                 Row(
-                    modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 11.dp, bottom = 11.dp),
+                    modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = toast.title,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = toast.body,
-                            fontSize = 11.5.sp,
-                            color = Color(0xFFCBD5E1),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            lineHeight = 15.sp,
-                        )
+                    Box(Modifier.size(36.dp).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
+                        Icon(icon, null, tint = tint, modifier = Modifier.size(21.dp))
                     }
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(30.dp)) {
-                        Icon(Icons.Rounded.Close, "Dismiss", tint = Color(0xFF94A3B8), modifier = Modifier.size(15.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(message.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                            color = SlotOneColors.InkPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(message.body, fontSize = 12.sp, color = SlotOneColors.InkSecondary,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 16.sp)
+                    }
+                    if (message.undo != null) {
+                        androidx.compose.material3.TextButton(onClick = { onDismiss(); message.undo.invoke() }) {
+                            Text("Undo", color = SlotOneColors.Accent, fontWeight = FontWeight.SemiBold)
+                        }
+                    } else {
+                        IconButton(onClick = onDismiss) {
+                            Icon(Icons.Rounded.Close, "Dismiss", tint = SlotOneColors.InkSecondary, modifier = Modifier.size(18.dp))
+                        }
                     }
                 }
             }

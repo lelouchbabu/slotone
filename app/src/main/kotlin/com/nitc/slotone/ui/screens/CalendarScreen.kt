@@ -89,7 +89,8 @@ fun CalendarScreen(
     onJumpToDate: (String) -> Unit,
     onEditCalendarDay: (AcademicDayInfo) -> Unit,
 ) {
-    val todayIso = remember { TimetableEngine.todayIso() }
+    val clock = com.nitc.slotone.ui.components.currentMinute()
+    val todayIso = clock.toLocalDate().toString()
     val todayDate = remember(todayIso) { LocalDate.parse(todayIso) }
     val scope = rememberCoroutineScope()
 
@@ -112,6 +113,14 @@ fun CalendarScreen(
 
     val monthIdx = monthPagerState.currentPage
     val currentMonth = NitcAcademicCalendar.CALENDAR_MONTHS[monthIdx]
+    androidx.compose.runtime.LaunchedEffect(monthPagerState.settledPage) {
+        val month = NitcAcademicCalendar.CALENDAR_MONTHS[monthPagerState.settledPage]
+        val selected = LocalDate.parse(selectedDateIso)
+        if (YearMonth.from(selected) != month) {
+            selectedDateIso = if (YearMonth.from(todayDate) == month) todayIso
+                else month.atDay(selected.dayOfMonth.coerceAtMost(month.lengthOfMonth())).toString()
+        }
+    }
     val selectedDayInfo = remember(selectedDateIso, calendarOverrides, respectAcademicCalendar) {
         NitcAcademicCalendar.resolveDay(selectedDateIso, calendarOverrides, respectAcademicCalendar)
     }
@@ -154,7 +163,7 @@ fun CalendarScreen(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "NITC WINTER 2026–27 · SWIPE MONTHS",
+                        text = "WINTER SEMESTER 2026–27",
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.7.sp,
@@ -172,7 +181,7 @@ fun CalendarScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(40.dp)
                             .clip(CircleShape)
                             .bounceClick(
                                 enabled = monthIdx > 0,
@@ -189,7 +198,7 @@ fun CalendarScreen(
                     }
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(40.dp)
                             .clip(CircleShape)
                             .bounceClick(
                                 enabled = monthIdx < NitcAcademicCalendar.CALENDAR_MONTHS.lastIndex,
@@ -223,7 +232,7 @@ fun CalendarScreen(
                 NitcAcademicCalendar.CALENDAR_MONTHS.forEachIndexed { idx, ym ->
                     val active = idx == monthIdx
                     val bg by animateColorAsState(
-                        if (active) SlotOneColors.InkPrimary else Color.Transparent,
+                        if (active) SlotOneColors.Action else Color.Transparent,
                         label = "mBg",
                     )
                     Box(
@@ -232,14 +241,14 @@ fun CalendarScreen(
                             .clip(CircleShape)
                             .background(bg)
                             .clickable { scope.launch { monthPagerState.animateScrollToPage(idx) } }
-                            .padding(vertical = 6.dp),
+                            .padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = ym.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH),
                             fontSize = 10.5.sp,
                             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                            color = if (active) Color.White else SlotOneColors.InkMuted,
+                            color = if (active) SlotOneColors.OnAction else SlotOneColors.InkMuted,
                             maxLines = 1,
                         )
                     }
@@ -252,7 +261,7 @@ fun CalendarScreen(
             HorizontalPager(
                 state = monthPagerState,
                 contentPadding = PaddingValues(horizontal = 18.dp),
-                pageSpacing = 12.dp,
+                pageSpacing = 20.dp,
                 beyondViewportPageCount = 0,
                 modifier = Modifier.fillMaxWidth(),
             ) { page ->
@@ -405,7 +414,7 @@ fun CalendarScreen(
                                     .weight(1f)
                                     .bounceClick(onClick = { onJumpToDate(info.date) }),
                                 shape = RoundedCornerShape(14.dp),
-                                color = SlotOneColors.InkPrimary,
+                                color = SlotOneColors.Action,
                             ) {
                                 Row(
                                     modifier = Modifier.padding(vertical = 10.dp),
@@ -420,10 +429,10 @@ fun CalendarScreen(
                                         },
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = Color.White,
+                                        color = SlotOneColors.OnAction,
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = SlotOneColors.OnAction, modifier = Modifier.size(14.dp))
                                 }
                             }
 
@@ -541,12 +550,12 @@ private fun BorderlessDayCell(
     val tone = info.kind.tone(isSwap = info.isTimetableSwap)
 
     val bg = when {
-        isSelected -> SlotOneColors.InkPrimary
+        isSelected -> SlotOneColors.Action
         isSpecial -> tone.bg
         else -> Color.Transparent
     }
     val textColor = when {
-        isSelected -> Color.White
+        isSelected -> SlotOneColors.OnAction
         isSpecial -> tone.fg
         isToday -> SlotOneColors.Accent
         info.kind == AcademicDayKind.WEEKEND || info.kind == AcademicDayKind.BREAK -> SlotOneColors.InkMuted.copy(alpha = 0.7f)
@@ -578,7 +587,7 @@ private fun BorderlessDayCell(
                     fontSize = 6.5.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.ExtraBold,
-                    color = if (isSelected) Color(0xFF93C5FD) else SlotOneColors.Accent,
+                    color = if (isSelected) SlotOneColors.OnAction.copy(alpha = .8f) else SlotOneColors.Accent,
                     lineHeight = 7.sp,
                 )
             } else if (isSpecial) {
@@ -587,7 +596,7 @@ private fun BorderlessDayCell(
                         .padding(top = 2.dp)
                         .size(3.5.dp)
                         .clip(CircleShape)
-                        .background(if (isSelected) Color.White else tone.dot),
+                        .background(if (isSelected) SlotOneColors.OnAction else tone.dot),
                 )
             }
         }

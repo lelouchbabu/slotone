@@ -76,6 +76,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nitc.slotone.data.NitcSlots
 import com.nitc.slotone.engine.TimetableEngine
+import com.nitc.slotone.engine.TaskTimes
+import com.nitc.slotone.background.DeviceUpdates
+import android.os.Build
+import android.provider.Settings
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import java.time.LocalTime
 import com.nitc.slotone.model.StudentTask
 import com.nitc.slotone.model.Subject
 import com.nitc.slotone.model.TaskCategory
@@ -115,12 +125,14 @@ fun TasksScreen(
         subjectId: String?,
         category: TaskCategory,
         priority: TaskPriority,
+        reminderMinutesBefore: Int?,
     ) -> Unit,
     onToggleTask: (String) -> Unit,
     onDeleteTask: (String) -> Unit,
     onClearCompleted: () -> Unit,
 ) {
-    val todayIso = remember { TimetableEngine.todayIso() }
+    val clock = com.nitc.slotone.ui.components.currentMinute()
+    val todayIso = clock.toLocalDate().toString()
     val todayDate = remember(todayIso) { LocalDate.parse(todayIso) }
     val subjectById = remember(subjects) { subjects.associateBy { it.id } }
 
@@ -136,15 +148,15 @@ fun TasksScreen(
         tasks.filter { it.completed }.sortedByDescending { it.completedAt ?: it.createdAt }
     }
 
-    val overdueTasks = remember(openTasks, todayIso) {
+    val overdueTasks = remember(openTasks, clock) {
         openTasks
-            .filter { it.dueDate != null && it.dueDate < todayIso }
-            .sortedWith(compareBy<StudentTask> { it.dueDate }.thenByDescending { it.priority == TaskPriority.HIGH })
+            .filter { TaskTimes.deadline(it.dueDate, it.dueTime)?.isBefore(clock) == true }
+            .sortedWith(compareBy<StudentTask> { TaskTimes.deadline(it.dueDate, it.dueTime) }.thenByDescending { it.priority == TaskPriority.HIGH })
     }
-    val upcomingDated = remember(openTasks, todayIso) {
+    val upcomingDated = remember(openTasks, clock) {
         openTasks
-            .filter { it.dueDate != null && it.dueDate >= todayIso }
-            .sortedWith(compareBy<StudentTask> { it.dueDate }.thenByDescending { it.priority == TaskPriority.HIGH })
+            .filter { TaskTimes.deadline(it.dueDate, it.dueTime)?.isBefore(clock) == false }
+            .sortedWith(compareBy<StudentTask> { TaskTimes.deadline(it.dueDate, it.dueTime) }.thenByDescending { it.priority == TaskPriority.HIGH })
     }
     val anytimeTasks = remember(openTasks) {
         openTasks
@@ -172,12 +184,11 @@ fun TasksScreen(
                 verticalAlignment = Alignment.Bottom,
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    val deadlineCount = overdueTasks.size + upcomingDated.size
                     Text(
                         text = if (openTasks.isEmpty()) {
-                            "TASKS · ALL CLEAR"
+                            "ALL CLEAR"
                         } else {
-                            "TASKS · ${openTasks.size} OPEN" + if (deadlineCount > 0) " · $deadlineCount DEADLINES" else ""
+                            "${openTasks.size} OPEN" + if (overdueTasks.isNotEmpty()) " · ${overdueTasks.size} OVERDUE" else ""
                         },
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
@@ -195,17 +206,17 @@ fun TasksScreen(
 
                 Surface(
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
                         .clickable {
                             editingTask = null
                             editorOpen = true
                         },
                     shape = CircleShape,
-                    color = SlotOneColors.InkPrimary,
+                    color = SlotOneColors.Action,
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Add, "New detailed task", tint = Color.White, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Rounded.Add, "New detailed task", tint = SlotOneColors.OnAction, modifier = Modifier.size(20.dp))
                     }
                 }
             }
@@ -235,7 +246,7 @@ fun TasksScreen(
                     Box(modifier = Modifier.weight(1f)) {
                         if (quickTitle.isEmpty()) {
                             Text(
-                                text = "Quick task (no deadline needed)...",
+                                text = "Add a quick task…",
                                 fontSize = 13.5.sp,
                                 color = SlotOneColors.InkMuted,
                             )
@@ -263,13 +274,13 @@ fun TasksScreen(
                                 .clip(CircleShape)
                                 .clickable { submitQuickAdd() },
                             shape = CircleShape,
-                            color = SlotOneColors.InkPrimary,
+                            color = SlotOneColors.Action,
                         ) {
                             Text(
                                 text = "Add",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color.White,
+                                color = SlotOneColors.OnAction,
                                 modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
                             )
                         }
@@ -314,19 +325,19 @@ fun TasksScreen(
                         TaskFilter.DONE -> completedTasks.size
                     }
                     val active = filter == f
-                    val bg by animateColorAsState(if (active) SlotOneColors.InkPrimary else SlotOneColors.Surface, label = "tfBg")
-                    val fg by animateColorAsState(if (active) Color.White else SlotOneColors.InkSecondary, label = "tfFg")
+                    val bg by animateColorAsState(if (active) SlotOneColors.Action else SlotOneColors.Surface, label = "tfBg")
+                    val fg by animateColorAsState(if (active) SlotOneColors.OnAction else SlotOneColors.InkSecondary, label = "tfFg")
                     Surface(
                         modifier = Modifier
                             .clip(CircleShape)
                             .clickable { filter = f },
                         shape = CircleShape,
                         color = bg,
-                        border = BorderStroke(0.75.dp, if (active) SlotOneColors.InkPrimary else SlotOneColors.Hairline),
+                        border = BorderStroke(0.75.dp, if (active) SlotOneColors.Action else SlotOneColors.Hairline),
                     ) {
                         Text(
                             text = if (count > 0) "${f.label} · $count" else f.label,
-                            fontSize = 11.5.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                             color = fg,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
@@ -362,7 +373,7 @@ fun TasksScreen(
         if (showUpcoming) {
             item(key = "sec_upcoming") {
                 TaskSectionCard(
-                    title = "Upcoming Deadlines",
+                    title = "Upcoming",
                     titleColor = SlotOneColors.InkPrimary,
                     tasks = upcomingDated,
                     todayDate = todayDate,
@@ -431,7 +442,7 @@ fun TasksScreen(
                             color = SlotOneColors.InkPrimary,
                         )
                         Text(
-                            text = "Jot down assignments, lab records, exam prep, or random to-dos — with or without a deadline.",
+                            text = "Add a quick task or tap + to set a deadline and reminder.",
                             fontSize = 12.5.sp,
                             color = SlotOneColors.InkSecondary,
                             lineHeight = 18.sp,
@@ -525,8 +536,8 @@ fun TasksScreen(
             subjects = subjects,
             todayDate = todayDate,
             onDismiss = { editorOpen = false },
-            onSave = { id, title, notes, dueDate, dueTime, subjectId, category, priority ->
-                onSaveTask(id, title, notes, dueDate, dueTime, subjectId, category, priority)
+            onSave = { id, title, notes, dueDate, dueTime, subjectId, category, priority, reminder ->
+                onSaveTask(id, title, notes, dueDate, dueTime, subjectId, category, priority, reminder)
                 editorOpen = false
             },
             onDelete = { id ->
@@ -584,7 +595,7 @@ private fun TaskItemRow(
     onToggle: () -> Unit,
     onClick: () -> Unit,
 ) {
-    val dueMeta = remember(task.dueDate, todayDate) { formatTaskDueMeta(task.dueDate, todayDate) }
+    val dueMeta = formatTaskDueMeta(task.dueDate, todayDate)
     val pal = subject?.color?.palette()
 
     Row(
@@ -601,7 +612,7 @@ private fun TaskItemRow(
                 .padding(top = 1.dp)
                 .size(22.dp)
                 .clip(CircleShape)
-                .background(if (task.completed) SlotOneColors.Safe else Color.Transparent)
+                .background(if (task.completed) SlotOneColors.SafeButton else Color.Transparent)
                 .border(
                     width = 1.6.dp,
                     color = when {
@@ -669,6 +680,10 @@ private fun TaskItemRow(
                             mono = true,
                         )
                     }
+                    if (task.reminderMinutesBefore != null && !task.completed) {
+                        StatusPill(if (task.reminderMinutesBefore == 0) "At deadline" else "${task.reminderMinutesBefore}m before",
+                            SlotOneColors.AccentSoft, SlotOneColors.Accent)
+                    }
                     if (subject != null && pal != null) {
                         StatusPill(
                             text = NitcSlots.getShortSubjectLabel(subject.name),
@@ -695,6 +710,7 @@ data class TaskDueDisplay(
     val fg: Color,
 )
 
+@Composable
 fun formatTaskDueMeta(dueDateIso: String?, todayDate: LocalDate): TaskDueDisplay? {
     if (dueDateIso.isNullOrBlank()) return null
     val due = runCatching { LocalDate.parse(dueDateIso) }.getOrNull() ?: return null
@@ -724,6 +740,7 @@ private fun TaskEditorSheet(
         subjectId: String?,
         category: TaskCategory,
         priority: TaskPriority,
+        reminderMinutesBefore: Int?,
     ) -> Unit,
     onDelete: (String) -> Unit,
 ) {
@@ -736,6 +753,43 @@ private fun TaskEditorSheet(
     var category by remember(editingTask?.id) { mutableStateOf(editingTask?.category ?: TaskCategory.GENERAL) }
     var priority by remember(editingTask?.id) { mutableStateOf(editingTask?.priority ?: TaskPriority.NORMAL) }
     var datePickerOpen by remember { mutableStateOf(false) }
+    var reminder by remember { mutableStateOf(editingTask?.reminderMinutesBefore) }
+    val context = LocalContext.current
+    var notifications by remember { mutableStateOf(DeviceUpdates.canNotify(context)) }
+    var precise by remember { mutableStateOf(DeviceUpdates.precise(context)) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        notifications = DeviceUpdates.canNotify(context)
+    }
+    LifecycleResumeEffect(context) {
+        notifications = DeviceUpdates.canNotify(context)
+        precise = DeviceUpdates.precise(context)
+        onPauseOrDispose { }
+    }
+    var showTime by remember { mutableStateOf(false) }
+    val time = TaskTimes.parse(dueTime)
+    val now = com.nitc.slotone.ui.components.currentMinute()
+    val alarm = reminder?.let { TaskTimes.deadline(dueDate, dueTime)?.minusMinutes(it.toLong()) }
+    val past = alarm != null && !alarm.isAfter(now) &&
+        (editingTask?.dueDate != dueDate || editingTask?.dueTime != dueTime || editingTask.reminderMinutesBefore != reminder)
+    val valid = title.isNotBlank() && !past
+    if (showTime) {
+        val initial = time ?: LocalTime.now().plusHours(1)
+        val picker = androidx.compose.material3.rememberTimePickerState(initial.hour, initial.minute, true)
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showTime = false },
+            title = { Text("Deadline time") },
+            text = { androidx.compose.material3.TimeInput(state = picker) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    dueTime = LocalTime.of(picker.hour, picker.minute).toString()
+                    showTime = false
+                }) { Text("Set time") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showTime = false }) { Text("Cancel") }
+            },
+        )
+    }
 
     val todayIso = todayDate.toString()
     val tomorrowIso = todayDate.plusDays(1).toString()
@@ -819,7 +873,7 @@ private fun TaskEditorSheet(
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                     verticalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
-                    ChoiceChipPill("No deadline", dueDate == null) { dueDate = null; dueTime = "" }
+                    ChoiceChipPill("No deadline", dueDate == null) { dueDate = null; dueTime = ""; reminder = null }
                     ChoiceChipPill("Today", dueDate == todayIso) { dueDate = todayIso }
                     ChoiceChipPill("Tomorrow", dueDate == tomorrowIso) { dueDate = tomorrowIso }
                     ChoiceChipPill("Next week", dueDate == nextWeekIso) { dueDate = nextWeekIso }
@@ -831,20 +885,49 @@ private fun TaskEditorSheet(
                 }
 
                 if (dueDate != null) {
-                    OutlinedTextField(
-                        value = dueTime,
-                        onValueChange = { dueTime = it.take(12) },
-                        label = { Text("Time (optional, e.g. 23:59 or 5 PM)", fontSize = 11.5.sp) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = SlotOneColors.Surface,
-                            unfocusedContainerColor = SlotOneColors.SurfaceMuted,
-                            focusedBorderColor = SlotOneColors.Accent,
-                            unfocusedBorderColor = SlotOneColors.Hairline,
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ChoiceChipPill(if (dueTime.isBlank()) "Set time" else dueTime, dueTime.isNotBlank()) {
+                            showTime = true
+                        }
+                        if (dueTime.isNotBlank()) {
+                            ChoiceChipPill("Clear time", false) { dueTime = ""; reminder = null }
+                        }
+                    }
+                    if (time != null && editingTask?.completed != true) {
+                        Text("Remind me", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.InkSecondary)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(null to "Off", 0 to "At deadline", 15 to "15 min early", 60 to "1 hour early").forEach { (mins, label) ->
+                                ChoiceChipPill(label, reminder == mins) {
+                                    reminder = mins
+                                    if (mins != null && !notifications && Build.VERSION.SDK_INT >= 33) {
+                                        permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                }
+                            }
+                        }
+                        when {
+                            past -> Text("Choose a future reminder time.", color = SlotOneColors.Danger, fontSize = 13.sp)
+                            reminder != null && !notifications -> Text(
+                                "Notifications are off. Tap to allow task reminders.", color = SlotOneColors.Danger, fontSize = 13.sp,
+                                modifier = Modifier.clickable {
+                                    context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+                                }.padding(vertical = 6.dp),
+                            )
+                            reminder != null && !precise && Build.VERSION.SDK_INT >= 31 -> Text(
+                                "Reminders may be delayed. Tap to allow precise alarms.", color = SlotOneColors.Accent, fontSize = 13.sp,
+                                modifier = Modifier.clickable {
+                                    val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                        android.net.Uri.parse("package:${context.packageName}"))
+                                    try {
+                                        context.startActivity(intent)
+                                    } catch (_: android.content.ActivityNotFoundException) {
+                                        context.startActivity(Intent(Settings.ACTION_SETTINGS))
+                                    }
+                                }.padding(vertical = 6.dp),
+                            )
+                        }
+                    }
                 }
             }
 
@@ -923,7 +1006,7 @@ private fun TaskEditorSheet(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(15.dp))
-                        .clickable(enabled = title.isNotBlank()) {
+                        .clickable(enabled = valid) {
                             onSave(
                                 editingTask?.id,
                                 title,
@@ -933,17 +1016,18 @@ private fun TaskEditorSheet(
                                 subjectId,
                                 category,
                                 priority,
+                                reminder,
                             )
                         },
                     shape = RoundedCornerShape(15.dp),
-                    color = if (title.isNotBlank()) SlotOneColors.InkPrimary else SlotOneColors.SurfaceMuted,
+                    color = if (valid) SlotOneColors.Action else SlotOneColors.SurfaceMuted,
                 ) {
                     Box(modifier = Modifier.padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
                         Text(
                             text = if (editingTask != null) "Save Task" else "Add Task",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (title.isNotBlank()) Color.White else SlotOneColors.InkMuted,
+                            color = if (valid) SlotOneColors.OnAction else SlotOneColors.InkMuted,
                         )
                     }
                 }
@@ -996,7 +1080,8 @@ private fun ChoiceChipPill(
             .clip(CircleShape)
             .clickable(onClick = onClick),
         shape = CircleShape,
-        color = if (selected) SlotOneColors.InkPrimary else SlotOneColors.SurfaceMuted,
+        color = if (selected) SlotOneColors.Selection else SlotOneColors.SurfaceMuted,
+        border = if (selected && SlotOneColors.dark) BorderStroke(1.dp, SlotOneColors.InkMuted) else null,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -1011,7 +1096,7 @@ private fun ChoiceChipPill(
                 text = label,
                 fontSize = 12.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                color = if (selected) Color.White else SlotOneColors.InkPrimary,
+                color = if (selected) Color.White else SlotOneColors.InkSecondary,
                 maxLines = 1,
             )
         }

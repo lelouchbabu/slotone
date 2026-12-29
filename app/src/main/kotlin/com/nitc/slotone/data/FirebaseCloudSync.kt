@@ -19,6 +19,7 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.MetadataChanges
 import com.nitc.slotone.model.AttendanceRecord
 import com.nitc.slotone.model.AttendanceStatus
 import com.nitc.slotone.model.NotificationChangeType
@@ -128,8 +129,8 @@ object FirebaseCloudSync {
 
     data class WorkspaceCallbacks(
         val onSettings: (targetAttendance: Int, semesterName: String) -> Unit,
-        val onSubjects: (List<Subject>) -> Unit,
-        val onOverrides: (List<ScheduleOverride>) -> Unit,
+        val onSubjects: (List<Subject>, Boolean) -> Unit,
+        val onOverrides: (List<ScheduleOverride>, Boolean) -> Unit,
         val onAttendance: (List<AttendanceRecord>) -> Unit,
         val onError: (String) -> Unit,
     )
@@ -168,7 +169,7 @@ object FirebaseCloudSync {
         // Deployed firestore.rules requires `whereEqualTo("ownerId", uid)` on every subcollection list query!
         regs += userDoc.collection("subjects")
             .whereEqualTo("ownerId", uid)
-            .addSnapshotListener { snap, err ->
+            .addSnapshotListener(MetadataChanges.INCLUDE) { snap, err ->
                 if (err != null) {
                     Log.w(TAG, "Subjects listener error", err)
                     callbacks.onError(err.message ?: "Subjects sync error")
@@ -199,12 +200,12 @@ object FirebaseCloudSync {
                         createdAt = readTimestampIso(doc, "createdAt"),
                     )
                 } ?: emptyList()
-                callbacks.onSubjects(list.sortedBy { it.createdAt })
+                callbacks.onSubjects(list.sortedBy { it.createdAt }, snap?.metadata?.isFromCache == false)
             }
 
         regs += userDoc.collection("overrides")
             .whereEqualTo("ownerId", uid)
-            .addSnapshotListener { snap, err ->
+            .addSnapshotListener(MetadataChanges.INCLUDE) { snap, err ->
                 if (err != null) {
                     Log.w(TAG, "Overrides listener error", err)
                     callbacks.onError(err.message ?: "Overrides sync error")
@@ -230,7 +231,7 @@ object FirebaseCloudSync {
                         createdAt = readTimestampIso(doc, "createdAt"),
                     )
                 } ?: emptyList()
-                callbacks.onOverrides(list)
+                callbacks.onOverrides(list, snap?.metadata?.isFromCache == false)
             }
 
         regs += userDoc.collection("attendance")

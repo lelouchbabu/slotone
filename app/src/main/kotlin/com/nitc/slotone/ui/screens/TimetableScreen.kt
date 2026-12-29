@@ -99,6 +99,7 @@ fun TimetableScreen(
     attendance: List<AttendanceRecord>,
     calendarOverrides: List<AcademicCalendarOverride>,
     friends: List<FriendProfile>,
+    friendLink: (FriendProfile) -> com.nitc.slotone.data.LinkStatus,
     respectAcademicCalendar: Boolean,
     mondayIso: String,
     onShiftWeek: (Long) -> Unit,
@@ -113,11 +114,12 @@ fun TimetableScreen(
     onOpenMyQr: () -> Unit,
     onSelectFriend: (FriendProfile) -> Unit,
 ) {
-    val todayIso = remember { TimetableEngine.todayIso() }
+    val clock = com.nitc.slotone.ui.components.currentMinute()
+    val todayIso = clock.toLocalDate().toString()
     val baseMondayIso = remember(todayIso) { TimetableEngine.getMondayOfWeek(todayIso) }
     val baseMondayDate = remember(baseMondayIso) { LocalDate.parse(baseMondayIso) }
 
-    var mode by remember { mutableStateOf(TimetableTabMode.LIVE_WEEK) }
+    var mode by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(TimetableTabMode.LIVE_WEEK) }
     var showSlotCodes by remember { mutableStateOf(false) }
     var fullscreenOpen by remember { mutableStateOf(false) }
     var confirmDeleteId by remember { mutableStateOf<String?>(null) }
@@ -143,13 +145,14 @@ fun TimetableScreen(
         pageCount = { WEEK_PAGER_CENTER * 2 + 1 },
     )
 
+    val currentMonday by androidx.compose.runtime.rememberUpdatedState(mondayIso)
     // Sync swipe -> mondayIso
     LaunchedEffect(weekPagerState, baseMondayDate) {
         snapshotFlow { weekPagerState.settledPage }
             .distinctUntilChanged()
             .collect { page ->
                 val targetMonday = baseMondayDate.plusWeeks((page - WEEK_PAGER_CENTER).toLong()).toString()
-                if (targetMonday != mondayIso) {
+                if (targetMonday != currentMonday) {
                     onJumpToDate(targetMonday)
                 }
             }
@@ -198,7 +201,7 @@ fun TimetableScreen(
                             onClick = { mode = TimetableTabMode.SLOT_1 },
                         )
                         SegmentPill(
-                            label = if (friends.isNotEmpty()) "Friends (${friends.size})" else "Friends",
+                            label = "Friends",
                             selected = mode == TimetableTabMode.FRIENDS,
                             onClick = { mode = TimetableTabMode.FRIENDS },
                         )
@@ -211,18 +214,18 @@ fun TimetableScreen(
                 ) {
                     if (mode == TimetableTabMode.SLOT_1) {
                         val codesBg by animateColorAsState(
-                            if (showSlotCodes) SlotOneColors.InkPrimary else SlotOneColors.Surface,
+                            if (showSlotCodes) SlotOneColors.Action else SlotOneColors.Surface,
                             label = "codesBg",
                         )
                         val codesFg by animateColorAsState(
-                            if (showSlotCodes) Color.White else SlotOneColors.InkSecondary,
+                            if (showSlotCodes) SlotOneColors.OnAction else SlotOneColors.InkSecondary,
                             label = "codesFg",
                         )
                         Surface(
                             modifier = Modifier.bounceClick(onClick = { showSlotCodes = !showSlotCodes }),
                             shape = CircleShape,
                             color = codesBg,
-                            border = BorderStroke(0.75.dp, if (showSlotCodes) SlotOneColors.InkPrimary else SlotOneColors.Hairline),
+                            border = BorderStroke(0.75.dp, if (showSlotCodes) SlotOneColors.Action else SlotOneColors.Hairline),
                         ) {
                             Text(
                                 text = "Codes",
@@ -253,10 +256,10 @@ fun TimetableScreen(
                                 .size(34.dp)
                                 .bounceClick(onClick = { onOpenAddSubject(null) }),
                             shape = CircleShape,
-                            color = SlotOneColors.InkPrimary,
+                            color = SlotOneColors.Action,
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Rounded.Add, "Add course", tint = Color.White, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Rounded.Add, "Add course", tint = SlotOneColors.OnAction, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -277,12 +280,12 @@ fun TimetableScreen(
                     Column(modifier = Modifier.clickable { onJumpToDate(todayIso) }) {
                         Text(
                             text = "${TimetableEngine.formatShortDate(mondayIso)} – ${TimetableEngine.formatShortDate(weekEndIso)}",
-                            fontSize = 16.sp,
+                            fontSize = 19.sp,
                             fontWeight = FontWeight.Bold,
                             color = SlotOneColors.InkPrimary,
                         )
                         Text(
-                            text = "Swipe timetable card to switch weeks",
+                            text = if (isCurrentWeek) "This week" else "Weekly schedule",
                             fontSize = 10.5.sp,
                             color = SlotOneColors.InkMuted,
                         )
@@ -305,7 +308,7 @@ fun TimetableScreen(
                         }
                         Box(
                             modifier = Modifier
-                                .size(30.dp)
+                                .size(38.dp)
                                 .clip(CircleShape)
                                 .bounceClick(onClick = { onShiftWeek(-1) }),
                             contentAlignment = Alignment.Center,
@@ -314,7 +317,7 @@ fun TimetableScreen(
                         }
                         Box(
                             modifier = Modifier
-                                .size(30.dp)
+                                .size(38.dp)
                                 .clip(CircleShape)
                                 .bounceClick(onClick = { onShiftWeek(1) }),
                             contentAlignment = Alignment.Center,
@@ -338,7 +341,7 @@ fun TimetableScreen(
                         HorizontalPager(
                             state = weekPagerState,
                             contentPadding = PaddingValues(horizontal = 16.dp),
-                            pageSpacing = 12.dp,
+                            pageSpacing = 20.dp,
                             beyondViewportPageCount = 0,
                             modifier = Modifier.fillMaxWidth(),
                         ) { page ->
@@ -392,8 +395,8 @@ fun TimetableScreen(
                     TimetableTabMode.FRIENDS -> {
                         FriendsHubSection(
                             friends = friends,
-                            calendarOverrides = calendarOverrides,
-                            respectAcademicCalendar = respectAcademicCalendar,
+                            friendLink = friendLink,
+                            minute = clock.minute + clock.hour * 60,
                             todayIso = todayIso,
                             onScanQr = onOpenScanFriendQr,
                             onShowMyQr = onOpenMyQr,
@@ -497,7 +500,7 @@ fun TimetableScreen(
                                                     confirmDeleteId = null
                                                 }),
                                                 shape = CircleShape,
-                                                color = SlotOneColors.Danger,
+                                                color = SlotOneColors.DangerButton,
                                             ) {
                                                 Text(
                                                     text = "Delete",
@@ -573,8 +576,8 @@ fun TimetableScreen(
 @Composable
 private fun FriendsHubSection(
     friends: List<FriendProfile>,
-    calendarOverrides: List<AcademicCalendarOverride>,
-    respectAcademicCalendar: Boolean,
+    friendLink: (FriendProfile) -> com.nitc.slotone.data.LinkStatus,
+    minute: Int,
     todayIso: String,
     onScanQr: () -> Unit,
     onShowMyQr: () -> Unit,
@@ -595,16 +598,16 @@ private fun FriendsHubSection(
                     .weight(1f)
                     .bounceClick(onClick = onScanQr),
                 shape = RoundedCornerShape(18.dp),
-                color = SlotOneColors.InkPrimary,
+                color = SlotOneColors.Action,
             ) {
                 Row(
                     modifier = Modifier.padding(vertical = 14.dp, horizontal = 14.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Rounded.QrCodeScanner, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.QrCodeScanner, null, tint = SlotOneColors.OnAction, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Scan Friend QR", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    Text("Scan Friend QR", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.OnAction)
                 }
             }
 
@@ -649,12 +652,12 @@ private fun FriendsHubSection(
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "Add Friends via QR",
-                        fontSize = 16.sp,
+                        fontSize = 19.sp,
                         fontWeight = FontWeight.Bold,
                         color = SlotOneColors.InkPrimary,
                     )
                     Text(
-                        text = "Scan a friend's SlotOne QR code to see their live NITC timetable, check if they're free right now, and find mutual free slots.",
+                        text = "Scan a live code to follow changes and find time together. Older codes save an offline copy.",
                         fontSize = 12.5.sp,
                         color = SlotOneColors.InkSecondary,
                         textAlign = TextAlign.Center,
@@ -666,8 +669,9 @@ private fun FriendsHubSection(
             SurfaceCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
                 friends.forEachIndexed { idx, friend ->
                     val friendSubjects = remember(friend) { FriendQrCodec.toSubjects(friend) }
-                    val status = remember(friendSubjects, calendarOverrides, respectAcademicCalendar, todayIso) {
-                        computeLivePersonStatus(friendSubjects, emptyList(), calendarOverrides, respectAcademicCalendar, todayIso)
+                    val status = remember(friend, todayIso, minute) {
+                        computeLivePersonStatus(friendSubjects, friend.schedule?.overrides().orEmpty(),
+                            friend.schedule?.calendar().orEmpty(), friend.schedule?.respectCalendar ?: true, todayIso, minute)
                     }
 
                     Row(
@@ -704,8 +708,7 @@ private fun FriendsHubSection(
                             )
                             Text(
                                 text = buildString {
-                                    if (friend.note.isNotBlank()) append("${friend.note} · ")
-                                    append("${friend.courses.size} courses · ${status.detail}")
+                                    append("${friendLink(friend).label} · ${status.detail}")
                                 },
                                 fontSize = 11.5.sp,
                                 color = SlotOneColors.InkMuted,

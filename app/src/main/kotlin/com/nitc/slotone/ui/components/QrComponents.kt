@@ -85,8 +85,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 fun MinimalQrCode(
     payload: String,
     modifier: Modifier = Modifier,
-    foreground: Color = SlotOneColors.InkPrimary,
-    accent: Color = SlotOneColors.Accent,
+    foreground: Color = Color(0xFF0F172A),
+    accent: Color = Color(0xFF2563EB),
 ) {
     val matrix = remember(payload) {
         runCatching {
@@ -272,13 +272,13 @@ fun LiveQrScannerDialog(
                     Surface(
                         modifier = Modifier.bounceClick(onClick = { permLauncher.launch(Manifest.permission.CAMERA) }),
                         shape = CircleShape,
-                        color = SlotOneColors.Accent,
+                        color = SlotOneColors.AccentButton,
                     ) {
                         Text(
                             text = "Grant Camera Permission",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color.White,
+                            color = SlotOneColors.OnAction,
                             modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
                         )
                     }
@@ -327,7 +327,7 @@ fun LiveQrScannerDialog(
                         Icon(
                             imageVector = if (torchOn) Icons.Rounded.FlashOn else Icons.Rounded.FlashOff,
                             contentDescription = "Toggle flash",
-                            tint = Color.White,
+                            tint = if (torchOn) SlotOneColors.OnAction else Color.White,
                             modifier = Modifier.size(19.dp),
                         )
                     }

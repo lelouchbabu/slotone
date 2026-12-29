@@ -1,6 +1,7 @@
 package com.nitc.slotone.ui
 
 import android.app.Activity
+import com.nitc.slotone.data.LinkStatus
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.BorderStroke
@@ -115,6 +116,14 @@ fun SlotOneApp(
         }
     }
 
+    val friendLink: (FriendProfile) -> LinkStatus = { friend ->
+        when {
+            friend.shareKey == null -> LinkStatus.SNAPSHOT
+            uiState.cloudUser == null -> LinkStatus.SIGN_IN
+            else -> uiState.linkStatuses[friend.shareKey] ?: LinkStatus.CONNECTING
+        }
+    }
+
     val openAddSubject: (String?) -> Unit = { slotCode ->
         editingSubject = null
         preselectedSlot = slotCode
@@ -138,7 +147,7 @@ fun SlotOneApp(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .height(50.dp)
+                    .height(56.dp)
                     .padding(horizontal = 18.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
@@ -148,10 +157,14 @@ fun SlotOneApp(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
-                    BrandMark(size = 25.dp)
+                    Box(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                        .background(if (SlotOneColors.dark) Color.White else Color.Transparent)
+                        .padding(if (SlotOneColors.dark) 3.dp else 0.dp)) {
+                        BrandMark(size = if (SlotOneColors.dark) 22.dp else 26.dp)
+                    }
                     Text(
                         text = "SlotOne",
-                        fontSize = 16.5.sp,
+                        fontSize = 19.sp,
                         fontWeight = FontWeight.Bold,
                         color = SlotOneColors.InkPrimary,
                         letterSpacing = (-0.4).sp,
@@ -190,7 +203,7 @@ fun SlotOneApp(
                     // 1-Tap My QR Share & Friend Scan Hub
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(40.dp)
                             .clip(CircleShape)
                             .bounceClick(onClick = { myQrSheetOpen = true }),
                         contentAlignment = Alignment.Center,
@@ -208,7 +221,7 @@ fun SlotOneApp(
                     if (user != null) {
                         Box(
                             modifier = Modifier
-                                .size(32.dp)
+                                .size(40.dp)
                                 .bounceClick(onClick = { settingsSheetOpen = true }),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -216,14 +229,14 @@ fun SlotOneApp(
                                 modifier = Modifier
                                     .size(30.dp)
                                     .clip(CircleShape)
-                                    .background(SlotOneColors.InkPrimary),
+                                    .background(SlotOneColors.Action),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
                                     text = (user.displayName.firstOrNull() ?: 'U').uppercase(),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.White,
+                                    color = SlotOneColors.OnAction,
                                 )
                             }
                             val dotColor = when (uiState.syncStatus) {
@@ -280,7 +293,7 @@ fun SlotOneApp(
                     // Minimal Settings Icon (zero notifications bloat)
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(40.dp)
                             .clip(CircleShape)
                             .bounceClick(onClick = { settingsSheetOpen = true }),
                         contentAlignment = Alignment.Center,
@@ -350,6 +363,7 @@ fun SlotOneApp(
                         attendance = uiState.attendance,
                         calendarOverrides = uiState.calendarOverrides,
                         friends = uiState.friends,
+                        friendLink = friendLink,
                         respectAcademicCalendar = uiState.settings.respectAcademicCalendar,
                         mondayIso = uiState.mondayIso,
                         onShiftWeek = viewModel::shiftWeek,
@@ -399,7 +413,7 @@ fun SlotOneApp(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = 84.dp),
+                .padding(bottom = 90.dp),
         )
 
         FloatingBottomDock(
@@ -475,6 +489,10 @@ fun SlotOneApp(
             defaultDisplayName = uiState.cloudUser?.displayName ?: "NITC Student",
             subjects = uiState.subjects,
             buildPayload = viewModel::buildMyQrPayload,
+            sharing = uiState.sharing,
+            signedIn = uiState.cloudUser != null,
+            ready = uiState.scheduleReady,
+            onToggleSharing = viewModel::toggleSharing,
             onCopiedToast = {
                 viewModel.showToast("Share Code Copied", "Friends can paste this in Scan QR.", ToastTone.SUCCESS)
             },
@@ -484,14 +502,15 @@ fun SlotOneApp(
         )
     }
 
-    selectedFriend?.let { friend ->
+    uiState.friends.firstOrNull { it.id == selectedFriend?.id }?.let { friend ->
         FriendTimetableSheet(
             friend = friend,
+            linkStatus = friendLink(friend),
             mySubjects = uiState.subjects,
             myOverrides = uiState.overrides,
             calendarOverrides = uiState.calendarOverrides,
             respectAcademicCalendar = uiState.settings.respectAcademicCalendar,
-            initialMondayIso = uiState.mondayIso,
+            initialMondayIso = com.nitc.slotone.engine.TimetableEngine.getMondayOfWeek(com.nitc.slotone.engine.TimetableEngine.todayIso()),
             onDeleteFriend = viewModel::deleteFriend,
             onDismiss = { selectedFriend = null },
         )

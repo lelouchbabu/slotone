@@ -241,7 +241,7 @@ private fun LiveSheetMatrix(
                             .clip(RoundedCornerShape(10.dp))
                             .background(
                                 when {
-                                    isToday -> SlotOneColors.InkPrimary
+                                    isToday -> SlotOneColors.Action
                                     info.isTimetableSwap -> SlotOneColors.AccentSoft
                                     else -> Color.Transparent
                                 }
@@ -255,7 +255,7 @@ private fun LiveSheetMatrix(
                                 fontSize = if (compact) 11.sp else 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = when {
-                                    isToday -> Color.White
+                                    isToday -> SlotOneColors.OnAction
                                     info.isTimetableSwap -> SlotOneColors.Accent
                                     else -> SlotOneColors.InkPrimary
                                 },
@@ -267,7 +267,7 @@ private fun LiveSheetMatrix(
                                     fontSize = 7.sp,
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = if (isToday) Color(0xFF93C5FD) else SlotOneColors.Accent,
+                                    color = if (isToday) SlotOneColors.OnAction.copy(alpha = .8f) else SlotOneColors.Accent,
                                     lineHeight = 8.sp,
                                 )
                             } else if (info.instructionalDayNumber != null) {
@@ -275,7 +275,7 @@ private fun LiveSheetMatrix(
                                     text = "D${info.instructionalDayNumber}",
                                     fontSize = 7.5.sp,
                                     fontFamily = FontFamily.Monospace,
-                                    color = if (isToday) Color(0xFFCBD5E1) else SlotOneColors.InkMuted,
+                                    color = if (isToday) SlotOneColors.OnAction.copy(alpha = .7f) else SlotOneColors.InkMuted,
                                     lineHeight = 9.sp,
                                 )
                             }
@@ -520,7 +520,7 @@ private fun PeriodHeaderText(
     ) {
         Text(
             text = if (compact) period.shortTime else period.shortTime.substringBefore("-"),
-            fontSize = if (compact) 9.sp else 8.5.sp,
+            fontSize = if (compact) 10.sp else 9.sp,
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Medium,
             color = SlotOneColors.InkMuted,
@@ -614,7 +614,7 @@ private fun LiveTileCell(
                                 Icon(
                                     imageVector = dotIcon,
                                     contentDescription = null,
-                                    tint = Color.White,
+                                    tint = SlotOneColors.OnAction,
                                     modifier = Modifier.size(if (compact) 7.5.dp else 6.5.dp),
                                 )
                             }
@@ -622,7 +622,7 @@ private fun LiveTileCell(
 
                         Text(
                             text = shortLabel,
-                            fontSize = if (compact) 10.5.sp else 8.5.sp,
+                            fontSize = if (compact) 11.sp else 9.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (isCanceled) SlotOneColors.Danger.copy(alpha = 0.65f) else pal.onFill,
                             textDecoration = if (isCanceled) TextDecoration.LineThrough else TextDecoration.None,
@@ -672,7 +672,7 @@ private fun StandardTileCell(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = NitcSlots.getShortSubjectLabel(assigned.subject.name),
-                        fontSize = if (compact) 10.5.sp else 8.5.sp,
+                        fontSize = if (compact) 11.sp else 9.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = pal.onFill,
                         textAlign = TextAlign.Center,
@@ -683,7 +683,7 @@ private fun StandardTileCell(
                     if (showSlotCodes) {
                         Text(
                             text = assigned.slotCode,
-                            fontSize = if (compact) 8.sp else 6.5.sp,
+                            fontSize = if (compact) 9.sp else 8.sp,
                             fontFamily = FontFamily.Monospace,
                             color = pal.accent,
                             lineHeight = 8.sp,
@@ -703,7 +703,7 @@ private fun StandardTileCell(
                 if (showSlotCodes) {
                     Text(
                         text = primarySlot,
-                        fontSize = if (compact) 8.5.sp else 7.sp,
+                        fontSize = if (compact) 9.5.sp else 8.5.sp,
                         fontFamily = FontFamily.Monospace,
                         color = SlotOneColors.InkMuted,
                         maxLines = 1,

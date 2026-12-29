@@ -1,0 +1,14 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_light" android:gravity="center_vertical"
+    android:orientation="vertical" android:paddingHorizontal="18dp" android:paddingVertical="12dp">
+    <TextView android:id="@+id/widget_heading" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:textSize="12sp"
+        android:text="SLOTONE   /   TODAY" android:textColor="#2563EB" android:maxLines="1" />
+    <TextView android:id="@+id/widget_title" android:text="Today’s classes" android:textColor="#0F172A" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="5dp" android:textSize="18sp"
+        android:textStyle="bold" android:ellipsize="end" android:maxLines="1" />
+    <TextView android:id="@+id/widget_detail" android:text="See your next class and time" android:textColor="#526075" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="3dp" android:textSize="13sp"
+        android:ellipsize="end" android:maxLines="1" />
+</LinearLayout>

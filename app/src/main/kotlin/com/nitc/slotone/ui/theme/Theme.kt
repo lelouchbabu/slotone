@@ -12,57 +12,65 @@ import androidx.compose.ui.unit.sp
 import com.nitc.slotone.model.AcademicDayKind
 import com.nitc.slotone.model.SubjectColorId
 
-/**
- * Gallery-Light Minimal Design System for SlotOne.
- * Serene warm-white canvas, whisper hairlines, high-clarity typography, and refined Nordic pastel tints.
- */
-object SlotOneColors {
-    val Canvas = Color(0xFFFAFAFC)
-    val Surface = Color(0xFFFFFFFF)
-    val SurfaceMuted = Color(0xFFF3F4F7)
-    val SurfaceSubtle = Color(0xFFF8F9FB)
-    val Hairline = Color(0xFFEBECEF)
-    val HairlineStrong = Color(0xFFD8DCE3)
-    val GridLine = Color(0xFFECEEF3)
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.lerp
 
-    val InkPrimary = Color(0xFF0F172A)
-    val InkSecondary = Color(0xFF525D70)
-    val InkMuted = Color(0xFF949EB0)
+class SlotPalette(val dark: Boolean) {
+    val Action = if (dark) Color(0xFFF0F0F2) else Color(0xFF0F172A)
+    val Hero = if (dark) Color(0xFF23242A) else Color(0xFF102446)
+    val OnAction = if (dark) Color(0xFF151518) else Color.White
+    val AccentButton = if (dark) Color(0xFFB7C8FF) else Color(0xFF245DDA)
+    val Selection = if (dark) Color(0xFF38383D) else Action
+    val SafeButton = Color(0xFF08764B)
+    val DangerButton = Color(0xFFBD3349)
+    val Canvas = if (dark) Color(0xFF0D0D0F) else Color(0xFFF8FAFC)
+    val Surface = if (dark) Color(0xFF1B1B1E) else Color(0xFFFFFFFF)
+    val SurfaceMuted = if (dark) Color(0xFF28282C) else Color(0xFFF3F4F7)
+    val SurfaceSubtle = if (dark) Color(0xFF151517) else Color(0xFFF8F9FB)
+    val Hairline = if (dark) Color(0xFF29292C) else Color(0xFFE5EAF2)
+    val HairlineStrong = if (dark) Color(0xFF404045) else Color(0xFFD8DCE3)
+    val GridLine = if (dark) Color(0xFF323236) else Color(0xFFECEEF3)
 
-    val Accent = Color(0xFF2563EB)
-    val AccentSoft = Color(0xFFEFF5FF)
-    val AccentBorder = Color(0xFFC7DCFE)
+    val InkPrimary = if (dark) Color(0xFFF6F6F7) else Color(0xFF0F172A)
+    val InkSecondary = if (dark) Color(0xFFC3C3C9) else Color(0xFF525D70)
+    val InkMuted = if (dark) Color(0xFF9C9CA5) else Color(0xFF64748B)
 
-    val Safe = Color(0xFF15803D)
-    val SafeSoft = Color(0xFFEDFBF2)
-    val SafeBorder = Color(0xFFBBEFD0)
+    val Accent = if (dark) Color(0xFFB2C4FF) else Color(0xFF2563EB)
+    val AccentSoft = if (dark) Color(0xFF242736) else Color(0xFFEFF5FF)
+    val AccentBorder = if (dark) Color(0xFF41465A) else Color(0xFFC7DCFE)
 
-    val Danger = Color(0xFFDC2626)
-    val DangerSoft = Color(0xFFFEF2F2)
-    val DangerBorder = Color(0xFFFECACA)
+    val Safe = if (dark) Color(0xFF83DAB2) else Color(0xFF15803D)
+    val SafeSoft = if (dark) Color(0xFF1A3028) else Color(0xFFEDFBF2)
+    val SafeBorder = if (dark) Color(0xFF315343) else Color(0xFFBBEFD0)
 
-    val Warning = Color(0xFFD97706)
-    val WarningSoft = Color(0xFFFFFBEB)
-    val WarningBorder = Color(0xFFFDE68A)
+    val Danger = if (dark) Color(0xFFFF9F9D) else Color(0xFFDC2626)
+    val DangerSoft = if (dark) Color(0xFF382324) else Color(0xFFFEF2F2)
+    val DangerBorder = if (dark) Color(0xFF614041) else Color(0xFFFECACA)
 
-    val Exam = Color(0xFFEA580C)
-    val ExamSoft = Color(0xFFFFF3EA)
-    val ExamBorder = Color(0xFFFED7AA)
+    val Warning = if (dark) Color(0xFFFFC871) else Color(0xFFA85B08)
+    val WarningSoft = if (dark) Color(0xFF362B1A) else Color(0xFFFFFBEB)
+    val WarningBorder = if (dark) Color(0xFF644A26) else Color(0xFFFDE68A)
 
-    val Fest = Color(0xFF7C3AED)
-    val FestSoft = Color(0xFFF5F1FF)
-    val FestBorder = Color(0xFFDDD6FE)
+    val Exam = if (dark) Color(0xFFFFBC8A) else Color(0xFFC0470B)
+    val ExamSoft = if (dark) Color(0xFF37281F) else Color(0xFFFFF3EA)
+    val ExamBorder = if (dark) Color(0xFF684134) else Color(0xFFFED7AA)
 
-    val Buffer = Color(0xFF15803D)
-    val BufferSoft = Color(0xFFEDFBF2)
-    val BufferBorder = Color(0xFFBBF7D0)
+    val Fest = if (dark) Color(0xFFC5B2FA) else Color(0xFF7C3AED)
+    val FestSoft = if (dark) Color(0xFF302841) else Color(0xFFF5F1FF)
+    val FestBorder = if (dark) Color(0xFF514177) else Color(0xFFDDD6FE)
 
-    val Enrollment = Color(0xFFB45309)
-    val EnrollmentSoft = Color(0xFFFEF8E3)
+    val Buffer = if (dark) Color(0xFF6EE3B2) else Color(0xFF15803D)
+    val BufferSoft = if (dark) Color(0xFF112F2B) else Color(0xFFEDFBF2)
+    val BufferBorder = if (dark) Color(0xFF245849) else Color(0xFFBBF7D0)
+
+    val Enrollment = if (dark) Color(0xFFFADC86) else Color(0xFFB45309)
+    val EnrollmentSoft = if (dark) Color(0xFF322C1B) else Color(0xFFFEF8E3)
 
     // Minimal crisp sheet header surfaces (no harsh yellow Excel look)
-    val SheetHeaderBg = Color(0xFFF7F8FA)
-    val SheetTodayBg = Color(0xFFEFF5FF)
+    val SheetHeaderBg = if (dark) Color(0xFF222225) else Color(0xFFF7F8FA)
+    val SheetTodayBg = if (dark) Color(0xFF262934) else Color(0xFFEFF5FF)
 }
 
 data class SubjectPalette(
@@ -72,7 +80,16 @@ data class SubjectPalette(
     val accent: Color,    // Saturated accent bar / dot / swatch
 )
 
-fun SubjectColorId.palette(): SubjectPalette = when (this) {
+private val LightPalette = SlotPalette(false)
+private val DarkPalette = SlotPalette(true)
+private val LocalPalette = staticCompositionLocalOf { LightPalette }
+val SlotOneColors: SlotPalette @Composable get() = LocalPalette.current
+
+@Composable
+fun SubjectColorId.palette(): SubjectPalette =
+    if (SlotOneColors.dark) darkSubjects.getValue(this) else lightSubjects.getValue(this)
+
+private val lightSubjects = SubjectColorId.entries.associateWith { when (it) {
     SubjectColorId.COBALT -> SubjectPalette(
         fill = Color(0xFFE8F4FD),
         onFill = Color(0xFF0B4F78),
@@ -83,13 +100,13 @@ fun SubjectColorId.palette(): SubjectPalette = when (this) {
         fill = Color(0xFFFFF1E4),
         onFill = Color(0xFF8A3A0A),
         soft = Color(0xFFFFF8F2),
-        accent = Color(0xFFEA580C),
+        accent = Color(0xFFC0470B),
     )
     SubjectColorId.AMBER -> SubjectPalette(
         fill = Color(0xFFFEF6D8),
         onFill = Color(0xFF7A5207),
         soft = Color(0xFFFFFBEF),
-        accent = Color(0xFFD97706),
+        accent = Color(0xFFA85B08),
     )
     SubjectColorId.ROSE -> SubjectPalette(
         fill = Color(0xFFFCEBF4),
@@ -121,6 +138,25 @@ fun SubjectColorId.palette(): SubjectPalette = when (this) {
         soft = Color(0xFFF6F8FA),
         accent = Color(0xFF64748B),
     )
+} }
+
+private val darkSubjects = SubjectColorId.entries.associateWith { color ->
+    val accent = when (color) {
+        SubjectColorId.COBALT -> Color(0xFF87CFFF)
+        SubjectColorId.INDIGO -> Color(0xFFB8A6FF)
+        SubjectColorId.AMBER -> Color(0xFFF4CE79)
+        SubjectColorId.ORANGE -> Color(0xFFFFAC79)
+        SubjectColorId.ROSE -> Color(0xFFF39EC4)
+        SubjectColorId.EMERALD -> Color(0xFF82D9AC)
+        SubjectColorId.TEAL -> Color(0xFF78DBD4)
+        SubjectColorId.SLATE -> Color(0xFFBCC2CD)
+    }
+    SubjectPalette(
+        fill = lerp(DarkPalette.Surface, accent, .18f),
+        onFill = lerp(accent, Color.White, .28f),
+        soft = lerp(DarkPalette.Surface, accent, .07f),
+        accent = accent,
+    )
 }
 
 data class CalendarTone(
@@ -130,6 +166,7 @@ data class CalendarTone(
     val dot: Color,
 )
 
+@Composable
 fun AcademicDayKind.tone(isSwap: Boolean = false): CalendarTone {
     if (isSwap) {
         return CalendarTone(
@@ -197,28 +234,34 @@ fun AcademicDayKind.tone(isSwap: Boolean = false): CalendarTone {
     }
 }
 
-private val LightColorScheme = lightColorScheme(
-    primary = SlotOneColors.Accent,
-    onPrimary = Color.White,
-    primaryContainer = SlotOneColors.AccentSoft,
-    onPrimaryContainer = Color(0xFF1E3A8A),
-    secondary = SlotOneColors.InkPrimary,
-    onSecondary = Color.White,
-    secondaryContainer = SlotOneColors.SurfaceMuted,
-    onSecondaryContainer = SlotOneColors.InkPrimary,
-    background = SlotOneColors.Canvas,
-    onBackground = SlotOneColors.InkPrimary,
-    surface = SlotOneColors.Surface,
-    onSurface = SlotOneColors.InkPrimary,
-    surfaceVariant = SlotOneColors.SurfaceMuted,
-    onSurfaceVariant = SlotOneColors.InkSecondary,
-    outline = SlotOneColors.Hairline,
-    outlineVariant = SlotOneColors.HairlineStrong,
-    error = SlotOneColors.Danger,
-    onError = Color.White,
-    errorContainer = SlotOneColors.DangerSoft,
-    onErrorContainer = SlotOneColors.Danger,
+private fun SlotPalette.materialScheme() = (if (dark) darkColorScheme() else lightColorScheme()).copy(
+    primary = Accent,
+    onPrimary = if (dark) Canvas else Color.White,
+    primaryContainer = AccentSoft,
+    onPrimaryContainer = Accent,
+    secondary = InkPrimary,
+    onSecondary = Canvas,
+    secondaryContainer = SurfaceMuted,
+    onSecondaryContainer = InkPrimary,
+    background = Canvas,
+    onBackground = InkPrimary,
+    surface = Surface,
+    onSurface = InkPrimary,
+    surfaceVariant = SurfaceMuted,
+    surfaceContainer = Surface,
+    surfaceContainerHigh = SurfaceMuted,
+    surfaceContainerHighest = SurfaceMuted,
+    onSurfaceVariant = InkSecondary,
+    outline = HairlineStrong,
+    outlineVariant = Hairline,
+    error = Danger,
+    onError = if (dark) Canvas else Color.White,
+    errorContainer = DangerSoft,
+    onErrorContainer = Danger,
 )
+
+private val lightScheme = LightPalette.materialScheme()
+private val darkScheme = DarkPalette.materialScheme()
 
 val SlotOneTypography = Typography(
     headlineMedium = TextStyle(
@@ -227,7 +270,6 @@ val SlotOneTypography = Typography(
         fontSize = 26.sp,
         lineHeight = 32.sp,
         letterSpacing = (-0.7).sp,
-        color = SlotOneColors.InkPrimary,
     ),
     headlineSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
@@ -235,7 +277,6 @@ val SlotOneTypography = Typography(
         fontSize = 20.sp,
         lineHeight = 26.sp,
         letterSpacing = (-0.4).sp,
-        color = SlotOneColors.InkPrimary,
     ),
     titleLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
@@ -243,7 +284,6 @@ val SlotOneTypography = Typography(
         fontSize = 18.sp,
         lineHeight = 24.sp,
         letterSpacing = (-0.3).sp,
-        color = SlotOneColors.InkPrimary,
     ),
     titleMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
@@ -251,28 +291,24 @@ val SlotOneTypography = Typography(
         fontSize = 15.sp,
         lineHeight = 20.sp,
         letterSpacing = (-0.15).sp,
-        color = SlotOneColors.InkPrimary,
     ),
     titleSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
         fontSize = 13.sp,
         lineHeight = 18.sp,
-        color = SlotOneColors.InkPrimary,
     ),
     bodyMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp,
-        color = SlotOneColors.InkPrimary,
     ),
     bodySmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 17.sp,
-        color = SlotOneColors.InkSecondary,
     ),
     labelLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
@@ -295,10 +331,12 @@ val SlotOneTypography = Typography(
 )
 
 @Composable
-fun SlotOneTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = LightColorScheme,
-        typography = SlotOneTypography,
-        content = content,
-    )
+fun SlotOneTheme(dark: Boolean, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalPalette provides if (dark) DarkPalette else LightPalette) {
+        MaterialTheme(
+            colorScheme = if (dark) darkScheme else lightScheme,
+            typography = SlotOneTypography,
+            content = content,
+        )
+    }
 }

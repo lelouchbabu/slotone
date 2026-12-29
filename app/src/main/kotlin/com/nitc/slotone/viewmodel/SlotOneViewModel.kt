@@ -1,5 +1,10 @@
 package com.nitc.slotone.viewmodel
 
+import com.nitc.slotone.data.LiveTimetables
+import com.nitc.slotone.data.LinkStatus
+import com.nitc.slotone.data.SharingState
+import com.nitc.slotone.model.FriendCourse
+import kotlinx.coroutines.channels.Channel
 import android.app.Activity
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
@@ -75,10 +80,14 @@ data class ToastMessage(
     val title: String,
     val body: String,
     val tone: ToastTone = ToastTone.NEUTRAL,
+    val undo: (() -> Unit)? = null,
 )
 
 data class SlotOneUiState(
     val loaded: Boolean = false,
+    val sharing: SharingState = SharingState(),
+    val linkStatuses: Map<String, LinkStatus> = emptyMap(),
+    val scheduleReady: Boolean = false,
     val activeTab: NavTab = NavTab.TODAY,
     val selectedDate: String = TimetableEngine.todayIso(),
     val mondayIso: String = TimetableEngine.getMondayOfWeek(TimetableEngine.todayIso()),
@@ -114,11 +123,41 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
     private var cloudUnsubscribe: (() -> Unit)? = null
     private var authListener: FirebaseAuth.AuthStateListener? = null
 
+    private val saves = Channel<WorkspaceSnapshot>(Channel.CONFLATED)
+    private var subjectsReady = false
+    private var overridesReady = false
+    private val live by lazy {
+        LiveTimetables(appContext, { sharing -> _uiState.update { it.copy(sharing = sharing) } }) { key, status, schedule, updated ->
+            _uiState.update { state ->
+                state.copy(
+                    linkStatuses = state.linkStatuses + (key to status),
+                    friends = if (schedule == null) state.friends else state.friends.map { friend ->
+                        if (friend.shareKey != key) friend else friend.copy(
+                            schedule = schedule,
+                            courses = schedule.courses.map { FriendCourse(it.name, it.slots, it.color) },
+                            updatedAt = updated ?: friend.updatedAt,
+                        )
+                    },
+                )
+            }
+            if (schedule != null) persistCurrent()
+        }
+    }
+
+    fun toggleSharing() {
+        if (!_uiState.value.scheduleReady && _uiState.value.sharing.key == null) return
+        live.toggle(currentSnapshot()) { persistCurrent() }
+    }
+
     init {
         FirebaseCloudSync.ensureInitialized(appContext)
 
         viewModelScope.launch {
-            val loaded = repository.load()
+            val loaded = runCatching { repository.load() }.getOrElse {
+                _uiState.update { state -> state.copy(loaded = true) }
+                showToast("Unable to read your workspace", "Your file is preserved. Restart before making changes.", ToastTone.CANCEL)
+                return@launch
+            }
             _uiState.update { state ->
                 state.copy(
                     loaded = true,
@@ -131,9 +170,31 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
                     tasks = loaded.tasks,
                 )
             }
+            launch {
+                var previous = loaded
+                for (snapshot in saves) {
+                    runCatching { repository.save(snapshot) }
+                        .onFailure { showToast("Changes not saved", "Check your device storage.", ToastTone.CANCEL) }
+                        .onSuccess {
+                            if (snapshot.tasks != previous.tasks || snapshot.settings != previous.settings ||
+                                snapshot.subjects != previous.subjects || snapshot.overrides != previous.overrides ||
+                                snapshot.calendarOverrides != previous.calendarOverrides
+                            ) refreshDevice()
+                            previous = snapshot
+                        }
+                }
+            }
             attachFirebaseAuthListener()
             checkForUpdates(silent = true)
         }
+    }
+
+    private suspend fun refreshDevice() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        com.nitc.slotone.background.DeviceUpdates.refresh(appContext)
+    }
+
+    fun refreshReminders() {
+        viewModelScope.launch { refreshDevice() }
     }
 
     private fun attachFirebaseAuthListener() {
@@ -142,6 +203,10 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
             val user = firebaseAuth.currentUser
             cloudUnsubscribe?.invoke()
             cloudUnsubscribe = null
+            subjectsReady = false
+            overridesReady = false
+            _uiState.update { it.copy(scheduleReady = false, linkStatuses = emptyMap()) }
+            live.connect(user?.uid)
 
             if (user == null) {
                 _uiState.update {
@@ -165,6 +230,7 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
                     )
                 }
                 subscribeCloud(user.uid)
+                live.follow(_uiState.value.friends)
             }
         }
         authListener = listener
@@ -191,12 +257,14 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
                     }
                     persistCurrent()
                 },
-                onSubjects = { list ->
-                    _uiState.update { it.copy(subjects = list, syncStatus = CloudSyncStatus.SAVED, cloudError = null) }
+                onSubjects = { list, fromServer ->
+                    subjectsReady = subjectsReady || fromServer
+                    _uiState.update { it.copy(subjects = list, scheduleReady = subjectsReady && overridesReady, syncStatus = CloudSyncStatus.SAVED, cloudError = null) }
                     persistCurrent()
                 },
-                onOverrides = { list ->
-                    _uiState.update { it.copy(overrides = list, syncStatus = CloudSyncStatus.SAVED, cloudError = null) }
+                onOverrides = { list, fromServer ->
+                    overridesReady = overridesReady || fromServer
+                    _uiState.update { it.copy(overrides = list, scheduleReady = subjectsReady && overridesReady, syncStatus = CloudSyncStatus.SAVED, cloudError = null) }
                     persistCurrent()
                 },
                 onAttendance = { list ->
@@ -212,6 +280,7 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
 
     override fun onCleared() {
         cloudUnsubscribe?.invoke()
+        live.connect(null)
         authListener?.let { FirebaseCloudSync.auth(appContext).removeAuthStateListener(it) }
         super.onCleared()
     }
@@ -265,9 +334,9 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    private fun persistCurrent() {
+    private fun currentSnapshot(): WorkspaceSnapshot {
         val current = _uiState.value
-        val snapshot = WorkspaceSnapshot(
+        return WorkspaceSnapshot(
             version = 3,
             settings = current.settings,
             subjects = current.subjects,
@@ -277,9 +346,12 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
             friends = current.friends,
             tasks = current.tasks,
         )
-        viewModelScope.launch {
-            repository.save(snapshot)
-        }
+    }
+
+    private fun persistCurrent() {
+        val snapshot = currentSnapshot()
+        saves.trySend(snapshot)
+        if (_uiState.value.scheduleReady) live.publish(snapshot)
     }
 
     fun selectTab(tab: NavTab) {
@@ -310,17 +382,18 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
         _uiState.update { it.copy(selectedDate = dateIso) }
     }
 
-    fun showToast(title: String, body: String, tone: ToastTone = ToastTone.NEUTRAL) {
+    fun showToast(title: String, body: String, tone: ToastTone = ToastTone.NEUTRAL, undo: (() -> Unit)? = null) {
         toastDismissJob?.cancel()
         val msg = ToastMessage(
             id = "toast_${System.currentTimeMillis()}",
             title = title,
             body = body,
             tone = tone,
+            undo = undo,
         )
         _uiState.update { it.copy(toast = msg) }
         toastDismissJob = viewModelScope.launch {
-            delay(3600)
+            delay(if (undo != null) 5000 else if (body.length > 65) 4500 else 2600)
             _uiState.update { if (it.toast?.id == msg.id) it.copy(toast = null) else it }
         }
     }
@@ -331,10 +404,13 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun updateSettings(transform: (UserSettings) -> UserSettings) {
-        val next = transform(_uiState.value.settings)
+        val previous = _uiState.value.settings
+        val next = transform(previous)
         _uiState.update { it.copy(settings = next) }
         persistCurrent()
-        runCloudWrite { uid -> FirebaseCloudSync.saveSettings(appContext, uid, next) }
+        if (next.targetAttendance != previous.targetAttendance || next.semesterName != previous.semesterName) {
+            runCloudWrite { uid -> FirebaseCloudSync.saveSettings(appContext, uid, next) }
+        }
     }
 
     fun saveSubject(
@@ -633,6 +709,7 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
             }
         }
 
+        val previous = _uiState.value.attendance.find { it.id == session.instanceId }
         val record = AttendanceRecord(
             id = session.instanceId,
             subjectId = session.subject.id,
@@ -678,9 +755,19 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
             else -> ToastTone.NEUTRAL
         }
         showToast(
-            title = "${session.subject.name} · $statusLabel",
-            body = "${TimetableEngine.formatDayAndTime(session.date, session.periodId)} updated.",
+            title = "Marked ${statusLabel.lowercase()}",
+            body = "${session.subject.name} · ${session.periodId.startTime}",
             tone = tone,
+            undo = if (liftedOverrideId != null) null else ({
+                if (previous == null) clearAttendance(record.id)
+                else {
+                    _uiState.update { state ->
+                        state.copy(attendance = state.attendance.map { if (it.id == record.id) previous else it })
+                    }
+                    persistCurrent()
+                    runCloudWrite { uid -> FirebaseCloudSync.upsertAttendance(appContext, uid, previous) }
+                }
+            }),
         )
     }
 
@@ -749,7 +836,7 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
         )
         _uiState.update { state -> state.copy(tasks = listOf(task) + state.tasks) }
         persistCurrent()
-        showToast("Task Added", clean, ToastTone.SUCCESS)
+        showToast("Task added", clean, ToastTone.SUCCESS) { deleteTask(task.id) }
     }
 
     fun saveTask(
@@ -761,6 +848,7 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
         subjectId: String?,
         category: TaskCategory,
         priority: TaskPriority,
+        reminderMinutesBefore: Int?,
     ) {
         val cleanTitle = title.trim().take(120)
         if (cleanTitle.isEmpty()) return
@@ -777,6 +865,7 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
             subjectId = subjectId?.takeIf { it.isNotBlank() },
             category = category,
             priority = priority,
+            reminderMinutesBefore = reminderMinutesBefore,
             completed = existing?.completed ?: false,
             completedAt = existing?.completedAt,
             createdAt = existing?.createdAt?.ifBlank { null } ?: Instant.now().toString(),
@@ -791,8 +880,9 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
         }
         persistCurrent()
         showToast(
-            title = if (isNew) "Task Created" else "Task Updated",
+            title = if (isNew) "Task added" else "Changes saved",
             body = updated.title,
+            undo = if (isNew) ({ deleteTask(updated.id) }) else null,
             tone = ToastTone.SUCCESS,
         )
     }
@@ -812,6 +902,10 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
             )
         }
         persistCurrent()
+        val updated = _uiState.value.tasks.find { it.id == taskId } ?: return
+        if (updated.completed) showToast("Task completed", updated.title, ToastTone.SUCCESS) {
+            if (_uiState.value.tasks.any { it.id == taskId && it.completed }) toggleTaskCompleted(taskId)
+        }
     }
 
     fun deleteTask(taskId: String) {
@@ -872,6 +966,7 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
             displayName = customName.ifBlank { fallbackName },
             note = note,
             subjects = state.subjects,
+            shareKey = state.sharing.key,
         )
     }
 
@@ -882,16 +977,24 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
                 val isUpdate = _uiState.value.friends.any { it.id == profile.id }
                 _uiState.update { state ->
                     val nextFriends = if (isUpdate) {
-                        state.friends.map { if (it.id == profile.id) profile.copy(addedAt = it.addedAt) else it }
+                        state.friends.map { old ->
+                            when {
+                                old.id != profile.id -> old
+                                old.shareKey != null && old.shareKey == profile.shareKey && old.schedule != null ->
+                                    old.copy(name = profile.name, note = profile.note)
+                                else -> profile.copy(addedAt = old.addedAt)
+                            }
+                        }
                     } else {
                         listOf(profile) + state.friends
                     }
                     state.copy(friends = nextFriends)
                 }
+                live.follow(_uiState.value.friends, refreshKey = profile.shareKey)
                 persistCurrent()
                 showToast(
                     title = if (isUpdate) "Updated ${profile.name}" else "Added ${profile.name}",
-                    body = "${profile.courses.size} NITC courses synced to Friends.",
+                    body = "${profile.courses.size} courses saved to Friends.",
                     tone = ToastTone.SUCCESS,
                 )
                 profile
@@ -913,6 +1016,7 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
             state.copy(friends = state.friends.filterNot { it.id == friendId })
         }
         persistCurrent()
+        live.follow(_uiState.value.friends)
         if (target != null) {
             showToast(
                 title = "Removed ${target.name}",

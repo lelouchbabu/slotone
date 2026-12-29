@@ -140,13 +140,14 @@ fun AttendanceScreen(
         // 1. Editorial Open Attendance Header
         item(key = "att_editorial_hero") {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+                    .background(if (SlotOneColors.dark) SlotOneColors.Surface else SlotOneColors.AccentSoft).padding(18.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
-                        text = "OVERALL ATTENDANCE · TARGET $globalTarget%",
+                        text = "ATTENDANCE · TARGET $globalTarget%",
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.7.sp,
@@ -172,12 +173,13 @@ fun AttendanceScreen(
                 }
 
                 Box(modifier = Modifier.size(68.dp), contentAlignment = Alignment.Center) {
+                    val track = if (SlotOneColors.dark) SlotOneColors.SurfaceMuted else SlotOneColors.AccentBorder
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val stroke = 6.dp.toPx()
                         val inset = stroke / 2f
                         val sz = Size(size.width - stroke, size.height - stroke)
                         drawArc(
-                            color = SlotOneColors.Hairline,
+                            color = track,
                             startAngle = -90f,
                             sweepAngle = 360f,
                             useCenter = false,
@@ -278,10 +280,11 @@ fun AttendanceScreen(
                                             .background(barColor),
                                     )
                                 }
+                                val marker = SlotOneColors.InkPrimary.copy(alpha = 0.55f)
                                 Canvas(modifier = Modifier.fillMaxSize()) {
                                     val x = size.width * (stat.target / 100f).coerceIn(0f, 1f)
                                     drawLine(
-                                        color = SlotOneColors.InkPrimary.copy(alpha = 0.45f),
+                                        color = marker,
                                         start = Offset(x, 0f),
                                         end = Offset(x, size.height),
                                         strokeWidth = 1.6.dp.toPx(),
@@ -455,7 +458,7 @@ private fun FilterChipPill(
 ) {
     val bg by animateColorAsState(
         when {
-            selected && darkStyle -> SlotOneColors.InkPrimary
+            selected && darkStyle -> SlotOneColors.Action
             selected && !darkStyle -> SlotOneColors.AccentSoft
             else -> SlotOneColors.SurfaceMuted
         },
@@ -463,7 +466,7 @@ private fun FilterChipPill(
     )
     val fg by animateColorAsState(
         when {
-            selected && darkStyle -> Color.White
+            selected && darkStyle -> SlotOneColors.OnAction
             selected && !darkStyle -> SlotOneColors.Accent
             else -> SlotOneColors.InkSecondary
         },

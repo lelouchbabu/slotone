@@ -77,6 +77,8 @@ import com.nitc.slotone.BuildConfig
 import com.nitc.slotone.data.AppReleaseInfo
 import com.nitc.slotone.data.AppUpdater
 import com.nitc.slotone.data.FriendQrCodec
+import com.nitc.slotone.data.SharingState
+import com.nitc.slotone.data.LinkStatus
 import com.nitc.slotone.data.NitcSlots
 import com.nitc.slotone.engine.TimetableEngine
 import com.nitc.slotone.model.AcademicCalendarOverride
@@ -160,6 +162,10 @@ fun computeLivePersonStatus(
 @Composable
 fun MyQrShareSheet(
     defaultDisplayName: String,
+    sharing: SharingState,
+    signedIn: Boolean,
+    ready: Boolean,
+    onToggleSharing: () -> Unit,
     subjects: List<Subject>,
     buildPayload: (displayName: String, note: String) -> String,
     onCopiedToast: () -> Unit,
@@ -175,7 +181,7 @@ fun MyQrShareSheet(
     var displayName by remember(defaultDisplayName) { mutableStateOf(defaultDisplayName.ifBlank { "NITC Student" }) }
     var note by remember { mutableStateOf("") }
 
-    val payload = remember(displayName, note, subjects) {
+    val payload = remember(displayName, note, subjects, sharing.key, signedIn) {
         buildPayload(displayName, note)
     }
 
@@ -209,7 +215,7 @@ fun MyQrShareSheet(
                         color = SlotOneColors.InkPrimary,
                     )
                     Text(
-                        text = "Friends can scan this QR code offline.",
+                        text = if (sharing.key == null) "Offline copy · scan again to refresh" else "Live link · share only with people you trust",
                         fontSize = 12.sp,
                         color = SlotOneColors.InkMuted,
                     )
@@ -226,6 +232,41 @@ fun MyQrShareSheet(
                 }
             }
 
+            if (subjects.isNotEmpty() || sharing.key != null) {
+                val active = sharing.key != null
+                var confirmStop by remember(active) { mutableStateOf(false) }
+                Column(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                        .background(SlotOneColors.SurfaceMuted).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(if (active) "Live sharing on" else "Live timetable", fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold, color = SlotOneColors.InkPrimary)
+                    Text(when {
+                        !signedIn -> "Both people need to sign in for live updates. You can still share an offline copy."
+                        confirmStop -> "This disables the link for everyone. Saved copies stay on their devices."
+                        else -> "Anyone signed in with this code can see courses, cancellations, extra classes and day changes. Tasks, notes and attendance stay private."
+                    }, color = SlotOneColors.InkSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+                    sharing.error?.let { Text(it, color = SlotOneColors.Danger, fontSize = 13.sp) }
+                    if (signedIn) {
+                        androidx.compose.material3.TextButton(
+                            enabled = !sharing.busy && (active || ready),
+                            onClick = {
+                                if (active && !confirmStop) confirmStop = true
+                                else onToggleSharing()
+                            },
+                        ) {
+                            Text(when {
+                                sharing.busy -> "Connecting…"
+                                confirmStop -> "Confirm stop sharing"
+                                active -> "Stop sharing"
+                                ready -> "Enable live sharing"
+                                else -> "Waiting for cloud sync…"
+                            }, color = if (active) SlotOneColors.Danger else SlotOneColors.Accent)
+                        }
+                    }
+                }
+            }
             if (subjects.isEmpty()) {
                 SurfaceCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
                     Column(
@@ -265,16 +306,16 @@ fun MyQrShareSheet(
                                         onOpenScanner()
                                     }),
                                 shape = RoundedCornerShape(14.dp),
-                                color = SlotOneColors.InkPrimary,
+                                color = SlotOneColors.Action,
                             ) {
                                 Row(
                                     modifier = Modifier.padding(vertical = 11.dp),
                                     horizontalArrangement = Arrangement.Center,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Icon(Icons.Rounded.QrCodeScanner, null, tint = Color.White, modifier = Modifier.size(15.dp))
+                                    Icon(Icons.Rounded.QrCodeScanner, null, tint = SlotOneColors.OnAction, modifier = Modifier.size(15.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Scan Friend", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                                    Text("Scan Friend", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.OnAction)
                                 }
                             }
                         }
@@ -371,16 +412,16 @@ fun MyQrShareSheet(
                                 context.startActivity(Intent.createChooser(shareIntent, "Share SlotOne Timetable"))
                             }),
                         shape = RoundedCornerShape(15.dp),
-                        color = SlotOneColors.InkPrimary,
+                        color = SlotOneColors.Action,
                     ) {
                         Row(
                             modifier = Modifier.padding(vertical = 12.dp),
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(Icons.Rounded.Share, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Rounded.Share, null, tint = SlotOneColors.OnAction, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Share", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                            Text("Share", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.OnAction)
                         }
                     }
                 }
@@ -424,6 +465,7 @@ private const val FRIEND_WEEK_PAGER_CENTER = 500
 @Composable
 fun FriendTimetableSheet(
     friend: FriendProfile,
+    linkStatus: LinkStatus,
     mySubjects: List<Subject>,
     myOverrides: List<ScheduleOverride>,
     calendarOverrides: List<AcademicCalendarOverride>,
@@ -433,10 +475,14 @@ fun FriendTimetableSheet(
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val todayIso = remember { TimetableEngine.todayIso() }
+    val clock = com.nitc.slotone.ui.components.currentMinute()
+    val todayIso = clock.toLocalDate().toString()
     val friendSubjects = remember(friend) { FriendQrCodec.toSubjects(friend) }
-    val liveStatus = remember(friendSubjects, calendarOverrides, respectAcademicCalendar) {
-        computeLivePersonStatus(friendSubjects, emptyList(), calendarOverrides, respectAcademicCalendar, todayIso)
+    val changes = remember(friend.schedule) { friend.schedule?.overrides().orEmpty() }
+    val days = remember(friend.schedule) { friend.schedule?.calendar().orEmpty() }
+    val respect = friend.schedule?.respectCalendar ?: true
+    val liveStatus = remember(friend, clock) {
+        computeLivePersonStatus(friendSubjects, changes, days, respect, todayIso)
     }
 
     var detailTab by remember { mutableStateOf(FriendDetailTab.SCHEDULE) }
@@ -453,8 +499,17 @@ fun FriendTimetableSheet(
     val currentMondayIso = remember(initialMondayIso, currentWeekOffset) {
         TimetableEngine.addDaysIso(initialMondayIso, currentWeekOffset * 7L)
     }
-    val currentEndIso = remember(currentMondayIso) {
-        TimetableEngine.addDaysIso(currentMondayIso, 4L)
+    val currentEndIso = remember(currentMondayIso, changes) {
+        val sunday = TimetableEngine.addDaysIso(currentMondayIso, 6L)
+        val saturday = TimetableEngine.addDaysIso(currentMondayIso, 5L)
+        when {
+            changes.any { it.newDate == sunday } -> sunday
+            changes.any { it.newDate == saturday } -> saturday
+            else -> TimetableEngine.addDaysIso(currentMondayIso, 4L)
+        }
+    }
+    val weekChanges = remember(currentMondayIso, changes) {
+        changes.filter { it.newDate.ifBlank { it.originalDate } in currentMondayIso..currentEndIso }
     }
 
     ModalBottomSheet(
@@ -538,6 +593,15 @@ fun FriendTimetableSheet(
                 }
             }
 
+            Text(
+                text = when (linkStatus) {
+                    LinkStatus.SNAPSHOT -> "Offline copy · scan a live code to get changes"
+                    LinkStatus.LIVE -> "Live · changes appear automatically"
+                    else -> "${linkStatus.label} · showing the last saved timetable"
+                },
+                fontSize = 12.sp, color = if (linkStatus == LinkStatus.LIVE) SlotOneColors.Safe else SlotOneColors.InkSecondary,
+            )
+
             // Segmented Switch: Schedule | Free Together
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -574,7 +638,8 @@ fun FriendTimetableSheet(
                         color = SlotOneColors.InkPrimary,
                     )
                     Text(
-                        text = "Swipe card to change week",
+                        text = if (weekChanges.isEmpty()) "Weekly schedule" else
+                            "${weekChanges.count { it.originalDate.isNotEmpty() }} canceled · ${weekChanges.count { it.newDate.isNotEmpty() }} extra",
                         fontSize = 10.5.sp,
                         color = SlotOneColors.InkMuted,
                     )
@@ -631,14 +696,14 @@ fun FriendTimetableSheet(
                 val pageMondayIso = remember(initialMondayIso, pageOffset) {
                     TimetableEngine.addDaysIso(initialMondayIso, pageOffset * 7L)
                 }
-                val friendWeek = remember(pageMondayIso, friendSubjects, calendarOverrides, respectAcademicCalendar) {
+                val friendWeek = remember(pageMondayIso, friend) {
                     TimetableEngine.resolveWeekSessions(
                         mondayIso = pageMondayIso,
                         subjects = friendSubjects,
-                        overrides = emptyList(),
+                        overrides = changes,
                         attendanceRecords = emptyList(),
-                        calendarOverrides = calendarOverrides,
-                        respectAcademicCalendar = respectAcademicCalendar,
+                        calendarOverrides = days,
+                        respectAcademicCalendar = respect,
                     )
                 }
 
@@ -733,7 +798,7 @@ fun FriendTimetableSheet(
                         }
                     }),
                 shape = RoundedCornerShape(14.dp),
-                color = if (confirmDelete) SlotOneColors.Danger else SlotOneColors.DangerSoft,
+                color = if (confirmDelete) SlotOneColors.DangerButton else SlotOneColors.DangerSoft,
             ) {
                 Row(
                     modifier = Modifier.padding(vertical = 11.dp),
@@ -766,7 +831,9 @@ private fun FreeTogetherComparisonCard(
     friendWeekDays: List<com.nitc.slotone.model.DayScheduleBundle>,
 ) {
     val comparisons = remember(myWeekDays, friendWeekDays) {
-        myWeekDays.zip(friendWeekDays).map { (mine, theirs) ->
+        val byDate = friendWeekDays.associateBy { it.date }
+        myWeekDays.mapNotNull { mine ->
+            val theirs = byDate[mine.date] ?: return@mapNotNull null
             val myBusy = mutableMapOf<PeriodId, String>()
             mine.sessions.filter { it.state != SessionState.CANCELED }.forEach { s ->
                 NitcSlots.getCoveredPeriods(s.periodId, s.spanPeriods).forEach { p ->
@@ -1071,7 +1138,7 @@ fun AppUpdateSheet(
                         onClick = onDownloadOrInstall,
                     ),
                 shape = RoundedCornerShape(16.dp),
-                color = if (downloadProgress != null) SlotOneColors.SurfaceMuted else SlotOneColors.InkPrimary,
+                color = if (downloadProgress != null) SlotOneColors.SurfaceMuted else SlotOneColors.Action,
             ) {
                 Row(
                     modifier = Modifier.padding(vertical = 14.dp),
@@ -1081,7 +1148,7 @@ fun AppUpdateSheet(
                     Icon(
                         imageVector = if (downloadedApk != null) Icons.Rounded.InstallMobile else Icons.Rounded.Download,
                         contentDescription = null,
-                        tint = if (downloadProgress != null) SlotOneColors.InkMuted else Color.White,
+                        tint = if (downloadProgress != null) SlotOneColors.InkMuted else SlotOneColors.OnAction,
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -1093,7 +1160,7 @@ fun AppUpdateSheet(
                         },
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (downloadProgress != null) SlotOneColors.InkMuted else Color.White,
+                        color = if (downloadProgress != null) SlotOneColors.InkMuted else SlotOneColors.OnAction,
                     )
                 }
             }

@@ -112,19 +112,11 @@ fun TodayScreen(
     onToggleTask: (String) -> Unit,
     onOpenTasksTab: () -> Unit,
 ) {
-    val todayIso = remember { TimetableEngine.todayIso() }
+    val clock = com.nitc.slotone.ui.components.currentMinute()
+    val todayIso = clock.toLocalDate().toString()
     val todayDate = remember(todayIso) { LocalDate.parse(todayIso) }
 
-    // Live clock ticking every 30s for "Now / Up Next" focus banner
-    var nowMinutes by remember {
-        mutableIntStateOf(LocalTime.now().let { it.hour * 60 + it.minute })
-    }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(30_000L)
-            nowMinutes = LocalTime.now().let { it.hour * 60 + it.minute }
-        }
-    }
+    val nowMinutes = clock.hour * 60 + clock.minute
 
     val activeOverrides = remember(overrides, subjects, calendarOverrides, respectAcademicCalendar) {
         overrides.filter { ov ->
@@ -147,13 +139,14 @@ fun TodayScreen(
         pageCount = { DAY_PAGER_CENTER * 2 + 1 },
     )
 
+    val currentDate by androidx.compose.runtime.rememberUpdatedState(selectedDate)
     // Sync swipe -> selectedDate
     LaunchedEffect(dayPagerState, todayDate) {
         snapshotFlow { dayPagerState.settledPage }
             .distinctUntilChanged()
             .collect { page ->
                 val iso = todayDate.plusDays((page - DAY_PAGER_CENTER).toLong()).toString()
-                if (iso != selectedDate) {
+                if (iso != currentDate) {
                     onJumpToDate(iso)
                 }
             }
@@ -177,7 +170,7 @@ fun TodayScreen(
 
     val dueSoonTasks = remember(tasks, todayIso) {
         tasks.filter { !it.completed && it.dueDate != null && it.dueDate <= todayIso }
-            .sortedBy { it.dueDate }
+            .sortedBy { com.nitc.slotone.engine.TaskTimes.deadline(it.dueDate, it.dueTime) }
             .take(3)
     }
 
@@ -274,7 +267,7 @@ fun TodayScreen(
                     }
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(38.dp)
                             .clip(CircleShape)
                             .bounceClick(onClick = { onShiftWeek(-1) }),
                         contentAlignment = Alignment.Center,
@@ -283,7 +276,7 @@ fun TodayScreen(
                     }
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(38.dp)
                             .clip(CircleShape)
                             .bounceClick(onClick = { onShiftWeek(1) }),
                         contentAlignment = Alignment.Center,
@@ -299,14 +292,21 @@ fun TodayScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .padding(horizontal = 18.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(if (SlotOneColors.dark) Color.Transparent else SlotOneColors.Surface)
+                    .padding(if (SlotOneColors.dark) 0.dp else 5.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 weekDayInfos.forEach { (iso, info) ->
                     val selected = iso == selectedDate
                     val isToday = iso == todayIso
                     val bg = animateColorAsState(
-                        targetValue = if (selected) SlotOneColors.InkPrimary else Color.Transparent,
+                        targetValue = when {
+                            !selected -> Color.Transparent
+                            SlotOneColors.dark -> SlotOneColors.Action
+                            else -> SlotOneColors.AccentButton
+                        },
                         label = "dayScrubBg",
                     ).value
 
@@ -316,29 +316,29 @@ fun TodayScreen(
                             .clip(RoundedCornerShape(16.dp))
                             .background(bg)
                             .bounceClick(onClick = { onSelectDateInWeek(iso) })
-                            .padding(vertical = 8.dp),
+                            .padding(vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
-                            text = info.dayKey.shortLabel.take(1),
+                            text = info.dayKey.shortLabel,
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.Medium,
-                            color = if (selected) Color(0xFF94A3B8) else SlotOneColors.InkMuted,
+                            color = if (selected) SlotOneColors.OnAction.copy(alpha = 0.85f) else SlotOneColors.InkMuted,
                         )
                         Text(
                             text = iso.takeLast(2).toInt().toString(),
                             fontSize = 14.5.sp,
                             fontWeight = if (selected || isToday) FontWeight.Bold else FontWeight.Medium,
                             color = when {
-                                selected -> Color.White
+                                selected -> SlotOneColors.OnAction
                                 isToday -> SlotOneColors.Accent
                                 !info.hasRegularClasses && info.dayKey.toWeekdayOrNull() != null -> info.kind.tone().fg
                                 else -> SlotOneColors.InkPrimary
                             },
                         )
                         val dotColor = when {
-                            isToday && selected -> Color(0xFF60A5FA)
+                            isToday && selected -> SlotOneColors.OnAction
                             isToday -> SlotOneColors.Accent
                             info.isTimetableSwap -> SlotOneColors.Accent
                             !info.hasRegularClasses && info.dayKey.toWeekdayOrNull() != null -> info.kind.tone().dot
@@ -383,7 +383,7 @@ fun TodayScreen(
             HorizontalPager(
                 state = dayPagerState,
                 contentPadding = PaddingValues(horizontal = 18.dp),
-                pageSpacing = 14.dp,
+                pageSpacing = 20.dp,
                 beyondViewportPageCount = 0,
                 verticalAlignment = Alignment.Top,
                 modifier = Modifier.fillMaxWidth(),
@@ -455,6 +455,18 @@ fun TodayScreen(
 
                         else -> {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                val classes = pageSessions.count { it.state != SessionState.CANCELED }
+                                val marked = pageSessions.count { it.state != SessionState.CANCELED && it.attendance != null }
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(if (classes == 1) "1 class" else "$classes classes", fontSize = 15.sp,
+                                        fontWeight = FontWeight.SemiBold, color = SlotOneColors.InkPrimary)
+                                    if (classes > 0) Text("$marked of $classes marked", fontSize = 12.sp,
+                                        color = if (marked == classes) SlotOneColors.Safe else SlotOneColors.InkSecondary)
+                                }
                                 pageSessions.forEachIndexed { idx, session ->
                                     if (idx > 0 && !pageSessions[idx - 1].periodId.isAfternoon && session.periodId.isAfternoon) {
                                         Row(
@@ -516,16 +528,17 @@ fun TodayScreen(
                                         modifier = Modifier
                                             .clip(CircleShape)
                                             .clickable { onOpenExtraClass(pageIso) }
-                                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                                            .background(if (SlotOneColors.dark) Color.Transparent else SlotOneColors.AccentSoft)
+                                            .padding(horizontal = 16.dp, vertical = 11.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                                     ) {
                                         Icon(Icons.Rounded.Add, null, tint = SlotOneColors.InkMuted, modifier = Modifier.size(15.dp))
                                         Text(
                                             text = "Add extra class",
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = SlotOneColors.InkMuted,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (SlotOneColors.dark) SlotOneColors.InkSecondary else SlotOneColors.Accent,
                                         )
                                     }
                                 }
@@ -552,7 +565,7 @@ fun TodayScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "Due Today",
+                                text = "Deadlines",
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = SlotOneColors.InkPrimary,
@@ -566,7 +579,7 @@ fun TodayScreen(
                             )
                         }
                         dueSoonTasks.forEach { task ->
-                            val isOverdue = task.dueDate != null && task.dueDate < todayIso
+                            val isOverdue = com.nitc.slotone.engine.TaskTimes.deadline(task.dueDate, task.dueTime)?.isBefore(clock) == true
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -599,7 +612,7 @@ fun TodayScreen(
                                     modifier = Modifier.weight(1f),
                                 )
                                 StatusPill(
-                                    text = if (isOverdue) "Overdue" else "Today",
+                                    text = if (isOverdue) "Overdue" else task.dueTime ?: "Today",
                                     bg = if (isOverdue) SlotOneColors.DangerSoft else SlotOneColors.AccentSoft,
                                     fg = if (isOverdue) SlotOneColors.Danger else SlotOneColors.Accent,
                                     mono = true,
@@ -634,7 +647,7 @@ private fun LiveFocusHeroStrip(
                 .fillMaxWidth()
                 .bounceClick(onClick = { onSelectSession(ongoing) }),
             shape = RoundedCornerShape(18.dp),
-            color = SlotOneColors.InkPrimary,
+            color = SlotOneColors.Hero,
         ) {
             Column(
                 modifier = Modifier.padding(horizontal = 15.dp, vertical = 13.dp),
@@ -796,7 +809,7 @@ private fun TimelineSessionRow(
                 .bounceClick(pressedScale = 0.985f, onClick = onClick),
             shape = RoundedCornerShape(18.dp),
             backgroundColor = if (isCanceled) SlotOneColors.SurfaceSubtle else SlotOneColors.Surface,
-            borderColor = if (isLiveNow) SlotOneColors.Accent else SlotOneColors.Hairline,
+            borderColor = if (isLiveNow) SlotOneColors.Accent else if (SlotOneColors.dark) Color.Transparent else SlotOneColors.Hairline,
         ) {
             Row(
                 modifier = Modifier
@@ -816,7 +829,7 @@ private fun TimelineSessionRow(
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = session.subject.name,
-                        fontSize = 14.5.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = if (isCanceled) SlotOneColors.InkMuted else SlotOneColors.InkPrimary,
                         textDecoration = if (isCanceled) TextDecoration.LineThrough else TextDecoration.None,
@@ -868,14 +881,14 @@ private fun TimelineSessionRow(
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         MinimalTickButton(
                             active = status == AttendanceStatus.PRESENT,
-                            activeBg = SlotOneColors.Safe,
+                            activeBg = SlotOneColors.SafeButton,
                             icon = Icons.Rounded.Check,
                             contentDescription = "Present",
                             onClick = { onQuickMark(AttendanceStatus.PRESENT) },
                         )
                         MinimalTickButton(
                             active = status == AttendanceStatus.ABSENT,
-                            activeBg = SlotOneColors.Danger,
+                            activeBg = SlotOneColors.DangerButton,
                             icon = Icons.Rounded.Close,
                             contentDescription = "Absent",
                             onClick = { onQuickMark(AttendanceStatus.ABSENT) },
@@ -895,11 +908,13 @@ private fun MinimalTickButton(
     contentDescription: String,
     onClick: () -> Unit,
 ) {
-    val bg = animateColorAsState(if (active) activeBg else SlotOneColors.SurfaceMuted, label = "tickBg").value
-    val fg = animateColorAsState(if (active) Color.White else SlotOneColors.InkMuted, label = "tickFg").value
+    val present = activeBg == SlotOneColors.SafeButton
+    val selectedBg = if (!SlotOneColors.dark) activeBg else if (present) SlotOneColors.Safe else SlotOneColors.Danger
+    val bg = animateColorAsState(if (active) selectedBg else SlotOneColors.SurfaceMuted, label = "tickBg").value
+    val fg = animateColorAsState(if (active) SlotOneColors.OnAction else SlotOneColors.InkSecondary, label = "tickFg").value
     Box(
         modifier = Modifier
-            .size(34.dp)
+            .size(40.dp)
             .clip(CircleShape)
             .background(bg)
             .bounceClick(pressedScale = 0.88f, onClick = onClick),
@@ -943,15 +958,15 @@ private fun EmptyStateCard(
             Surface(
                 modifier = Modifier.bounceClick(onClick = onCta),
                 shape = CircleShape,
-                color = SlotOneColors.InkPrimary,
+                color = SlotOneColors.Action,
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    Icon(Icons.Rounded.Add, null, tint = Color.White, modifier = Modifier.size(15.dp))
-                    Text(ctaLabel, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    Icon(Icons.Rounded.Add, null, tint = SlotOneColors.OnAction, modifier = Modifier.size(15.dp))
+                    Text(ctaLabel, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.OnAction)
                 }
             }
         }

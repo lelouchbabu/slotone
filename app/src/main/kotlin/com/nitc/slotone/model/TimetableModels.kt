@@ -211,9 +211,13 @@ data class AcademicMilestone(
 )
 
 @Serializable
+enum class ThemeMode(val label: String) { SYSTEM("System"), LIGHT("Light"), DARK("Dark") }
+
+@Serializable
 data class UserSettings(
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val targetAttendance: Int = 80,
-    val notificationsEnabled: Boolean = true,
+    val notificationsEnabled: Boolean = false,
     val respectAcademicCalendar: Boolean = true,
     val semesterName: String = "Winter Semester 2026–27 · NITC",
 )
@@ -231,6 +235,8 @@ data class FriendProfile(
     val name: String,
     val note: String = "",
     val courses: List<FriendCourse> = emptyList(),
+    val shareKey: String? = null,
+    val schedule: SharedSchedule? = null,
     val addedAt: String = "",
     val updatedAt: String = "",
 )
@@ -257,6 +263,7 @@ data class StudentTask(
     val notes: String = "",
     val dueDate: String? = null,
     val dueTime: String? = null,
+    val reminderMinutesBefore: Int? = null,
     val subjectId: String? = null,
     val category: TaskCategory = TaskCategory.GENERAL,
     val priority: TaskPriority = TaskPriority.NORMAL,

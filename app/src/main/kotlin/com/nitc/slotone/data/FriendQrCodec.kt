@@ -21,6 +21,7 @@ import java.util.zip.Inflater
  */
 object FriendQrCodec {
 
+    val SHARE_KEY = Regex("[a-f0-9]{32}")
     private const val PREFIX = "slotone://friend/v1?d="
 
     private val json = Json {
@@ -41,6 +42,7 @@ object FriendQrCodec {
         val u: String,
         val t: String = "",
         val k: List<CompactCourse>,
+        val live: String? = null,
     )
 
     fun encodeMySchedule(
@@ -48,11 +50,13 @@ object FriendQrCodec {
         displayName: String,
         note: String,
         subjects: List<Subject>,
+        shareKey: String? = null,
     ): String {
         val safeId = myId.ifBlank { "usr_${UUID.randomUUID().toString().take(8)}" }.take(32)
         val safeName = displayName.trim().ifBlank { "NITC Friend" }.take(40)
         val compact = CompactFriendPayload(
             i = safeId,
+            live = shareKey,
             u = safeName,
             t = note.trim().take(40),
             k = subjects.take(12).map { sub ->
@@ -80,10 +84,12 @@ object FriendQrCodec {
                 trimmed.contains("?d=") -> trimmed.substringAfter("?d=").substringBefore("&")
                 else -> throw IllegalArgumentException("Not a valid SlotOne friend QR code.")
             }
+            require(encodedPart.length <= 4096) { "Share code is too long." }
             val compressed = Base64.getUrlDecoder().decode(encodedPart)
             val jsonBytes = inflate(compressed)
             val payload = json.decodeFromString<CompactFriendPayload>(String(jsonBytes, Charsets.UTF_8))
 
+            require(payload.live == null || SHARE_KEY.matches(payload.live)) { "Invalid sharing key." }
             val cleanName = payload.u.trim().ifBlank { "Friend" }.take(50)
             val courses = payload.k.mapNotNull { c ->
                 val validSlots = c.s.filter { NitcSlots.SLOT_MAP.containsKey(it) }.distinct()
@@ -99,6 +105,7 @@ object FriendQrCodec {
             FriendProfile(
                 id = payload.i.trim().ifBlank { "fr_${UUID.randomUUID().toString().take(8)}" }.take(40),
                 name = cleanName,
+                shareKey = payload.live,
                 note = payload.t.trim().take(60),
                 courses = courses,
                 addedAt = nowIso,
@@ -108,7 +115,7 @@ object FriendQrCodec {
     }
 
     fun toSubjects(friend: FriendProfile): List<Subject> =
-        friend.courses.mapIndexed { idx, c ->
+        friend.schedule?.subjects() ?: friend.courses.mapIndexed { idx, c ->
             Subject(
                 id = "fr_${friend.id}_$idx",
                 name = c.name,
