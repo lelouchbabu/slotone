@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.SlotOne" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/slotone_canvas</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+</resources>

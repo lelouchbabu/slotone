@@ -1,0 +1,454 @@
+package com.nitc.slotone.ui.components
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.FactCheck
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Today
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.nitc.slotone.data.NitcSlots
+import com.nitc.slotone.model.SubjectColorId
+import com.nitc.slotone.ui.theme.SlotOneColors
+import com.nitc.slotone.ui.theme.palette
+import com.nitc.slotone.viewmodel.NavTab
+import com.nitc.slotone.viewmodel.ToastMessage
+import com.nitc.slotone.viewmodel.ToastTone
+
+fun Modifier.bounceClick(
+    enabled: Boolean = true,
+    pressedScale: Float = 0.96f,
+    haptic: Boolean = true,
+    onClick: () -> Unit,
+): Modifier = composed {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) pressedScale else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "bounceScale",
+    )
+    val hapticFeedback = LocalHapticFeedback.current
+    this
+        .scale(scale)
+        .clickable(
+            enabled = enabled,
+            interactionSource = interactionSource,
+            indication = null,
+            onClick = {
+                if (haptic) {
+                    hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+                onClick()
+            },
+        )
+}
+
+/**
+ * Razor-sharp Swiss geometric SlotOne brand mark matching the native Android adaptive vector icon.
+ */
+@Composable
+fun BrandMark(size: Dp = 28.dp) {
+    Canvas(modifier = Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val gap = w * 0.10f
+        val tileW = (w - gap) / 2f
+        val tileH = (h - gap) / 2f
+        val r = CornerRadius(w * 0.14f, w * 0.14f)
+
+        // Top-left active Slot 1 tile (Cobalt)
+        drawRoundRect(
+            color = SlotOneColors.Accent,
+            topLeft = Offset(0f, 0f),
+            size = Size(tileW, tileH),
+            cornerRadius = r,
+        )
+        // Top-right tile (Ink)
+        drawRoundRect(
+            color = SlotOneColors.InkPrimary,
+            topLeft = Offset(tileW + gap, 0f),
+            size = Size(tileW, tileH),
+            cornerRadius = r,
+        )
+        // Bottom-left tile (Soft Slate)
+        drawRoundRect(
+            color = Color(0xFFCBD5E1),
+            topLeft = Offset(0f, tileH + gap),
+            size = Size(tileW, tileH),
+            cornerRadius = r,
+        )
+        // Bottom-right tile (Ink)
+        drawRoundRect(
+            color = SlotOneColors.InkPrimary,
+            topLeft = Offset(tileW + gap, tileH + gap),
+            size = Size(tileW, tileH),
+            cornerRadius = r,
+        )
+    }
+}
+
+@Composable
+fun SurfaceCard(
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(20.dp),
+    backgroundColor: Color = SlotOneColors.Surface,
+    borderColor: Color = SlotOneColors.Hairline,
+    elevation: Dp = 0.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(
+        modifier = modifier,
+        shape = shape,
+        color = backgroundColor,
+        border = BorderStroke(0.75.dp, borderColor),
+        shadowElevation = elevation,
+    ) {
+        Column(content = content)
+    }
+}
+
+@Composable
+fun SubjectBadge(
+    name: String,
+    colorId: SubjectColorId,
+    canceled: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val pal = colorId.palette()
+    val bg = if (canceled) SlotOneColors.DangerSoft else pal.fill
+    val fg = if (canceled) SlotOneColors.Danger else pal.onFill
+
+    Box(
+        modifier = modifier
+            .defaultMinSize(minWidth = 44.dp, minHeight = 36.dp)
+            .clip(RoundedCornerShape(11.dp))
+            .background(bg)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = NitcSlots.getShortSubjectLabel(name),
+            color = fg,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            letterSpacing = (-0.2).sp,
+        )
+    }
+}
+
+@Composable
+fun StatusPill(
+    text: String,
+    bg: Color,
+    fg: Color,
+    border: Color = Color.Transparent,
+    mono: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(bg)
+            .then(
+                if (border != Color.Transparent) Modifier.border(0.75.dp, border, CircleShape) else Modifier
+            )
+            .padding(horizontal = 9.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            color = fg,
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            fontFamily = if (mono) FontFamily.Monospace else FontFamily.SansSerif,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+fun DiagonalHatchOverlay(
+    color: Color = SlotOneColors.Danger.copy(alpha = 0.12f),
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier.clipToBounds()) {
+        val step = 11.dp.toPx()
+        val width = size.width
+        val height = size.height
+        var x = -height
+        while (x < width + height) {
+            drawLine(
+                color = color,
+                start = Offset(x, height),
+                end = Offset(x + height, 0f),
+                strokeWidth = 1.5.dp.toPx(),
+            )
+            x += step
+        }
+    }
+}
+
+private data class NavTabMeta(
+    val tab: NavTab,
+    val icon: ImageVector,
+    val label: String,
+)
+
+private val NAV_TABS = listOf(
+    NavTabMeta(NavTab.TODAY, Icons.Rounded.Today, "Today"),
+    NavTabMeta(NavTab.TIMETABLE, Icons.Rounded.GridView, "Timetable"),
+    NavTabMeta(NavTab.CALENDAR, Icons.Rounded.CalendarMonth, "Calendar"),
+    NavTabMeta(NavTab.ATTENDANCE, Icons.AutoMirrored.Rounded.FactCheck, "Attendance"),
+)
+
+/**
+ * Clean, spacious 4-tab floating pill navigation dock with smooth spring indicator.
+ */
+@Composable
+fun FloatingBottomDock(
+    activeTab: NavTab,
+    onSelectTab: (NavTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val activeIndex = NAV_TABS.indexOfFirst { it.tab == activeTab }.coerceAtLeast(0)
+    val haptic = LocalHapticFeedback.current
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    colorStops = arrayOf(
+                        0.0f to Color.Transparent,
+                        0.36f to SlotOneColors.Canvas.copy(alpha = 0.90f),
+                        0.75f to SlotOneColors.Canvas,
+                        1.0f to SlotOneColors.Canvas,
+                    ),
+                ),
+            )
+            .navigationBarsPadding()
+            .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 12.dp),
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(62.dp)
+                .shadow(
+                    elevation = 12.dp,
+                    shape = RoundedCornerShape(31.dp),
+                    ambientColor = Color(0xFF0F172A).copy(alpha = 0.08f),
+                    spotColor = Color(0xFF0F172A).copy(alpha = 0.12f),
+                ),
+            shape = RoundedCornerShape(31.dp),
+            color = SlotOneColors.Surface,
+            border = BorderStroke(0.75.dp, SlotOneColors.Hairline),
+        ) {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(5.dp),
+            ) {
+                val slotWidth = maxWidth / NAV_TABS.size
+                val indicatorOffset by animateDpAsState(
+                    targetValue = slotWidth * activeIndex,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioLowBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                    label = "dockIndicatorOffset",
+                )
+
+                Box(
+                    modifier = Modifier
+                        .offset(x = indicatorOffset)
+                        .width(slotWidth)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(SlotOneColors.InkPrimary),
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    NAV_TABS.forEach { item ->
+                        val selected = item.tab == activeTab
+                        val tint by animateColorAsState(
+                            targetValue = if (selected) Color.White else SlotOneColors.InkMuted,
+                            label = "dockTint",
+                        )
+
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(26.dp))
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                ) {
+                                    if (!selected) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onSelectTab(item.tab)
+                                    }
+                                },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = item.label,
+                                tint = tint,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = item.label,
+                                color = tint,
+                                fontSize = 10.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AnimatedToastOverlay(
+    toast: ToastMessage?,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    AnimatedVisibility(
+        visible = toast != null,
+        enter = slideInVertically(initialOffsetY = { it / 2 }) + fadeIn(),
+        exit = slideOutVertically(targetOffsetY = { it / 2 }) + fadeOut(),
+        modifier = modifier,
+    ) {
+        if (toast != null) {
+            val (icon, tint) = when (toast.tone) {
+                ToastTone.SUCCESS -> Icons.Rounded.CheckCircle to SlotOneColors.Safe
+                ToastTone.CANCEL -> Icons.Rounded.ErrorOutline to SlotOneColors.Danger
+                ToastTone.EXTRA -> Icons.Rounded.AutoAwesome to SlotOneColors.Accent
+                ToastTone.NEUTRAL -> Icons.Rounded.DateRange to SlotOneColors.InkSecondary
+            }
+
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp)
+                    .shadow(10.dp, RoundedCornerShape(18.dp)),
+                shape = RoundedCornerShape(18.dp),
+                color = SlotOneColors.InkPrimary,
+            ) {
+                Row(
+                    modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 11.dp, bottom = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = toast.title,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = toast.body,
+                            fontSize = 11.5.sp,
+                            color = Color(0xFFCBD5E1),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            lineHeight = 15.sp,
+                        )
+                    }
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(30.dp)) {
+                        Icon(Icons.Rounded.Close, "Dismiss", tint = Color(0xFF94A3B8), modifier = Modifier.size(15.dp))
+                    }
+                }
+            }
+        }
+    }
+}

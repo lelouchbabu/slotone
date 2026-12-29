@@ -1,0 +1,1026 @@
+package com.nitc.slotone.viewmodel
+
+import android.app.Activity
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.google.firebase.auth.FirebaseAuth
+import com.nitc.slotone.BuildConfig
+import com.nitc.slotone.data.AppReleaseInfo
+import com.nitc.slotone.data.AppUpdater
+import com.nitc.slotone.data.FirebaseCloudSync
+import com.nitc.slotone.data.FriendQrCodec
+import com.nitc.slotone.data.NotificationHelper
+import com.nitc.slotone.data.SeedData
+import com.nitc.slotone.data.SignInCancelledException
+import com.nitc.slotone.data.WorkspaceRepository
+import com.nitc.slotone.engine.TimetableEngine
+import com.nitc.slotone.model.AcademicCalendarOverride
+import com.nitc.slotone.model.AcademicDayKind
+import com.nitc.slotone.model.AttendanceRecord
+import com.nitc.slotone.model.AttendanceStatus
+import com.nitc.slotone.model.FriendProfile
+import com.nitc.slotone.model.NotificationChangeType
+import com.nitc.slotone.model.OverrideType
+import com.nitc.slotone.model.PeriodId
+import com.nitc.slotone.model.ResolvedClassSession
+import com.nitc.slotone.model.ScheduleNotification
+import com.nitc.slotone.model.ScheduleOverride
+import com.nitc.slotone.model.SessionState
+import com.nitc.slotone.model.Subject
+import com.nitc.slotone.model.SubjectColorId
+import com.nitc.slotone.model.UserSettings
+import com.nitc.slotone.model.WeekdayKey
+import com.nitc.slotone.model.WorkspaceSnapshot
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.io.File
+import java.time.Instant
+import java.util.UUID
+
+enum class NavTab(val label: String) {
+    TODAY("Today"),
+    TIMETABLE("Timetable"),
+    CALENDAR("Calendar"),
+    ATTENDANCE("Attendance"),
+}
+
+enum class ToastTone {
+    NEUTRAL,
+    SUCCESS,
+    CANCEL,
+    EXTRA,
+}
+
+enum class CloudSyncStatus {
+    LOCAL,
+    SYNCING,
+    SAVED,
+    ERROR,
+}
+
+data class CloudUserProfile(
+    val uid: String,
+    val displayName: String,
+    val email: String,
+)
+
+data class ToastMessage(
+    val id: String,
+    val title: String,
+    val body: String,
+    val tone: ToastTone = ToastTone.NEUTRAL,
+)
+
+data class SlotOneUiState(
+    val loaded: Boolean = false,
+    val activeTab: NavTab = NavTab.TODAY,
+    val selectedDate: String = TimetableEngine.todayIso(),
+    val mondayIso: String = TimetableEngine.getMondayOfWeek(TimetableEngine.todayIso()),
+    val settings: UserSettings = UserSettings(),
+    val subjects: List<Subject> = emptyList(),
+    val overrides: List<ScheduleOverride> = emptyList(),
+    val attendance: List<AttendanceRecord> = emptyList(),
+    val notifications: List<ScheduleNotification> = emptyList(),
+    val calendarOverrides: List<AcademicCalendarOverride> = emptyList(),
+    val friends: List<FriendProfile> = emptyList(),
+    val cloudUser: CloudUserProfile? = null,
+    val authPending: Boolean = false,
+    val syncStatus: CloudSyncStatus = CloudSyncStatus.LOCAL,
+    val cloudError: String? = null,
+    val availableUpdate: AppReleaseInfo? = null,
+    val checkingUpdate: Boolean = false,
+    val updateDownloadProgress: Float? = null,
+    val downloadedApk: File? = null,
+    val updateError: String? = null,
+    val updateBannerDismissed: Boolean = false,
+    val toast: ToastMessage? = null,
+) {
+    val unreadNotificationsCount: Int
+        get() = notifications.count { !it.read }
+}
+
+class SlotOneViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val appContext = application.applicationContext
+    private val repository = WorkspaceRepository(appContext)
+
+    private val _uiState = MutableStateFlow(SlotOneUiState())
+    val uiState: StateFlow<SlotOneUiState> = _uiState.asStateFlow()
+
+    private var toastDismissJob: Job? = null
+    private var cloudUnsubscribe: (() -> Unit)? = null
+    private var authListener: FirebaseAuth.AuthStateListener? = null
+
+    init {
+        NotificationHelper.ensureChannel(appContext)
+        FirebaseCloudSync.ensureInitialized(appContext)
+
+        viewModelScope.launch {
+            val loaded = repository.load()
+            _uiState.update { state ->
+                state.copy(
+                    loaded = true,
+                    settings = loaded.settings,
+                    subjects = loaded.subjects,
+                    overrides = loaded.overrides,
+                    attendance = loaded.attendance,
+                    notifications = loaded.notifications,
+                    calendarOverrides = loaded.calendarOverrides,
+                    friends = loaded.friends,
+                )
+            }
+            attachFirebaseAuthListener()
+            checkForUpdates(silent = true)
+        }
+    }
+
+    private fun attachFirebaseAuthListener() {
+        val auth = FirebaseCloudSync.auth(appContext)
+        val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+            val user = firebaseAuth.currentUser
+            cloudUnsubscribe?.invoke()
+            cloudUnsubscribe = null
+
+            if (user == null) {
+                _uiState.update {
+                    it.copy(
+                        cloudUser = null,
+                        syncStatus = CloudSyncStatus.LOCAL,
+                        cloudError = null,
+                    )
+                }
+            } else {
+                val profile = CloudUserProfile(
+                    uid = user.uid,
+                    displayName = user.displayName ?: "NITC Student",
+                    email = user.email.orEmpty(),
+                )
+                _uiState.update {
+                    it.copy(
+                        cloudUser = profile,
+                        syncStatus = CloudSyncStatus.SYNCING,
+                        cloudError = null,
+                    )
+                }
+                subscribeCloud(user.uid)
+            }
+        }
+        authListener = listener
+        auth.addAuthStateListener(listener)
+    }
+
+    private fun subscribeCloud(uid: String) {
+        cloudUnsubscribe?.invoke()
+        cloudUnsubscribe = FirebaseCloudSync.subscribeWorkspace(
+            context = appContext,
+            uid = uid,
+            callbacks = FirebaseCloudSync.WorkspaceCallbacks(
+                onSettings = { target, notifEnabled, semName ->
+                    _uiState.update { state ->
+                        state.copy(
+                            settings = state.settings.copy(
+                                targetAttendance = target,
+                                notificationsEnabled = notifEnabled,
+                                semesterName = semName,
+                            ),
+                            syncStatus = CloudSyncStatus.SAVED,
+                            cloudError = null,
+                        )
+                    }
+                    persistCurrent()
+                },
+                onSubjects = { list ->
+                    // Cloud data wins immediately when signed in!
+                    _uiState.update { it.copy(subjects = list, syncStatus = CloudSyncStatus.SAVED, cloudError = null) }
+                    persistCurrent()
+                },
+                onOverrides = { list ->
+                    _uiState.update { it.copy(overrides = list, syncStatus = CloudSyncStatus.SAVED, cloudError = null) }
+                    persistCurrent()
+                },
+                onAttendance = { list ->
+                    _uiState.update { it.copy(attendance = list, syncStatus = CloudSyncStatus.SAVED, cloudError = null) }
+                    persistCurrent()
+                },
+                onNotifications = { list ->
+                    _uiState.update { it.copy(notifications = list) }
+                    persistCurrent()
+                },
+                onError = { err ->
+                    _uiState.update { it.copy(syncStatus = CloudSyncStatus.ERROR, cloudError = err) }
+                },
+            ),
+        )
+    }
+
+    override fun onCleared() {
+        cloudUnsubscribe?.invoke()
+        authListener?.let { FirebaseCloudSync.auth(appContext).removeAuthStateListener(it) }
+        super.onCleared()
+    }
+
+    fun signInWithGoogle(activity: Activity) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(authPending = true, cloudError = null) }
+            val result = FirebaseCloudSync.signInWithGoogle(activity)
+            result.fold(
+                onSuccess = { user ->
+                    _uiState.update { it.copy(authPending = false, cloudError = null) }
+                    showToast(
+                        title = "Signed In · ${user.displayName?.substringBefore(" ") ?: "Google"}",
+                        body = "Syncing your SlotOne timetable & attendance from Firebase.",
+                        tone = ToastTone.SUCCESS,
+                    )
+                },
+                onFailure = { err ->
+                    _uiState.update { it.copy(authPending = false) }
+                    if (err !is SignInCancelledException) {
+                        val msg = err.message ?: "Google Sign-In failed."
+                        _uiState.update { it.copy(cloudError = msg) }
+                        showToast("Google Sign-In Issue", msg, ToastTone.CANCEL)
+                    }
+                },
+            )
+        }
+    }
+
+    fun signOut() {
+        FirebaseCloudSync.signOut(appContext)
+        showToast("Signed Out", "Switched to local on-device storage.", ToastTone.NEUTRAL)
+    }
+
+    private fun runCloudWrite(block: suspend (uid: String) -> Unit) {
+        val uid = _uiState.value.cloudUser?.uid ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(syncStatus = CloudSyncStatus.SYNCING, cloudError = null) }
+            runCatching { block(uid) }
+                .onSuccess {
+                    _uiState.update { it.copy(syncStatus = CloudSyncStatus.SAVED) }
+                }
+                .onFailure { e ->
+                    _uiState.update {
+                        it.copy(
+                            syncStatus = CloudSyncStatus.ERROR,
+                            cloudError = e.message ?: "Cloud save failed",
+                        )
+                    }
+                }
+        }
+    }
+
+    private fun persistCurrent() {
+        val current = _uiState.value
+        val snapshot = WorkspaceSnapshot(
+            version = 2,
+            settings = current.settings,
+            subjects = current.subjects,
+            overrides = current.overrides,
+            attendance = current.attendance,
+            notifications = current.notifications,
+            calendarOverrides = current.calendarOverrides,
+            friends = current.friends,
+        )
+        viewModelScope.launch {
+            repository.save(snapshot)
+        }
+    }
+
+    fun selectTab(tab: NavTab) {
+        _uiState.update { it.copy(activeTab = tab) }
+    }
+
+    fun jumpToDate(dateIso: String, switchToToday: Boolean = false) {
+        _uiState.update {
+            it.copy(
+                selectedDate = dateIso,
+                mondayIso = TimetableEngine.getMondayOfWeek(dateIso),
+                activeTab = if (switchToToday) NavTab.TODAY else it.activeTab,
+            )
+        }
+    }
+
+    fun shiftWeek(deltaWeeks: Long) {
+        val nextMon = TimetableEngine.addDaysIso(_uiState.value.mondayIso, deltaWeeks * 7L)
+        _uiState.update {
+            it.copy(
+                mondayIso = nextMon,
+                selectedDate = nextMon,
+            )
+        }
+    }
+
+    fun selectDateInCurrentWeek(dateIso: String) {
+        _uiState.update { it.copy(selectedDate = dateIso) }
+    }
+
+    fun showToast(title: String, body: String, tone: ToastTone = ToastTone.NEUTRAL) {
+        toastDismissJob?.cancel()
+        val msg = ToastMessage(
+            id = "toast_${System.currentTimeMillis()}",
+            title = title,
+            body = body,
+            tone = tone,
+        )
+        _uiState.update { it.copy(toast = msg) }
+        toastDismissJob = viewModelScope.launch {
+            delay(3600)
+            _uiState.update { if (it.toast?.id == msg.id) it.copy(toast = null) else it }
+        }
+    }
+
+    fun dismissToast() {
+        toastDismissJob?.cancel()
+        _uiState.update { it.copy(toast = null) }
+    }
+
+    private fun emitNotification(
+        title: String,
+        body: String,
+        changeType: NotificationChangeType,
+        toastTone: ToastTone,
+    ) {
+        val notif = ScheduleNotification(
+            id = "notif_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(4)}",
+            title = title,
+            body = body,
+            changeType = changeType,
+            read = false,
+            createdAt = Instant.now().toString(),
+        )
+        _uiState.update { state ->
+            state.copy(notifications = (listOf(notif) + state.notifications).take(50))
+        }
+        persistCurrent()
+        runCloudWrite { uid -> FirebaseCloudSync.createNotification(appContext, uid, notif) }
+        showToast(title, body, toastTone)
+
+        if (_uiState.value.settings.notificationsEnabled) {
+            NotificationHelper.postScheduleAlert(
+                context = appContext,
+                title = title,
+                body = body,
+                notificationId = notif.id.hashCode(),
+            )
+        }
+    }
+
+    fun updateSettings(transform: (UserSettings) -> UserSettings) {
+        val next = transform(_uiState.value.settings)
+        _uiState.update { it.copy(settings = next) }
+        persistCurrent()
+        runCloudWrite { uid -> FirebaseCloudSync.saveSettings(appContext, uid, next) }
+    }
+
+    fun saveSubject(
+        id: String?,
+        name: String,
+        instructor: String,
+        slots: List<String>,
+        slotEffectiveFrom: Map<String, String>,
+        color: SubjectColorId,
+        targetAttendance: Int,
+    ) {
+        val isNew = id.isNullOrBlank()
+        val resolvedId = id?.takeIf { it.isNotBlank() }
+            ?: "sub_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(4)}"
+
+        val cleanedEff = slotEffectiveFrom.filter { (slot, date) ->
+            slots.contains(slot) && date.isNotBlank()
+        }
+
+        val fullSubject = Subject(
+            id = resolvedId,
+            name = name.trim().take(80),
+            instructor = instructor.trim().take(80),
+            slots = slots,
+            slotEffectiveFrom = cleanedEff,
+            color = color,
+            targetAttendance = targetAttendance.coerceIn(1, 100),
+            createdAt = Instant.now().toString(),
+        )
+
+        val todayIso = TimetableEngine.todayIso()
+        var orphanedIds: List<String> = emptyList()
+
+        _uiState.update { state ->
+            val nextSubjects = if (isNew) {
+                state.subjects + fullSubject
+            } else {
+                state.subjects.map { if (it.id == resolvedId) fullSubject else it }
+            }
+
+            val orphans = if (isNew) {
+                emptyList()
+            } else {
+                state.overrides.filter { ov ->
+                    ov.type == OverrideType.CANCEL &&
+                        ov.subjectId == resolvedId &&
+                        ov.originalDate >= todayIso &&
+                        !TimetableEngine.isCancelOverrideApplicable(
+                            ov = ov,
+                            subjects = listOf(fullSubject),
+                            calendarOverrides = state.calendarOverrides,
+                            respectAcademicCalendar = state.settings.respectAcademicCalendar,
+                        )
+                }
+            }
+            orphanedIds = orphans.map { it.id }
+            val orphanSet = orphanedIds.toSet()
+
+            state.copy(
+                subjects = nextSubjects,
+                overrides = state.overrides.filterNot { it.id in orphanSet },
+            )
+        }
+        persistCurrent()
+        runCloudWrite { uid ->
+            FirebaseCloudSync.upsertSubject(appContext, uid, fullSubject, isNew = isNew)
+            orphanedIds.forEach { ovId ->
+                runCatching { FirebaseCloudSync.deleteOverride(appContext, uid, ovId) }
+            }
+        }
+
+        showToast(
+            title = if (isNew) "Added ${fullSubject.name}" else "Updated ${fullSubject.name}",
+            body = if (cleanedEff.isNotEmpty()) {
+                "Slots ${fullSubject.slots.joinToString(", ")} saved with custom start dates."
+            } else {
+                "Mapped to NITC Slot ${fullSubject.slots.joinToString(", ")}."
+            },
+            tone = ToastTone.SUCCESS,
+        )
+    }
+
+    fun deleteSubject(subjectId: String) {
+        val current = _uiState.value
+        val target = current.subjects.find { it.id == subjectId }
+        val relatedOverrides = current.overrides.filter { it.subjectId == subjectId }
+        val relatedAttendance = current.attendance.filter { it.subjectId == subjectId }
+
+        _uiState.update { state ->
+            state.copy(
+                subjects = state.subjects.filterNot { it.id == subjectId },
+                overrides = state.overrides.filterNot { it.subjectId == subjectId },
+                attendance = state.attendance.filterNot { it.subjectId == subjectId },
+            )
+        }
+        persistCurrent()
+        runCloudWrite { uid ->
+            FirebaseCloudSync.deleteSubject(appContext, uid, subjectId)
+            relatedOverrides.forEach { runCatching { FirebaseCloudSync.deleteOverride(appContext, uid, it.id) } }
+            relatedAttendance.forEach { runCatching { FirebaseCloudSync.deleteAttendance(appContext, uid, it.id) } }
+        }
+        if (target != null) {
+            showToast(
+                title = "Subject Removed",
+                body = "${target.name} removed from your Standard Timetable.",
+                tone = ToastTone.NEUTRAL,
+            )
+        }
+    }
+
+    fun cancelSession(session: ResolvedClassSession, reason: String = "") {
+        val cleanReason = reason.trim()
+        val override = ScheduleOverride(
+            id = "ov_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(4)}",
+            type = OverrideType.CANCEL,
+            subjectId = session.subject.id,
+            originalDate = session.date,
+            originalPeriodId = session.periodId,
+            originalSlotCode = session.slotCode,
+            reason = cleanReason,
+            createdAt = Instant.now().toString(),
+        )
+
+        var removedOverrideIds: List<String> = emptyList()
+        var removedAttendanceId: String? = null
+
+        _uiState.update { state ->
+            val existingCancels = state.overrides.filter { ov ->
+                ov.type == OverrideType.CANCEL &&
+                    ov.subjectId == session.subject.id &&
+                    ov.originalDate == session.date &&
+                    ov.originalPeriodId == session.periodId
+            }
+            removedOverrideIds = existingCancels.map { it.id }
+            val existingAtt = state.attendance.find { it.id == session.instanceId && it.status != AttendanceStatus.CANCELED }
+            removedAttendanceId = existingAtt?.id
+
+            state.copy(
+                overrides = state.overrides.filterNot { it.id in removedOverrideIds } + override,
+                attendance = state.attendance.filterNot { it.id == removedAttendanceId },
+            )
+        }
+
+        runCloudWrite { uid ->
+            removedOverrideIds.forEach { runCatching { FirebaseCloudSync.deleteOverride(appContext, uid, it) } }
+            removedAttendanceId?.let { runCatching { FirebaseCloudSync.deleteAttendance(appContext, uid, it) } }
+            FirebaseCloudSync.createOverride(appContext, uid, override)
+        }
+
+        val whenLabel = TimetableEngine.formatDayAndTime(session.date, session.periodId)
+        val suffix = if (cleanReason.isNotEmpty()) " — $cleanReason" else ""
+        emitNotification(
+            title = "Class Canceled · ${session.subject.name}",
+            body = "Slot ${session.slotCode} on $whenLabel marked canceled$suffix.",
+            changeType = NotificationChangeType.CANCEL,
+            toastTone = ToastTone.CANCEL,
+        )
+    }
+
+    fun restoreSession(overrideId: String, subjectName: String, dateStr: String, periodId: PeriodId) {
+        var clearedAttId: String? = null
+        _uiState.update { state ->
+            val targetOv = state.overrides.find { it.id == overrideId }
+            val nextOverrides = state.overrides.filterNot { it.id == overrideId }
+            val nextAttendance = if (targetOv != null) {
+                val recId = TimetableEngine.buildAttendanceRecordId(dateStr, periodId, targetOv.subjectId)
+                if (state.attendance.any { it.id == recId && it.status == AttendanceStatus.CANCELED }) {
+                    clearedAttId = recId
+                }
+                state.attendance.filterNot { it.id == recId && it.status == AttendanceStatus.CANCELED }
+            } else {
+                state.attendance
+            }
+            state.copy(overrides = nextOverrides, attendance = nextAttendance)
+        }
+
+        runCloudWrite { uid ->
+            FirebaseCloudSync.deleteOverride(appContext, uid, overrideId)
+            clearedAttId?.let { runCatching { FirebaseCloudSync.deleteAttendance(appContext, uid, it) } }
+        }
+
+        val whenLabel = TimetableEngine.formatDayAndTime(dateStr, periodId)
+        emitNotification(
+            title = "Class Restored · $subjectName",
+            body = "$subjectName on $whenLabel is back on your live timetable.",
+            changeType = NotificationChangeType.RESTORE,
+            toastTone = ToastTone.SUCCESS,
+        )
+    }
+
+    fun addExtraClass(
+        subjectId: String,
+        newDate: String,
+        newPeriodId: PeriodId,
+        reason: String,
+    ): Boolean {
+        val state = _uiState.value
+        val subject = state.subjects.find { it.id == subjectId } ?: return false
+
+        val overlap = TimetableEngine.checkExtraClassOverlap(
+            subjectId = subjectId,
+            dateStr = newDate,
+            periodId = newPeriodId,
+            subjects = state.subjects,
+            overrides = state.overrides,
+            calendarOverrides = state.calendarOverrides,
+            respectAcademicCalendar = state.settings.respectAcademicCalendar,
+        )
+        if (overlap.isDuplicateSameSubject) {
+            showToast(
+                title = "Already Scheduled",
+                body = overlap.duplicateReason ?: "${subject.name} is already scheduled in this slot.",
+                tone = ToastTone.NEUTRAL,
+            )
+            return false
+        }
+
+        val cleanReason = reason.trim()
+        val override = ScheduleOverride(
+            id = "ov_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(4)}",
+            type = OverrideType.EXTRA,
+            subjectId = subjectId,
+            newDate = newDate,
+            newPeriodId = newPeriodId,
+            reason = cleanReason,
+            createdAt = Instant.now().toString(),
+        )
+
+        _uiState.update { it.copy(overrides = it.overrides + override) }
+        runCloudWrite { uid -> FirebaseCloudSync.createOverride(appContext, uid, override) }
+
+        val whenLabel = TimetableEngine.formatDayAndTime(newDate, newPeriodId)
+        val suffix = if (cleanReason.isNotEmpty()) " — $cleanReason" else ""
+        emitNotification(
+            title = "Extra Class Added · ${subject.name}",
+            body = "Scheduled on $whenLabel$suffix.",
+            changeType = NotificationChangeType.EXTRA,
+            toastTone = ToastTone.EXTRA,
+        )
+        return true
+    }
+
+    fun removeOverrideById(overrideId: String, label: String? = null) {
+        var orphanAttendanceId: String? = null
+        _uiState.update { state ->
+            val targetOv = state.overrides.find { it.id == overrideId }
+            val nextOverrides = state.overrides.filterNot { it.id == overrideId }
+            var nextAttendance = state.attendance
+
+            if (targetOv != null && targetOv.type == OverrideType.EXTRA &&
+                targetOv.newDate.isNotBlank() && targetOv.newPeriodId != null
+            ) {
+                val subject = state.subjects.find { it.id == targetOv.subjectId }
+                val hasRegularSlotThere = subject != null && TimetableEngine.hasStandardSessionAt(
+                    subject = subject,
+                    dateStr = targetOv.newDate,
+                    periodId = targetOv.newPeriodId,
+                    calendarOverrides = state.calendarOverrides,
+                    respectAcademicCalendar = state.settings.respectAcademicCalendar,
+                )
+                if (!hasRegularSlotThere) {
+                    val recId = TimetableEngine.buildAttendanceRecordId(
+                        targetOv.newDate,
+                        targetOv.newPeriodId,
+                        targetOv.subjectId,
+                    )
+                    if (nextAttendance.any { it.id == recId }) {
+                        orphanAttendanceId = recId
+                        nextAttendance = nextAttendance.filterNot { it.id == recId }
+                    }
+                }
+            }
+
+            state.copy(overrides = nextOverrides, attendance = nextAttendance)
+        }
+        persistCurrent()
+        runCloudWrite { uid ->
+            FirebaseCloudSync.deleteOverride(appContext, uid, overrideId)
+            orphanAttendanceId?.let { runCatching { FirebaseCloudSync.deleteAttendance(appContext, uid, it) } }
+        }
+        showToast("Schedule Updated", label ?: "Removed extra class.", ToastTone.NEUTRAL)
+    }
+
+    fun markAttendance(session: ResolvedClassSession, status: AttendanceStatus, note: String = "") {
+        if (status == AttendanceStatus.CANCELED) {
+            if (session.state == SessionState.SCHEDULED) {
+                cancelSession(session, note.ifBlank { "Marked canceled via attendance" })
+                return
+            }
+            if (session.state == SessionState.EXTRA && session.override != null) {
+                removeOverrideById(
+                    session.override.id,
+                    "${session.subject.name} extra class canceled and removed.",
+                )
+                return
+            }
+        }
+
+        val record = AttendanceRecord(
+            id = session.instanceId,
+            subjectId = session.subject.id,
+            date = session.date,
+            periodId = session.periodId,
+            slotCode = session.slotCode,
+            status = status,
+            note = note.trim(),
+            updatedAt = Instant.now().toString(),
+        )
+
+        val liftedOverrideId = if (session.state == SessionState.CANCELED) session.override?.id else null
+
+        _uiState.update { state ->
+            val nextOverrides = if (liftedOverrideId != null) {
+                state.overrides.filterNot { it.id == liftedOverrideId }
+            } else {
+                state.overrides
+            }
+            val exists = state.attendance.any { it.id == record.id }
+            val nextAttendance = if (exists) {
+                state.attendance.map { if (it.id == record.id) record else it }
+            } else {
+                state.attendance + record
+            }
+            state.copy(overrides = nextOverrides, attendance = nextAttendance)
+        }
+        persistCurrent()
+        runCloudWrite { uid ->
+            liftedOverrideId?.let { runCatching { FirebaseCloudSync.deleteOverride(appContext, uid, it) } }
+            FirebaseCloudSync.upsertAttendance(appContext, uid, record)
+        }
+
+        val statusLabel = when (status) {
+            AttendanceStatus.PRESENT -> "Present"
+            AttendanceStatus.ABSENT -> "Absent"
+            AttendanceStatus.NOT_TAKEN -> "Not Taken"
+            AttendanceStatus.CANCELED -> "Canceled"
+        }
+        val tone = when (status) {
+            AttendanceStatus.PRESENT -> ToastTone.SUCCESS
+            AttendanceStatus.ABSENT -> ToastTone.CANCEL
+            else -> ToastTone.NEUTRAL
+        }
+        showToast(
+            title = "${session.subject.name} · $statusLabel",
+            body = "${TimetableEngine.formatDayAndTime(session.date, session.periodId)} updated.",
+            tone = tone,
+        )
+    }
+
+    fun clearAttendance(instanceId: String) {
+        _uiState.update { state ->
+            state.copy(attendance = state.attendance.filterNot { it.id == instanceId })
+        }
+        persistCurrent()
+        runCloudWrite { uid -> FirebaseCloudSync.deleteAttendance(appContext, uid, instanceId) }
+        showToast("Attendance Cleared", "Session reset to unmarked.", ToastTone.NEUTRAL)
+    }
+
+    fun saveCalendarOverride(
+        date: String,
+        kind: AcademicDayKind,
+        title: String,
+        followsWeekday: WeekdayKey? = null,
+        note: String = "",
+    ) {
+        val override = AcademicCalendarOverride(
+            date = date,
+            kind = kind,
+            title = title.trim().ifBlank { kind.label },
+            followsWeekday = if (kind == AcademicDayKind.INSTRUCTIONAL) followsWeekday else null,
+            note = note.trim(),
+        )
+        _uiState.update { state ->
+            val filtered = state.calendarOverrides.filterNot { it.date == date }
+            state.copy(calendarOverrides = filtered + override)
+        }
+        persistCurrent()
+        emitNotification(
+            title = "Calendar Updated · ${TimetableEngine.formatShortDate(date)}",
+            body = if (followsWeekday != null && kind == AcademicDayKind.INSTRUCTIONAL) {
+                "${override.title} — Follows ${followsWeekday.fullLabel}'s Timetable."
+            } else {
+                "${override.title} applied to your NITC schedule."
+            },
+            changeType = NotificationChangeType.CALENDAR,
+            toastTone = ToastTone.EXTRA,
+        )
+    }
+
+    fun removeCalendarOverride(date: String) {
+        _uiState.update { state ->
+            state.copy(calendarOverrides = state.calendarOverrides.filterNot { it.date == date })
+        }
+        persistCurrent()
+        showToast(
+            title = "Calendar Restored",
+            body = "${TimetableEngine.formatShortDate(date)} reverted to official NITC Winter 2026–27 calendar.",
+            tone = ToastTone.NEUTRAL,
+        )
+    }
+
+    fun markAllNotificationsRead() {
+        val unreadIds = _uiState.value.notifications.filter { !it.read }.map { it.id }
+        _uiState.update { state ->
+            state.copy(notifications = state.notifications.map { it.copy(read = true) })
+        }
+        persistCurrent()
+        runCloudWrite { uid ->
+            unreadIds.forEach { id -> runCatching { FirebaseCloudSync.markNotificationRead(appContext, uid, id) } }
+        }
+    }
+
+    fun sendTestNotification() {
+        emitNotification(
+            title = "SlotOne Alerts Ready",
+            body = "Schedule changes, extra classes, and NITC timetable swaps will alert you instantly.",
+            changeType = NotificationChangeType.INFO,
+            toastTone = ToastTone.SUCCESS,
+        )
+    }
+
+    fun resetSampleData() {
+        val seed = SeedData.createInitialWorkspace()
+        _uiState.update { state ->
+            state.copy(
+                settings = seed.settings,
+                subjects = seed.subjects,
+                overrides = seed.overrides,
+                attendance = seed.attendance,
+                notifications = seed.notifications,
+                calendarOverrides = seed.calendarOverrides,
+            )
+        }
+        persistCurrent()
+        showToast(
+            title = "Sample Data Loaded",
+            body = "Fresh NITC Slot System 1 Winter 2026–27 workspace ready.",
+            tone = ToastTone.SUCCESS,
+        )
+    }
+
+    fun clearAllSubjectsAndData() {
+        val current = _uiState.value
+        val subjectIds = current.subjects.map { it.id }
+        val overrideIds = current.overrides.map { it.id }
+        val attendanceIds = current.attendance.map { it.id }
+        _uiState.update { state ->
+            state.copy(
+                subjects = emptyList(),
+                overrides = emptyList(),
+                attendance = emptyList(),
+                notifications = emptyList(),
+                calendarOverrides = emptyList(),
+            )
+        }
+        persistCurrent()
+        runCloudWrite { uid ->
+            overrideIds.forEach { runCatching { FirebaseCloudSync.deleteOverride(appContext, uid, it) } }
+            attendanceIds.forEach { runCatching { FirebaseCloudSync.deleteAttendance(appContext, uid, it) } }
+            subjectIds.forEach { runCatching { FirebaseCloudSync.deleteSubject(appContext, uid, it) } }
+        }
+        showToast(
+            title = "Workspace Cleared",
+            body = "Ready to add your own NITC subjects.",
+            tone = ToastTone.NEUTRAL,
+        )
+    }
+
+    // -----------------------------------------------------------------------
+    // Friends & QR Code Sharing
+    // -----------------------------------------------------------------------
+
+    fun buildMyQrPayload(customName: String, note: String): String {
+        val state = _uiState.value
+        val fallbackName = state.cloudUser?.displayName?.ifBlank { null } ?: "NITC Student"
+        val myId = state.cloudUser?.uid?.take(16)
+            ?: "nitc_${(customName.ifBlank { fallbackName }).lowercase().filter(Char::isLetterOrDigit).take(10)}"
+        return FriendQrCodec.encodeMySchedule(
+            myId = myId,
+            displayName = customName.ifBlank { fallbackName },
+            note = note,
+            subjects = state.subjects,
+        )
+    }
+
+    fun addOrUpdateFriendFromQr(rawQr: String): FriendProfile? {
+        val decoded = FriendQrCodec.decodeFriendPayload(rawQr)
+        return decoded.fold(
+            onSuccess = { profile ->
+                val isUpdate = _uiState.value.friends.any { it.id == profile.id }
+                _uiState.update { state ->
+                    val nextFriends = if (isUpdate) {
+                        state.friends.map { if (it.id == profile.id) profile.copy(addedAt = it.addedAt) else it }
+                    } else {
+                        listOf(profile) + state.friends
+                    }
+                    state.copy(friends = nextFriends)
+                }
+                persistCurrent()
+                showToast(
+                    title = if (isUpdate) "Updated ${profile.name}" else "Added ${profile.name}",
+                    body = "${profile.courses.size} NITC courses synced to Friends.",
+                    tone = ToastTone.SUCCESS,
+                )
+                profile
+            },
+            onFailure = { err ->
+                showToast(
+                    title = "Invalid QR Code",
+                    body = err.message ?: "Scan a valid SlotOne timetable QR code.",
+                    tone = ToastTone.CANCEL,
+                )
+                null
+            },
+        )
+    }
+
+    fun deleteFriend(friendId: String) {
+        val target = _uiState.value.friends.find { it.id == friendId }
+        _uiState.update { state ->
+            state.copy(friends = state.friends.filterNot { it.id == friendId })
+        }
+        persistCurrent()
+        if (target != null) {
+            showToast(
+                title = "Removed ${target.name}",
+                body = "Deleted from your Friends list.",
+                tone = ToastTone.NEUTRAL,
+            )
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // GitHub Releases In-App Auto-Updater
+    // -----------------------------------------------------------------------
+
+    fun checkForUpdates(silent: Boolean = false) {
+        if (_uiState.value.checkingUpdate) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(checkingUpdate = true, updateError = null) }
+            val result = AppUpdater.checkForUpdate(BuildConfig.VERSION_NAME)
+            result.fold(
+                onSuccess = { release ->
+                    _uiState.update {
+                        it.copy(
+                            checkingUpdate = false,
+                            availableUpdate = release,
+                            updateBannerDismissed = if (release != null && !silent) false else it.updateBannerDismissed,
+                        )
+                    }
+                    if (!silent) {
+                        if (release != null) {
+                            showToast(
+                                title = "Update Available · v${release.versionName}",
+                                body = "Tap to download and install the latest SlotOne.",
+                                tone = ToastTone.EXTRA,
+                            )
+                        } else {
+                            showToast(
+                                title = "You're up to date",
+                                body = "SlotOne v${BuildConfig.VERSION_NAME} is the latest release.",
+                                tone = ToastTone.SUCCESS,
+                            )
+                        }
+                    }
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(
+                            checkingUpdate = false,
+                            updateError = if (silent) null else (err.message ?: "Could not reach GitHub releases."),
+                        )
+                    }
+                    if (!silent) {
+                        showToast(
+                            title = "Update Check Failed",
+                            body = err.message ?: "Check your internet connection and try again.",
+                            tone = ToastTone.CANCEL,
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun downloadAndInstallUpdate(activity: Activity) {
+        val release = _uiState.value.availableUpdate ?: return
+        val existingApk = _uiState.value.downloadedApk
+        if (existingApk != null && existingApk.exists()) {
+            val launched = AppUpdater.launchApkInstaller(activity, existingApk)
+            if (!launched) {
+                showToast(
+                    title = "Allow App Installs",
+                    body = "Enable 'Allow from this source', then tap Install again.",
+                    tone = ToastTone.EXTRA,
+                )
+            }
+            return
+        }
+
+        if (_uiState.value.updateDownloadProgress != null) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(updateDownloadProgress = 0.01f, updateError = null) }
+            val result = AppUpdater.downloadApk(
+                context = appContext,
+                release = release,
+                onProgress = { progress ->
+                    _uiState.update { it.copy(updateDownloadProgress = progress) }
+                },
+            )
+            result.fold(
+                onSuccess = { apkFile ->
+                    _uiState.update {
+                        it.copy(
+                            updateDownloadProgress = null,
+                            downloadedApk = apkFile,
+                            updateError = null,
+                        )
+                    }
+                    val launched = AppUpdater.launchApkInstaller(activity, apkFile)
+                    if (!launched) {
+                        showToast(
+                            title = "Allow App Installs",
+                            body = "Enable 'Allow from this source', then tap Install.",
+                            tone = ToastTone.EXTRA,
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(
+                            updateDownloadProgress = null,
+                            updateError = err.message ?: "APK download failed.",
+                        )
+                    }
+                    showToast(
+                        title = "Download Failed",
+                        body = err.message ?: "Could not download SlotOne update.",
+                        tone = ToastTone.CANCEL,
+                    )
+                },
+            )
+        }
+    }
+
+    fun dismissUpdateBanner() {
+        _uiState.update { it.copy(updateBannerDismissed = true) }
+    }
+}

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Minimalist Swiss SlotOne Emblem centered strictly in the 32..76 safe zone -->
+    <!-- Top-Left Active "Slot 1" Tile (Electric Cobalt) -->
+    <path
+        android:fillColor="#2563EB"
+        android:pathData="M34,39 C34,35.69 36.69,33 40,33 L49,33 C51.21,33 53,34.79 53,37 L53,49 C53,51.21 51.21,53 49,53 L40,53 C36.69,53 34,50.31 34,47 Z" />
+
+    <!-- Subtle crisp white "1" accent dot inside Slot 1 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M41.7,39.5 L44.3,39.5 L44.3,47.5 L41.7,47.5 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M40.3,40.8 L41.9,39.5 L44.3,39.5 L44.3,41.6 L40.3,41.6 Z" />
+
+    <!-- Top-Right Slot Tile (Deep Ink) -->
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="M57,37 C57,34.79 58.79,33 61,33 L68,33 C71.31,33 74,35.69 74,39 L74,49 C74,51.21 72.21,53 70,53 L61,53 C58.79,53 57,51.21 57,49 Z" />
+
+    <!-- Bottom-Left Slot Tile (Soft Slate) -->
+    <path
+        android:fillColor="#CBD5E1"
+        android:pathData="M34,61 C34,58.79 35.79,57 38,57 L49,57 C51.21,57 53,58.79 53,61 L53,71 C53,73.21 51.21,75 49,75 L40,75 C36.69,75 34,72.31 34,69 Z" />
+
+    <!-- Bottom-Right Wide Accent Slot Tile (Deep Ink) -->
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="M57,61 C57,58.79 58.79,57 61,57 L70,57 C72.21,57 74,58.79 74,61 L74,69 C74,72.31 71.31,75 68,75 L61,75 C58.79,75 57,73.21 57,71 Z" />
+</vector>
