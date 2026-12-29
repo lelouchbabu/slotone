@@ -66,7 +66,9 @@ import com.nitc.slotone.model.PeriodId
 import com.nitc.slotone.model.ResolvedClassSession
 import com.nitc.slotone.model.ScheduleOverride
 import com.nitc.slotone.model.SessionState
+import com.nitc.slotone.model.StudentTask
 import com.nitc.slotone.model.Subject
+import com.nitc.slotone.ui.components.StatusPill
 import com.nitc.slotone.ui.components.SurfaceCard
 import com.nitc.slotone.ui.components.bounceClick
 import com.nitc.slotone.ui.theme.SlotOneColors
@@ -94,6 +96,7 @@ fun TodayScreen(
     overrides: List<ScheduleOverride>,
     attendance: List<AttendanceRecord>,
     calendarOverrides: List<AcademicCalendarOverride>,
+    tasks: List<StudentTask>,
     respectAcademicCalendar: Boolean,
     selectedDate: String,
     mondayIso: String,
@@ -106,6 +109,8 @@ fun TodayScreen(
     onOpenExtraClass: (dateIso: String) -> Unit,
     onOpenAddSubject: () -> Unit,
     onOpenAcademicDayDetail: (AcademicDayInfo) -> Unit,
+    onToggleTask: (String) -> Unit,
+    onOpenTasksTab: () -> Unit,
 ) {
     val todayIso = remember { TimetableEngine.todayIso() }
     val todayDate = remember(todayIso) { LocalDate.parse(todayIso) }
@@ -163,8 +168,17 @@ fun TodayScreen(
         }
     }
 
-    val weekDates = remember(mondayIso) {
-        (0L..6L).map { TimetableEngine.addDaysIso(mondayIso, it) }
+    val weekDayInfos = remember(mondayIso, calendarOverrides, respectAcademicCalendar) {
+        (0L..6L).map { offset ->
+            val iso = TimetableEngine.addDaysIso(mondayIso, offset)
+            iso to NitcAcademicCalendar.resolveDay(iso, calendarOverrides, respectAcademicCalendar)
+        }
+    }
+
+    val dueSoonTasks = remember(tasks, todayIso) {
+        tasks.filter { !it.completed && it.dueDate != null && it.dueDate <= todayIso }
+            .sortedBy { it.dueDate }
+            .take(3)
     }
 
     val selectedDayInfo = remember(selectedDate, calendarOverrides, respectAcademicCalendar) {
@@ -288,8 +302,7 @@ fun TodayScreen(
                     .padding(horizontal = 18.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                weekDates.forEach { iso ->
-                    val info = NitcAcademicCalendar.resolveDay(iso, calendarOverrides, respectAcademicCalendar)
+                weekDayInfos.forEach { (iso, info) ->
                     val selected = iso == selectedDate
                     val isToday = iso == todayIso
                     val bg = animateColorAsState(
@@ -371,7 +384,7 @@ fun TodayScreen(
                 state = dayPagerState,
                 contentPadding = PaddingValues(horizontal = 18.dp),
                 pageSpacing = 14.dp,
-                beyondViewportPageCount = 1,
+                beyondViewportPageCount = 0,
                 verticalAlignment = Alignment.Top,
                 modifier = Modifier.fillMaxWidth(),
             ) { page ->
@@ -516,6 +529,81 @@ fun TodayScreen(
                                         )
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5. Optional Whisper-Clean Due Today Tasks Strip (only shown if open tasks are due today or overdue)
+        if (dueSoonTasks.isNotEmpty()) {
+            item(key = "due_today_tasks") {
+                SurfaceCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp),
+                    shape = RoundedCornerShape(18.dp),
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Due Today",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = SlotOneColors.InkPrimary,
+                            )
+                            Text(
+                                text = "All tasks",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = SlotOneColors.Accent,
+                                modifier = Modifier.clickable(onClick = onOpenTasksTab),
+                            )
+                        }
+                        dueSoonTasks.forEach { task ->
+                            val isOverdue = task.dueDate != null && task.dueDate < todayIso
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onToggleTask(task.id) }
+                                    .padding(vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .background(SlotOneColors.SurfaceMuted),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isOverdue) SlotOneColors.Danger else SlotOneColors.Accent),
+                                    )
+                                }
+                                Text(
+                                    text = task.title,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = SlotOneColors.InkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                StatusPill(
+                                    text = if (isOverdue) "Overdue" else "Today",
+                                    bg = if (isOverdue) SlotOneColors.DangerSoft else SlotOneColors.AccentSoft,
+                                    fg = if (isOverdue) SlotOneColors.Danger else SlotOneColors.Accent,
+                                    mono = true,
+                                )
                             }
                         }
                     }

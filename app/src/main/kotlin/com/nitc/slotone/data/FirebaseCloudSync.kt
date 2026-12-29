@@ -127,11 +127,10 @@ object FirebaseCloudSync {
     }
 
     data class WorkspaceCallbacks(
-        val onSettings: (targetAttendance: Int, notificationsEnabled: Boolean, semesterName: String) -> Unit,
+        val onSettings: (targetAttendance: Int, semesterName: String) -> Unit,
         val onSubjects: (List<Subject>) -> Unit,
         val onOverrides: (List<ScheduleOverride>) -> Unit,
         val onAttendance: (List<AttendanceRecord>) -> Unit,
-        val onNotifications: (List<ScheduleNotification>) -> Unit,
         val onError: (String) -> Unit,
     )
 
@@ -161,9 +160,8 @@ object FirebaseCloudSync {
             }
             if (snap != null && snap.exists()) {
                 val target = (snap.getLong("targetAttendance") ?: 80L).toInt().coerceIn(1, 100)
-                val notifEnabled = snap.getBoolean("notificationsEnabled") ?: true
                 val semName = snap.getString("semesterName") ?: "Winter Semester 2026–27 · NITC"
-                callbacks.onSettings(target, notifEnabled, semName)
+                callbacks.onSettings(target, semName)
             }
         }
 
@@ -262,34 +260,6 @@ object FirebaseCloudSync {
                 callbacks.onAttendance(list)
             }
 
-        regs += userDoc.collection("notifications")
-            .whereEqualTo("ownerId", uid)
-            .addSnapshotListener { snap, err ->
-                if (err != null) {
-                    Log.w(TAG, "Notifications listener error", err)
-                    return@addSnapshotListener
-                }
-                val list = snap?.documents?.mapNotNull { doc ->
-                    val changeType = when (doc.getString("changeType")?.lowercase()) {
-                        "cancel" -> NotificationChangeType.CANCEL
-                        "restore" -> NotificationChangeType.RESTORE
-                        "extra" -> NotificationChangeType.EXTRA
-                        "calendar" -> NotificationChangeType.CALENDAR
-                        "info" -> NotificationChangeType.INFO
-                        else -> return@mapNotNull null
-                    }
-                    ScheduleNotification(
-                        id = doc.id,
-                        title = doc.getString("title").orEmpty(),
-                        body = doc.getString("body").orEmpty(),
-                        changeType = changeType,
-                        read = doc.getBoolean("read") ?: false,
-                        createdAt = readTimestampIso(doc, "createdAt"),
-                    )
-                } ?: emptyList()
-                callbacks.onNotifications(list.sortedByDescending { it.createdAt }.take(50))
-            }
-
         return { regs.forEach { it.remove() } }
     }
 
@@ -298,7 +268,7 @@ object FirebaseCloudSync {
         val data = mapOf(
             "uid" to uid,
             "targetAttendance" to settings.targetAttendance.coerceIn(1, 100),
-            "notificationsEnabled" to settings.notificationsEnabled,
+            "notificationsEnabled" to false,
             "theme" to "light",
             "semesterName" to settings.semesterName.take(60),
             "updatedAt" to FieldValue.serverTimestamp(),
@@ -407,34 +377,6 @@ object FirebaseCloudSync {
         firestore(context).collection("users").document(uid)
             .collection("attendance").document(recordId)
             .delete().await()
-    }
-
-    suspend fun createNotification(context: Context, uid: String, notif: ScheduleNotification) {
-        val data = mapOf(
-            "id" to notif.id.take(64),
-            "ownerId" to uid,
-            "title" to notif.title.ifBlank { "Update" }.take(100),
-            "body" to notif.body.ifBlank { "Schedule updated" }.take(240),
-            "changeType" to when (notif.changeType) {
-                NotificationChangeType.CANCEL -> "cancel"
-                NotificationChangeType.RESTORE -> "restore"
-                NotificationChangeType.EXTRA -> "extra"
-                NotificationChangeType.CALENDAR -> "info"
-                NotificationChangeType.INFO -> "info"
-            },
-            "read" to notif.read,
-            "createdAt" to FieldValue.serverTimestamp(),
-        )
-        firestore(context).collection("users").document(uid)
-            .collection("notifications").document(notif.id)
-            .set(data).await()
-    }
-
-    suspend fun markNotificationRead(context: Context, uid: String, notifId: String) {
-        // Deployed rule allows affectedKeys().hasOnly(['read'])
-        firestore(context).collection("users").document(uid)
-            .collection("notifications").document(notifId)
-            .update("read", true).await()
     }
 
     private fun parseColor(raw: String?): SubjectColorId = when (raw?.lowercase()) {

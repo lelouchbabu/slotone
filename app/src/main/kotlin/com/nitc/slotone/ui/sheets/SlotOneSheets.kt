@@ -1755,12 +1755,11 @@ fun CalendarDayOverrideSheet(
 }
 
 // ---------------------------------------------------------------------------
-// 5. Alerts & Settings Sheet (100% Offline, Light-Only, Native Notifications)
+// 5. Minimal Settings Sheet (Cloud Sync, Academic Calendar, Target, Updates)
 // ---------------------------------------------------------------------------
 @Composable
-fun SettingsAndAlertsSheet(
+fun SettingsSheet(
     settings: UserSettings,
-    notifications: List<ScheduleNotification>,
     cloudUser: CloudUserProfile?,
     authPending: Boolean,
     syncStatus: CloudSyncStatus,
@@ -1773,14 +1772,9 @@ fun SettingsAndAlertsSheet(
     onOpenUpdateSheet: () -> Unit,
     onDismiss: () -> Unit,
     onUpdateSettings: ((UserSettings) -> UserSettings) -> Unit,
-    onRequestNotificationPermission: () -> Unit,
-    onSendTestNotification: () -> Unit,
-    onMarkAllRead: () -> Unit,
-    onResetSampleData: () -> Unit,
     onClearAllData: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val unreadCount = notifications.count { !it.read }
     var confirmClear by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
@@ -1803,10 +1797,10 @@ fun SettingsAndAlertsSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Account & Settings", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = SlotOneColors.InkPrimary)
+                Text("Settings", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = SlotOneColors.InkPrimary)
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(34.dp)
                         .clip(CircleShape)
                         .background(SlotOneColors.SurfaceMuted)
                         .bounceClick(onClick = onDismiss),
@@ -1816,14 +1810,14 @@ fun SettingsAndAlertsSheet(
                 }
             }
 
-            // Firebase Cloud Sync (AI Studio lively-rune-t4flp)
+            // Firebase Cloud Sync
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Firebase Cloud Sync", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.InkPrimary)
+                    Text("Cloud Sync", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.InkPrimary)
                     val (statusLbl, statusBg, statusFg) = when {
                         cloudUser == null -> Triple("Local Only", SlotOneColors.SurfaceMuted, SlotOneColors.InkSecondary)
                         syncStatus == CloudSyncStatus.SYNCING -> Triple("Syncing...", SlotOneColors.AccentSoft, SlotOneColors.Accent)
@@ -1884,7 +1878,7 @@ fun SettingsAndAlertsSheet(
                     }
                 } else {
                     Text(
-                        text = "Sign in with Google to reconnect your AI Studio timetable & attendance from Firebase (${FirebaseCloudSync.PROJECT_ID}).",
+                        text = "Sign in with Google to sync your timetable and attendance across devices.",
                         fontSize = 12.sp,
                         color = SlotOneColors.InkSecondary,
                         lineHeight = 17.sp,
@@ -1924,7 +1918,7 @@ fun SettingsAndAlertsSheet(
                         color = SlotOneColors.InkPrimary,
                     )
                     Text(
-                        text = "Auto-apply holidays, Mid/End-Sem exam blocks, Ragam '27 & Friday-timetable swap days.",
+                        text = "Auto-apply holidays, exams, Ragam & Friday-timetable swaps.",
                         fontSize = 11.5.sp,
                         color = SlotOneColors.InkSecondary,
                     )
@@ -1946,7 +1940,7 @@ fun SettingsAndAlertsSheet(
             // Global Target Attendance
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "NITC Target Attendance",
+                    text = "Target Attendance",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = SlotOneColors.InkPrimary,
@@ -1980,124 +1974,6 @@ fun SettingsAndAlertsSheet(
 
             HorizontalDivider(thickness = 0.7.dp, color = SlotOneColors.Hairline)
 
-            // Native Android Notifications
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text(
-                            text = "Schedule Alerts",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = SlotOneColors.InkPrimary,
-                        )
-                        Text(
-                            text = "Native Android notifications for canceled & extra classes.",
-                            fontSize = 11.5.sp,
-                            color = SlotOneColors.InkSecondary,
-                        )
-                    }
-                    Switch(
-                        checked = settings.notificationsEnabled,
-                        onCheckedChange = { enabled ->
-                            onUpdateSettings { it.copy(notificationsEnabled = enabled) }
-                            if (enabled) onRequestNotificationPermission()
-                        },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = SlotOneColors.Accent,
-                        ),
-                    )
-                }
-
-                Surface(
-                    modifier = Modifier.bounceClick(onClick = {
-                        onRequestNotificationPermission()
-                        onSendTestNotification()
-                    }),
-                    shape = CircleShape,
-                    color = SlotOneColors.AccentSoft,
-                    border = BorderStroke(0.8.dp, SlotOneColors.AccentBorder),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(Icons.Rounded.NotificationsActive, null, tint = SlotOneColors.Accent, modifier = Modifier.size(15.dp))
-                        Text("Send Test Alert", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.Accent)
-                    }
-                }
-            }
-
-            HorizontalDivider(thickness = 0.7.dp, color = SlotOneColors.Hairline)
-
-            // Recent Alerts Feed
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "Recent Schedule Alerts (${notifications.size})",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = SlotOneColors.InkPrimary,
-                    )
-                    if (unreadCount > 0) {
-                        Row(
-                            modifier = Modifier.clickable(onClick = onMarkAllRead),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(Icons.Rounded.DoneAll, null, tint = SlotOneColors.Accent, modifier = Modifier.size(15.dp))
-                            Text("Mark read", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.Accent)
-                        }
-                    }
-                }
-
-                if (notifications.isEmpty()) {
-                    Text("No schedule changes recorded yet.", fontSize = 12.sp, color = SlotOneColors.InkMuted)
-                } else {
-                    notifications.take(8).forEach { n ->
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (n.read) SlotOneColors.SurfaceSubtle else SlotOneColors.AccentSoft,
-                            border = BorderStroke(0.7.dp, if (n.read) SlotOneColors.Hairline else SlotOneColors.AccentBorder),
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(3.dp),
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Text(
-                                        text = n.title,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = SlotOneColors.InkPrimary,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    if (!n.read) {
-                                        Text("New", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = SlotOneColors.Accent)
-                                    }
-                                }
-                                Text(n.body, fontSize = 11.5.sp, color = SlotOneColors.InkSecondary, lineHeight = 15.5.sp)
-                            }
-                        }
-                    }
-                }
-            }
-
-            HorizontalDivider(thickness = 0.7.dp, color = SlotOneColors.Hairline)
-
             // In-App Auto-Updater (GitHub Releases)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
@@ -2108,7 +1984,7 @@ fun SettingsAndAlertsSheet(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("App Updates", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.InkPrimary)
                         Text(
-                            text = "Installed v${BuildConfig.VERSION_NAME} · GitHub Releases",
+                            text = "Installed v${BuildConfig.VERSION_NAME}",
                             fontSize = 11.5.sp,
                             fontFamily = FontFamily.Monospace,
                             color = SlotOneColors.InkMuted,
@@ -2146,7 +2022,7 @@ fun SettingsAndAlertsSheet(
                     ) {
                         Box(modifier = Modifier.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
                             Text(
-                                text = if (checkingUpdate) "Checking GitHub Releases..." else "Check for Updates",
+                                text = if (checkingUpdate) "Checking for updates..." else "Check for Updates",
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = SlotOneColors.InkPrimary,
@@ -2159,32 +2035,28 @@ fun SettingsAndAlertsSheet(
             HorizontalDivider(thickness = 0.7.dp, color = SlotOneColors.Hairline)
 
             // Workspace Data Controls
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Workspace Data", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.InkPrimary)
-
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .bounceClick(onClick = {
-                            if (!confirmClear) {
-                                confirmClear = true
-                            } else {
-                                onClearAllData()
-                                onDismiss()
-                            }
-                        }),
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (confirmClear) SlotOneColors.Danger else SlotOneColors.DangerSoft,
-                    border = BorderStroke(0.7.dp, SlotOneColors.DangerBorder),
-                ) {
-                    Box(modifier = Modifier.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = if (confirmClear) "Tap again to clear all courses & records" else "Clear All Data",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (confirmClear) Color.White else SlotOneColors.Danger,
-                        )
-                    }
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .bounceClick(onClick = {
+                        if (!confirmClear) {
+                            confirmClear = true
+                        } else {
+                            onClearAllData()
+                            onDismiss()
+                        }
+                    }),
+                shape = RoundedCornerShape(14.dp),
+                color = if (confirmClear) SlotOneColors.Danger else SlotOneColors.DangerSoft,
+                border = BorderStroke(0.7.dp, SlotOneColors.DangerBorder),
+            ) {
+                Box(modifier = Modifier.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = if (confirmClear) "Tap again to clear all courses & tasks" else "Clear All Data",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (confirmClear) Color.White else SlotOneColors.Danger,
+                    )
                 }
             }
         }

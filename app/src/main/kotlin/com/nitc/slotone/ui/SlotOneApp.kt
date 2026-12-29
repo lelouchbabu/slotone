@@ -1,17 +1,8 @@
 package com.nitc.slotone.ui
 
-import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -28,9 +19,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material.icons.rounded.NotificationsNone
-import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -63,6 +54,7 @@ import com.nitc.slotone.ui.components.LiveQrScannerDialog
 import com.nitc.slotone.ui.components.bounceClick
 import com.nitc.slotone.ui.screens.AttendanceScreen
 import com.nitc.slotone.ui.screens.CalendarScreen
+import com.nitc.slotone.ui.screens.TasksScreen
 import com.nitc.slotone.ui.screens.TimetableScreen
 import com.nitc.slotone.ui.screens.TodayScreen
 import com.nitc.slotone.ui.sheets.AppUpdateSheet
@@ -71,7 +63,7 @@ import com.nitc.slotone.ui.sheets.ClassActionSheet
 import com.nitc.slotone.ui.sheets.ExtraClassSheet
 import com.nitc.slotone.ui.sheets.FriendTimetableSheet
 import com.nitc.slotone.ui.sheets.MyQrShareSheet
-import com.nitc.slotone.ui.sheets.SettingsAndAlertsSheet
+import com.nitc.slotone.ui.sheets.SettingsSheet
 import com.nitc.slotone.ui.sheets.SubjectEditorSheet
 import com.nitc.slotone.ui.theme.SlotOneColors
 import com.nitc.slotone.viewmodel.CloudSyncStatus
@@ -105,22 +97,11 @@ fun SlotOneApp(
     var settingsSheetOpen by remember { mutableStateOf(false) }
     var editingCalendarDay by remember { mutableStateOf<AcademicDayInfo?>(null) }
 
-    // Friends & Auto-Updater UI State
+    // Friends QR & Auto-Updater UI State
     var qrScannerOpen by remember { mutableStateOf(false) }
     var myQrSheetOpen by remember { mutableStateOf(false) }
     var selectedFriend by remember { mutableStateOf<FriendProfile?>(null) }
     var updateSheetOpen by remember { mutableStateOf(false) }
-
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-        onResult = { },
-    )
-
-    val requestNotificationPermission: () -> Unit = {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-    }
 
     val triggerGoogleSignIn: () -> Unit = {
         if (activity != null) {
@@ -167,7 +148,7 @@ fun SlotOneApp(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
-                    BrandMark(size = 24.dp)
+                    BrandMark(size = 25.dp)
                     Text(
                         text = "SlotOne",
                         fontSize = 16.5.sp,
@@ -206,19 +187,19 @@ fun SlotOneApp(
                         }
                     }
 
-                    // 1-Tap Friend QR Scanner Icon
+                    // 1-Tap My QR Share & Friend Scan Hub
                     Box(
                         modifier = Modifier
                             .size(32.dp)
                             .clip(CircleShape)
-                            .bounceClick(onClick = { qrScannerOpen = true }),
+                            .bounceClick(onClick = { myQrSheetOpen = true }),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.QrCodeScanner,
-                            contentDescription = "Scan friend QR",
+                            imageVector = Icons.Rounded.QrCode2,
+                            contentDescription = "Share or scan QR",
                             tint = SlotOneColors.InkSecondary,
-                            modifier = Modifier.size(19.dp),
+                            modifier = Modifier.size(20.dp),
                         )
                     }
 
@@ -296,7 +277,7 @@ fun SlotOneApp(
                         }
                     }
 
-                    // Minimal Bell Icon
+                    // Minimal Settings Icon (zero notifications bloat)
                     Box(
                         modifier = Modifier
                             .size(32.dp)
@@ -305,12 +286,12 @@ fun SlotOneApp(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.NotificationsNone,
-                            contentDescription = "Alerts and settings",
+                            imageVector = Icons.Rounded.Tune,
+                            contentDescription = "Settings",
                             tint = SlotOneColors.InkSecondary,
                             modifier = Modifier.size(20.dp),
                         )
-                        if (uiState.unreadNotificationsCount > 0 || uiState.availableUpdate != null) {
+                        if (uiState.availableUpdate != null) {
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
@@ -324,81 +305,90 @@ fun SlotOneApp(
                 }
             }
 
+            // Instant Zero-Lag Tab Switch (no double-composition AnimatedContent)
             Box(modifier = Modifier.weight(1f)) {
-                AnimatedContent(
-                    targetState = uiState.activeTab,
-                    transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
-                    label = "tabTransition",
-                ) { tab ->
-                    when (tab) {
-                        NavTab.TODAY -> TodayScreen(
-                            subjects = uiState.subjects,
-                            overrides = uiState.overrides,
-                            attendance = uiState.attendance,
-                            calendarOverrides = uiState.calendarOverrides,
-                            respectAcademicCalendar = uiState.settings.respectAcademicCalendar,
-                            selectedDate = uiState.selectedDate,
-                            mondayIso = uiState.mondayIso,
-                            onShiftWeek = viewModel::shiftWeek,
-                            onJumpToDate = { viewModel.jumpToDate(it, switchToToday = false) },
-                            onSelectDateInWeek = viewModel::selectDateInCurrentWeek,
-                            onSelectSession = { selectedSession = it },
-                            onQuickMarkAttendance = { session, status -> viewModel.markAttendance(session, status) },
-                            onRestoreSession = viewModel::restoreSession,
-                            onOpenExtraClass = { dateIso ->
-                                extraDefaultDate = dateIso
-                                extraDefaultPeriodId = null
-                                extraSheetOpen = true
-                            },
-                            onOpenAddSubject = { openAddSubject(null) },
-                            onOpenAcademicDayDetail = { editingCalendarDay = it },
-                        )
+                when (uiState.activeTab) {
+                    NavTab.TODAY -> TodayScreen(
+                        subjects = uiState.subjects,
+                        overrides = uiState.overrides,
+                        attendance = uiState.attendance,
+                        calendarOverrides = uiState.calendarOverrides,
+                        tasks = uiState.tasks,
+                        respectAcademicCalendar = uiState.settings.respectAcademicCalendar,
+                        selectedDate = uiState.selectedDate,
+                        mondayIso = uiState.mondayIso,
+                        onShiftWeek = viewModel::shiftWeek,
+                        onJumpToDate = { viewModel.jumpToDate(it, switchToToday = false) },
+                        onSelectDateInWeek = viewModel::selectDateInCurrentWeek,
+                        onSelectSession = { selectedSession = it },
+                        onQuickMarkAttendance = { session, status -> viewModel.markAttendance(session, status) },
+                        onRestoreSession = viewModel::restoreSession,
+                        onOpenExtraClass = { dateIso ->
+                            extraDefaultDate = dateIso
+                            extraDefaultPeriodId = null
+                            extraSheetOpen = true
+                        },
+                        onOpenAddSubject = { openAddSubject(null) },
+                        onOpenAcademicDayDetail = { editingCalendarDay = it },
+                        onToggleTask = viewModel::toggleTaskCompleted,
+                        onOpenTasksTab = { viewModel.selectTab(NavTab.TASKS) },
+                    )
 
-                        NavTab.TIMETABLE -> TimetableScreen(
-                            subjects = uiState.subjects,
-                            overrides = uiState.overrides,
-                            attendance = uiState.attendance,
-                            calendarOverrides = uiState.calendarOverrides,
-                            friends = uiState.friends,
-                            respectAcademicCalendar = uiState.settings.respectAcademicCalendar,
-                            mondayIso = uiState.mondayIso,
-                            onShiftWeek = viewModel::shiftWeek,
-                            onJumpToDate = { viewModel.jumpToDate(it, switchToToday = false) },
-                            onSelectSession = { selectedSession = it },
-                            onOpenExtraClass = { dateIso, periodId ->
-                                extraDefaultDate = dateIso
-                                extraDefaultPeriodId = periodId
-                                extraSheetOpen = true
-                            },
-                            onOpenAddSubject = openAddSubject,
-                            onEditSubject = openEditSubject,
-                            onDeleteSubject = viewModel::deleteSubject,
-                            onOpenAcademicDayDetail = { editingCalendarDay = it },
-                            onOpenScanFriendQr = { qrScannerOpen = true },
-                            onOpenMyQr = { myQrSheetOpen = true },
-                            onSelectFriend = { selectedFriend = it },
-                        )
+                    NavTab.TASKS -> TasksScreen(
+                        tasks = uiState.tasks,
+                        subjects = uiState.subjects,
+                        onQuickAddTask = viewModel::quickAddTask,
+                        onSaveTask = viewModel::saveTask,
+                        onToggleTask = viewModel::toggleTaskCompleted,
+                        onDeleteTask = viewModel::deleteTask,
+                        onClearCompleted = viewModel::clearCompletedTasks,
+                    )
 
-                        NavTab.CALENDAR -> CalendarScreen(
-                            subjects = uiState.subjects,
-                            overrides = uiState.overrides,
-                            attendance = uiState.attendance,
-                            calendarOverrides = uiState.calendarOverrides,
-                            respectAcademicCalendar = uiState.settings.respectAcademicCalendar,
-                            onJumpToDate = { dateIso -> viewModel.jumpToDate(dateIso, switchToToday = true) },
-                            onEditCalendarDay = { editingCalendarDay = it },
-                        )
+                    NavTab.TIMETABLE -> TimetableScreen(
+                        subjects = uiState.subjects,
+                        overrides = uiState.overrides,
+                        attendance = uiState.attendance,
+                        calendarOverrides = uiState.calendarOverrides,
+                        friends = uiState.friends,
+                        respectAcademicCalendar = uiState.settings.respectAcademicCalendar,
+                        mondayIso = uiState.mondayIso,
+                        onShiftWeek = viewModel::shiftWeek,
+                        onJumpToDate = { viewModel.jumpToDate(it, switchToToday = false) },
+                        onSelectSession = { selectedSession = it },
+                        onOpenExtraClass = { dateIso, periodId ->
+                            extraDefaultDate = dateIso
+                            extraDefaultPeriodId = periodId
+                            extraSheetOpen = true
+                        },
+                        onOpenAddSubject = openAddSubject,
+                        onEditSubject = openEditSubject,
+                        onDeleteSubject = viewModel::deleteSubject,
+                        onOpenAcademicDayDetail = { editingCalendarDay = it },
+                        onOpenScanFriendQr = { qrScannerOpen = true },
+                        onOpenMyQr = { myQrSheetOpen = true },
+                        onSelectFriend = { selectedFriend = it },
+                    )
 
-                        NavTab.ATTENDANCE -> AttendanceScreen(
-                            subjects = uiState.subjects,
-                            attendance = uiState.attendance,
-                            overrides = uiState.overrides,
-                            calendarOverrides = uiState.calendarOverrides,
-                            respectAcademicCalendar = uiState.settings.respectAcademicCalendar,
-                            globalTarget = uiState.settings.targetAttendance,
-                            onClearAttendance = viewModel::clearAttendance,
-                        )
-                    }
+                    NavTab.CALENDAR -> CalendarScreen(
+                        subjects = uiState.subjects,
+                        overrides = uiState.overrides,
+                        attendance = uiState.attendance,
+                        calendarOverrides = uiState.calendarOverrides,
+                        tasks = uiState.tasks,
+                        respectAcademicCalendar = uiState.settings.respectAcademicCalendar,
+                        onJumpToDate = { dateIso -> viewModel.jumpToDate(dateIso, switchToToday = true) },
+                        onEditCalendarDay = { editingCalendarDay = it },
+                    )
+
+                    NavTab.ATTENDANCE -> AttendanceScreen(
+                        subjects = uiState.subjects,
+                        attendance = uiState.attendance,
+                        overrides = uiState.overrides,
+                        calendarOverrides = uiState.calendarOverrides,
+                        respectAcademicCalendar = uiState.settings.respectAcademicCalendar,
+                        globalTarget = uiState.settings.targetAttendance,
+                        onClearAttendance = viewModel::clearAttendance,
+                    )
                 }
             }
         }
@@ -409,7 +399,7 @@ fun SlotOneApp(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = 86.dp),
+                .padding(bottom = 84.dp),
         )
 
         FloatingBottomDock(
@@ -488,6 +478,8 @@ fun SlotOneApp(
             onCopiedToast = {
                 viewModel.showToast("Share Code Copied", "Friends can paste this in Scan QR.", ToastTone.SUCCESS)
             },
+            onOpenScanner = { qrScannerOpen = true },
+            onOpenAddCourse = { openAddSubject(null) },
             onDismiss = { myQrSheetOpen = false },
         )
     }
@@ -521,9 +513,8 @@ fun SlotOneApp(
     }
 
     if (settingsSheetOpen) {
-        SettingsAndAlertsSheet(
+        SettingsSheet(
             settings = uiState.settings,
-            notifications = uiState.notifications,
             cloudUser = uiState.cloudUser,
             authPending = uiState.authPending,
             syncStatus = uiState.syncStatus,
@@ -539,10 +530,6 @@ fun SlotOneApp(
             },
             onDismiss = { settingsSheetOpen = false },
             onUpdateSettings = viewModel::updateSettings,
-            onRequestNotificationPermission = requestNotificationPermission,
-            onSendTestNotification = viewModel::sendTestNotification,
-            onMarkAllRead = viewModel::markAllNotificationsRead,
-            onResetSampleData = viewModel::resetSampleData,
             onClearAllData = viewModel::clearAllSubjectsAndData,
         )
     }

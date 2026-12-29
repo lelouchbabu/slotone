@@ -339,7 +339,7 @@ fun TimetableScreen(
                             state = weekPagerState,
                             contentPadding = PaddingValues(horizontal = 16.dp),
                             pageSpacing = 12.dp,
-                            beyondViewportPageCount = 1,
+                            beyondViewportPageCount = 0,
                             modifier = Modifier.fillMaxWidth(),
                         ) { page ->
                             val pageMondayIso = remember(page, baseMondayDate) {

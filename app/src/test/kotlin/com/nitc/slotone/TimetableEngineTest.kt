@@ -15,9 +15,15 @@ import com.nitc.slotone.model.OverrideType
 import com.nitc.slotone.model.PeriodId
 import com.nitc.slotone.model.ScheduleOverride
 import com.nitc.slotone.model.SessionState
+import com.nitc.slotone.model.StudentTask
 import com.nitc.slotone.model.Subject
 import com.nitc.slotone.model.SubjectColorId
+import com.nitc.slotone.model.TaskCategory
+import com.nitc.slotone.model.TaskPriority
 import com.nitc.slotone.model.WeekdayKey
+import com.nitc.slotone.model.WorkspaceSnapshot
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -412,5 +418,31 @@ class TimetableEngineTest {
         assertFalse(AppUpdater.isNewerVersion("v2.2.0", "2.2.0"))
         assertFalse(AppUpdater.isNewerVersion("v2.1.9", "2.2.0"))
         assertFalse(AppUpdater.isNewerVersion("2.2.0-rc1", "2.2.0"))
+    }
+
+    @Test
+    fun studentTasks_supportOptionalDeadlinesAndCleanSerialization() {
+        val dated = StudentTask(
+            id = "t1",
+            title = "OS Lab Report",
+            dueDate = "2027-01-12",
+            dueTime = "23:59",
+            subjectId = "sub_os",
+            category = TaskCategory.LAB,
+            priority = TaskPriority.HIGH,
+        )
+        val undated = StudentTask(
+            id = "t2",
+            title = "Clean hostel desk",
+        )
+        val snap = WorkspaceSnapshot(tasks = listOf(dated, undated))
+        val encoded = Json.encodeToString(snap)
+        val decoded = Json.decodeFromString<WorkspaceSnapshot>(encoded)
+
+        assertEquals(2, decoded.tasks.size)
+        assertEquals("2027-01-12", decoded.tasks[0].dueDate)
+        assertEquals(TaskPriority.HIGH, decoded.tasks[0].priority)
+        assertEquals(null, decoded.tasks[1].dueDate)
+        assertEquals(TaskCategory.GENERAL, decoded.tasks[1].category)
     }
 }

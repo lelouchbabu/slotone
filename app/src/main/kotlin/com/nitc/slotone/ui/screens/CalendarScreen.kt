@@ -61,6 +61,7 @@ import com.nitc.slotone.model.AcademicDayInfo
 import com.nitc.slotone.model.AcademicDayKind
 import com.nitc.slotone.model.AttendanceRecord
 import com.nitc.slotone.model.ScheduleOverride
+import com.nitc.slotone.model.StudentTask
 import com.nitc.slotone.model.Subject
 import com.nitc.slotone.ui.components.StatusPill
 import com.nitc.slotone.ui.components.SurfaceCard
@@ -83,6 +84,7 @@ fun CalendarScreen(
     overrides: List<ScheduleOverride>,
     attendance: List<AttendanceRecord>,
     calendarOverrides: List<AcademicCalendarOverride>,
+    tasks: List<StudentTask>,
     respectAcademicCalendar: Boolean,
     onJumpToDate: (String) -> Unit,
     onEditCalendarDay: (AcademicDayInfo) -> Unit,
@@ -122,6 +124,10 @@ fun CalendarScreen(
             calendarOverrides = calendarOverrides,
             respectAcademicCalendar = respectAcademicCalendar,
         )
+    }
+
+    val selectedDayTasks = remember(selectedDateIso, tasks) {
+        tasks.filter { !it.completed && it.dueDate == selectedDateIso }
     }
 
     val jumpToDateLocal = { targetIso: String ->
@@ -247,10 +253,16 @@ fun CalendarScreen(
                 state = monthPagerState,
                 contentPadding = PaddingValues(horizontal = 18.dp),
                 pageSpacing = 12.dp,
-                beyondViewportPageCount = 1,
+                beyondViewportPageCount = 0,
                 modifier = Modifier.fillMaxWidth(),
             ) { page ->
                 val ym = NitcAcademicCalendar.CALENDAR_MONTHS[page]
+                val monthDays = remember(ym, calendarOverrides, respectAcademicCalendar) {
+                    (1..ym.lengthOfMonth()).map { dayNum ->
+                        val iso = ym.atDay(dayNum).toString()
+                        dayNum to NitcAcademicCalendar.resolveDay(iso, calendarOverrides, respectAcademicCalendar)
+                    }
+                }
                 SurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(22.dp),
@@ -288,8 +300,8 @@ fun CalendarScreen(
                                         if (dayNum !in 1..totalDays) {
                                             Spacer(modifier = Modifier.weight(1f).aspectRatio(1f))
                                         } else {
-                                            val iso = ym.atDay(dayNum).toString()
-                                            val info = NitcAcademicCalendar.resolveDay(iso, calendarOverrides, respectAcademicCalendar)
+                                            val (_, info) = monthDays[dayNum - 1]
+                                            val iso = info.date
                                             BorderlessDayCell(
                                                 dayNumber = dayNum,
                                                 info = info,
@@ -359,6 +371,16 @@ fun CalendarScreen(
                                         text = info.subtitle,
                                         fontSize = 12.sp,
                                         color = SlotOneColors.InkSecondary,
+                                    )
+                                }
+                                if (selectedDayTasks.isNotEmpty()) {
+                                    Text(
+                                        text = "Tasks due: ${selectedDayTasks.joinToString(", ") { it.title }}",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = SlotOneColors.Accent,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }

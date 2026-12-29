@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -16,7 +15,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -45,6 +43,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,16 +54,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -83,50 +81,32 @@ import com.nitc.slotone.viewmodel.NavTab
 import com.nitc.slotone.viewmodel.ToastMessage
 import com.nitc.slotone.viewmodel.ToastTone
 
+/**
+ * Lightweight zero-jank click modifier (replaces heavy per-item spring allocations).
+ */
 fun Modifier.bounceClick(
     enabled: Boolean = true,
     pressedScale: Float = 0.96f,
-    haptic: Boolean = true,
+    haptic: Boolean = false,
     onClick: () -> Unit,
-): Modifier = composed {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled) pressedScale else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
-        label = "bounceScale",
-    )
-    val hapticFeedback = LocalHapticFeedback.current
-    this
-        .scale(scale)
-        .clickable(
-            enabled = enabled,
-            interactionSource = interactionSource,
-            indication = null,
-            onClick = {
-                if (haptic) {
-                    hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                }
-                onClick()
-            },
-        )
-}
+): Modifier = this.clickable(
+    enabled = enabled,
+    onClick = onClick,
+)
 
 /**
- * Razor-sharp Swiss geometric SlotOne brand mark matching the native Android adaptive vector icon.
+ * Exact 1:1 match of the native Android adaptive app icon (`ic_launcher_foreground.xml`),
+ * including the crisp white "1" inside the top-left cobalt Slot 1 tile.
  */
 @Composable
-fun BrandMark(size: Dp = 28.dp) {
+fun BrandMark(size: Dp = 26.dp) {
     Canvas(modifier = Modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
         val gap = w * 0.10f
         val tileW = (w - gap) / 2f
         val tileH = (h - gap) / 2f
-        val r = CornerRadius(w * 0.14f, w * 0.14f)
+        val r = CornerRadius(w * 0.15f, w * 0.15f)
 
         // Top-left active Slot 1 tile (Cobalt)
         drawRoundRect(
@@ -135,6 +115,27 @@ fun BrandMark(size: Dp = 28.dp) {
             size = Size(tileW, tileH),
             cornerRadius = r,
         )
+
+        // Crisp white "1" inside top-left Slot 1 tile (exact proportions of ic_launcher_foreground)
+        val stemW = tileW * 0.18f
+        val stemH = tileH * 0.46f
+        val stemX = tileW * 0.46f
+        val stemY = tileH * 0.27f
+        drawRect(
+            color = Color.White,
+            topLeft = Offset(stemX, stemY),
+            size = Size(stemW, stemH),
+        )
+        val serifPath = Path().apply {
+            moveTo(stemX - tileW * 0.12f, stemY + tileH * 0.10f)
+            lineTo(stemX + stemW * 0.2f, stemY)
+            lineTo(stemX + stemW, stemY)
+            lineTo(stemX + stemW, stemY + tileH * 0.15f)
+            lineTo(stemX - tileW * 0.12f, stemY + tileH * 0.15f)
+            close()
+        }
+        drawPath(path = serifPath, color = Color.White)
+
         // Top-right tile (Ink)
         drawRoundRect(
             color = SlotOneColors.InkPrimary,
@@ -271,13 +272,14 @@ private data class NavTabMeta(
 
 private val NAV_TABS = listOf(
     NavTabMeta(NavTab.TODAY, Icons.Rounded.Today, "Today"),
-    NavTabMeta(NavTab.TIMETABLE, Icons.Rounded.GridView, "Timetable"),
+    NavTabMeta(NavTab.TASKS, Icons.Rounded.TaskAlt, "Tasks"),
+    NavTabMeta(NavTab.TIMETABLE, Icons.Rounded.GridView, "Sheet"),
     NavTabMeta(NavTab.CALENDAR, Icons.Rounded.CalendarMonth, "Calendar"),
-    NavTabMeta(NavTab.ATTENDANCE, Icons.AutoMirrored.Rounded.FactCheck, "Attendance"),
+    NavTabMeta(NavTab.ATTENDANCE, Icons.AutoMirrored.Rounded.FactCheck, "Stats"),
 )
 
 /**
- * Clean, spacious 4-tab floating pill navigation dock with smooth spring indicator.
+ * Clean, balanced 5-tab floating pill navigation dock with smooth spring indicator.
  */
 @Composable
 fun FloatingBottomDock(
@@ -302,33 +304,33 @@ fun FloatingBottomDock(
                 ),
             )
             .navigationBarsPadding()
-            .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 12.dp),
+            .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 12.dp),
     ) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(62.dp)
+                .height(60.dp)
                 .shadow(
-                    elevation = 12.dp,
-                    shape = RoundedCornerShape(31.dp),
+                    elevation = 10.dp,
+                    shape = RoundedCornerShape(30.dp),
                     ambientColor = Color(0xFF0F172A).copy(alpha = 0.08f),
                     spotColor = Color(0xFF0F172A).copy(alpha = 0.12f),
                 ),
-            shape = RoundedCornerShape(31.dp),
+            shape = RoundedCornerShape(30.dp),
             color = SlotOneColors.Surface,
             border = BorderStroke(0.75.dp, SlotOneColors.Hairline),
         ) {
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(5.dp),
+                    .padding(4.dp),
             ) {
                 val slotWidth = maxWidth / NAV_TABS.size
                 val indicatorOffset by animateDpAsState(
                     targetValue = slotWidth * activeIndex,
                     animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioLowBouncy,
-                        stiffness = Spring.StiffnessMediumLow,
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMedium,
                     ),
                     label = "dockIndicatorOffset",
                 )
@@ -374,13 +376,13 @@ fun FloatingBottomDock(
                                 imageVector = item.icon,
                                 contentDescription = item.label,
                                 tint = tint,
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier.size(19.dp),
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = item.label,
                                 color = tint,
-                                fontSize = 10.sp,
+                                fontSize = 9.5.sp,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                 maxLines = 1,
                             )

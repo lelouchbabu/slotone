@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.InstallMobile
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -162,6 +163,8 @@ fun MyQrShareSheet(
     subjects: List<Subject>,
     buildPayload: (displayName: String, note: String) -> String,
     onCopiedToast: () -> Unit,
+    onOpenScanner: () -> Unit,
+    onOpenAddCourse: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -225,13 +228,57 @@ fun MyQrShareSheet(
 
             if (subjects.isEmpty()) {
                 SurfaceCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
-                    Text(
-                        text = "Add at least one NITC course first to share your timetable QR code.",
-                        fontSize = 13.sp,
-                        color = SlotOneColors.InkSecondary,
-                        textAlign = TextAlign.Center,
+                    Column(
                         modifier = Modifier.padding(20.dp),
-                    )
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            text = "Add at least one NITC course first to generate your personal QR code.",
+                            fontSize = 13.sp,
+                            color = SlotOneColors.InkSecondary,
+                            textAlign = TextAlign.Center,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .bounceClick(onClick = {
+                                        onDismiss()
+                                        onOpenAddCourse()
+                                    }),
+                                shape = RoundedCornerShape(14.dp),
+                                color = SlotOneColors.SurfaceMuted,
+                            ) {
+                                Box(modifier = Modifier.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
+                                    Text("Add Course", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.InkPrimary)
+                                }
+                            }
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .bounceClick(onClick = {
+                                        onDismiss()
+                                        onOpenScanner()
+                                    }),
+                                shape = RoundedCornerShape(14.dp),
+                                color = SlotOneColors.InkPrimary,
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(vertical = 11.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(Icons.Rounded.QrCodeScanner, null, tint = Color.White, modifier = Modifier.size(15.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Scan Friend", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                                }
+                            }
+                        }
+                    }
                 }
             } else {
                 // Crisp Centered QR Card
@@ -335,6 +382,28 @@ fun MyQrShareSheet(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Share", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                         }
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .bounceClick(onClick = {
+                            onDismiss()
+                            onOpenScanner()
+                        }),
+                    shape = RoundedCornerShape(15.dp),
+                    color = SlotOneColors.AccentSoft,
+                    border = BorderStroke(0.75.dp, SlotOneColors.AccentBorder),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.QrCodeScanner, null, tint = SlotOneColors.Accent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(7.dp))
+                        Text("Scan a Friend's QR Instead", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.Accent)
                     }
                 }
             }
@@ -555,7 +624,7 @@ fun FriendTimetableSheet(
             HorizontalPager(
                 state = pagerState,
                 pageSpacing = 12.dp,
-                beyondViewportPageCount = 1,
+                beyondViewportPageCount = 0,
                 modifier = Modifier.fillMaxWidth(),
             ) { page ->
                 val pageOffset = (page - FRIEND_WEEK_PAGER_CENTER).toLong()

@@ -236,6 +236,36 @@ data class FriendProfile(
 )
 
 @Serializable
+enum class TaskCategory(val label: String) {
+    GENERAL("General"),
+    ASSIGNMENT("Assignment"),
+    LAB("Lab"),
+    EXAM("Exam"),
+    PROJECT("Project"),
+}
+
+@Serializable
+enum class TaskPriority {
+    NORMAL,
+    HIGH,
+}
+
+@Serializable
+data class StudentTask(
+    val id: String,
+    val title: String,
+    val notes: String = "",
+    val dueDate: String? = null,
+    val dueTime: String? = null,
+    val subjectId: String? = null,
+    val category: TaskCategory = TaskCategory.GENERAL,
+    val priority: TaskPriority = TaskPriority.NORMAL,
+    val completed: Boolean = false,
+    val completedAt: String? = null,
+    val createdAt: String = "",
+)
+
+@Serializable
 data class WorkspaceSnapshot(
     val version: Int = 3,
     val settings: UserSettings = UserSettings(),
@@ -245,6 +275,7 @@ data class WorkspaceSnapshot(
     val notifications: List<ScheduleNotification> = emptyList(),
     val calendarOverrides: List<AcademicCalendarOverride> = emptyList(),
     val friends: List<FriendProfile> = emptyList(),
+    val tasks: List<StudentTask> = emptyList(),
 )
 
 enum class SessionState {

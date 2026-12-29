@@ -10,8 +10,6 @@ import com.nitc.slotone.data.AppReleaseInfo
 import com.nitc.slotone.data.AppUpdater
 import com.nitc.slotone.data.FirebaseCloudSync
 import com.nitc.slotone.data.FriendQrCodec
-import com.nitc.slotone.data.NotificationHelper
-import com.nitc.slotone.data.SeedData
 import com.nitc.slotone.data.SignInCancelledException
 import com.nitc.slotone.data.WorkspaceRepository
 import com.nitc.slotone.engine.TimetableEngine
@@ -20,15 +18,16 @@ import com.nitc.slotone.model.AcademicDayKind
 import com.nitc.slotone.model.AttendanceRecord
 import com.nitc.slotone.model.AttendanceStatus
 import com.nitc.slotone.model.FriendProfile
-import com.nitc.slotone.model.NotificationChangeType
 import com.nitc.slotone.model.OverrideType
 import com.nitc.slotone.model.PeriodId
 import com.nitc.slotone.model.ResolvedClassSession
-import com.nitc.slotone.model.ScheduleNotification
 import com.nitc.slotone.model.ScheduleOverride
 import com.nitc.slotone.model.SessionState
+import com.nitc.slotone.model.StudentTask
 import com.nitc.slotone.model.Subject
 import com.nitc.slotone.model.SubjectColorId
+import com.nitc.slotone.model.TaskCategory
+import com.nitc.slotone.model.TaskPriority
 import com.nitc.slotone.model.UserSettings
 import com.nitc.slotone.model.WeekdayKey
 import com.nitc.slotone.model.WorkspaceSnapshot
@@ -45,9 +44,10 @@ import java.util.UUID
 
 enum class NavTab(val label: String) {
     TODAY("Today"),
+    TASKS("Tasks"),
     TIMETABLE("Timetable"),
     CALENDAR("Calendar"),
-    ATTENDANCE("Attendance"),
+    ATTENDANCE("Stats"),
 }
 
 enum class ToastTone {
@@ -86,9 +86,9 @@ data class SlotOneUiState(
     val subjects: List<Subject> = emptyList(),
     val overrides: List<ScheduleOverride> = emptyList(),
     val attendance: List<AttendanceRecord> = emptyList(),
-    val notifications: List<ScheduleNotification> = emptyList(),
     val calendarOverrides: List<AcademicCalendarOverride> = emptyList(),
     val friends: List<FriendProfile> = emptyList(),
+    val tasks: List<StudentTask> = emptyList(),
     val cloudUser: CloudUserProfile? = null,
     val authPending: Boolean = false,
     val syncStatus: CloudSyncStatus = CloudSyncStatus.LOCAL,
@@ -100,10 +100,7 @@ data class SlotOneUiState(
     val updateError: String? = null,
     val updateBannerDismissed: Boolean = false,
     val toast: ToastMessage? = null,
-) {
-    val unreadNotificationsCount: Int
-        get() = notifications.count { !it.read }
-}
+)
 
 class SlotOneViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -118,7 +115,6 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
     private var authListener: FirebaseAuth.AuthStateListener? = null
 
     init {
-        NotificationHelper.ensureChannel(appContext)
         FirebaseCloudSync.ensureInitialized(appContext)
 
         viewModelScope.launch {
@@ -130,9 +126,9 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
                     subjects = loaded.subjects,
                     overrides = loaded.overrides,
                     attendance = loaded.attendance,
-                    notifications = loaded.notifications,
                     calendarOverrides = loaded.calendarOverrides,
                     friends = loaded.friends,
+                    tasks = loaded.tasks,
                 )
             }
             attachFirebaseAuthListener()
@@ -181,12 +177,12 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
             context = appContext,
             uid = uid,
             callbacks = FirebaseCloudSync.WorkspaceCallbacks(
-                onSettings = { target, notifEnabled, semName ->
+                onSettings = { target, semName ->
                     _uiState.update { state ->
                         state.copy(
                             settings = state.settings.copy(
                                 targetAttendance = target,
-                                notificationsEnabled = notifEnabled,
+                                notificationsEnabled = false,
                                 semesterName = semName,
                             ),
                             syncStatus = CloudSyncStatus.SAVED,
@@ -196,7 +192,6 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
                     persistCurrent()
                 },
                 onSubjects = { list ->
-                    // Cloud data wins immediately when signed in!
                     _uiState.update { it.copy(subjects = list, syncStatus = CloudSyncStatus.SAVED, cloudError = null) }
                     persistCurrent()
                 },
@@ -206,10 +201,6 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
                 },
                 onAttendance = { list ->
                     _uiState.update { it.copy(attendance = list, syncStatus = CloudSyncStatus.SAVED, cloudError = null) }
-                    persistCurrent()
-                },
-                onNotifications = { list ->
-                    _uiState.update { it.copy(notifications = list) }
                     persistCurrent()
                 },
                 onError = { err ->
@@ -277,14 +268,14 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
     private fun persistCurrent() {
         val current = _uiState.value
         val snapshot = WorkspaceSnapshot(
-            version = 2,
+            version = 3,
             settings = current.settings,
             subjects = current.subjects,
             overrides = current.overrides,
             attendance = current.attendance,
-            notifications = current.notifications,
             calendarOverrides = current.calendarOverrides,
             friends = current.friends,
+            tasks = current.tasks,
         )
         viewModelScope.launch {
             repository.save(snapshot)
@@ -337,37 +328,6 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
     fun dismissToast() {
         toastDismissJob?.cancel()
         _uiState.update { it.copy(toast = null) }
-    }
-
-    private fun emitNotification(
-        title: String,
-        body: String,
-        changeType: NotificationChangeType,
-        toastTone: ToastTone,
-    ) {
-        val notif = ScheduleNotification(
-            id = "notif_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(4)}",
-            title = title,
-            body = body,
-            changeType = changeType,
-            read = false,
-            createdAt = Instant.now().toString(),
-        )
-        _uiState.update { state ->
-            state.copy(notifications = (listOf(notif) + state.notifications).take(50))
-        }
-        persistCurrent()
-        runCloudWrite { uid -> FirebaseCloudSync.createNotification(appContext, uid, notif) }
-        showToast(title, body, toastTone)
-
-        if (_uiState.value.settings.notificationsEnabled) {
-            NotificationHelper.postScheduleAlert(
-                context = appContext,
-                title = title,
-                body = body,
-                notificationId = notif.id.hashCode(),
-            )
-        }
     }
 
     fun updateSettings(transform: (UserSettings) -> UserSettings) {
@@ -524,13 +484,13 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
             FirebaseCloudSync.createOverride(appContext, uid, override)
         }
 
+        persistCurrent()
         val whenLabel = TimetableEngine.formatDayAndTime(session.date, session.periodId)
         val suffix = if (cleanReason.isNotEmpty()) " — $cleanReason" else ""
-        emitNotification(
+        showToast(
             title = "Class Canceled · ${session.subject.name}",
             body = "Slot ${session.slotCode} on $whenLabel marked canceled$suffix.",
-            changeType = NotificationChangeType.CANCEL,
-            toastTone = ToastTone.CANCEL,
+            tone = ToastTone.CANCEL,
         )
     }
 
@@ -556,12 +516,12 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
             clearedAttId?.let { runCatching { FirebaseCloudSync.deleteAttendance(appContext, uid, it) } }
         }
 
+        persistCurrent()
         val whenLabel = TimetableEngine.formatDayAndTime(dateStr, periodId)
-        emitNotification(
+        showToast(
             title = "Class Restored · $subjectName",
-            body = "$subjectName on $whenLabel is back on your live timetable.",
-            changeType = NotificationChangeType.RESTORE,
-            toastTone = ToastTone.SUCCESS,
+            body = "$subjectName on $whenLabel is back on your timetable.",
+            tone = ToastTone.SUCCESS,
         )
     }
 
@@ -606,13 +566,13 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
         _uiState.update { it.copy(overrides = it.overrides + override) }
         runCloudWrite { uid -> FirebaseCloudSync.createOverride(appContext, uid, override) }
 
+        persistCurrent()
         val whenLabel = TimetableEngine.formatDayAndTime(newDate, newPeriodId)
         val suffix = if (cleanReason.isNotEmpty()) " — $cleanReason" else ""
-        emitNotification(
+        showToast(
             title = "Extra Class Added · ${subject.name}",
             body = "Scheduled on $whenLabel$suffix.",
-            changeType = NotificationChangeType.EXTRA,
-            toastTone = ToastTone.EXTRA,
+            tone = ToastTone.EXTRA,
         )
         return true
     }
@@ -752,15 +712,14 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
             state.copy(calendarOverrides = filtered + override)
         }
         persistCurrent()
-        emitNotification(
+        showToast(
             title = "Calendar Updated · ${TimetableEngine.formatShortDate(date)}",
             body = if (followsWeekday != null && kind == AcademicDayKind.INSTRUCTIONAL) {
                 "${override.title} — Follows ${followsWeekday.fullLabel}'s Timetable."
             } else {
-                "${override.title} applied to your NITC schedule."
+                "${override.title} applied."
             },
-            changeType = NotificationChangeType.CALENDAR,
-            toastTone = ToastTone.EXTRA,
+            tone = ToastTone.EXTRA,
         )
     }
 
@@ -771,49 +730,105 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
         persistCurrent()
         showToast(
             title = "Calendar Restored",
-            body = "${TimetableEngine.formatShortDate(date)} reverted to official NITC Winter 2026–27 calendar.",
+            body = "${TimetableEngine.formatShortDate(date)} reverted to official NITC calendar.",
             tone = ToastTone.NEUTRAL,
         )
     }
 
-    fun markAllNotificationsRead() {
-        val unreadIds = _uiState.value.notifications.filter { !it.read }.map { it.id }
-        _uiState.update { state ->
-            state.copy(notifications = state.notifications.map { it.copy(read = true) })
-        }
-        persistCurrent()
-        runCloudWrite { uid ->
-            unreadIds.forEach { id -> runCatching { FirebaseCloudSync.markNotificationRead(appContext, uid, id) } }
-        }
-    }
+    // -----------------------------------------------------------------------
+    // Tasks & Deadlines (Supports both Dated Deadlines and Undated Anytime Tasks)
+    // -----------------------------------------------------------------------
 
-    fun sendTestNotification() {
-        emitNotification(
-            title = "SlotOne Alerts Ready",
-            body = "Schedule changes, extra classes, and NITC timetable swaps will alert you instantly.",
-            changeType = NotificationChangeType.INFO,
-            toastTone = ToastTone.SUCCESS,
+    fun quickAddTask(title: String) {
+        val clean = title.trim().take(120)
+        if (clean.isEmpty()) return
+        val task = StudentTask(
+            id = "task_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(4)}",
+            title = clean,
+            createdAt = Instant.now().toString(),
         )
+        _uiState.update { state -> state.copy(tasks = listOf(task) + state.tasks) }
+        persistCurrent()
+        showToast("Task Added", clean, ToastTone.SUCCESS)
     }
 
-    fun resetSampleData() {
-        val seed = SeedData.createInitialWorkspace()
+    fun saveTask(
+        id: String?,
+        title: String,
+        notes: String,
+        dueDate: String?,
+        dueTime: String?,
+        subjectId: String?,
+        category: TaskCategory,
+        priority: TaskPriority,
+    ) {
+        val cleanTitle = title.trim().take(120)
+        if (cleanTitle.isEmpty()) return
+        val isNew = id.isNullOrBlank()
+        val resolvedId = id?.takeIf { it.isNotBlank() }
+            ?: "task_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(4)}"
+        val existing = _uiState.value.tasks.find { it.id == resolvedId }
+        val updated = StudentTask(
+            id = resolvedId,
+            title = cleanTitle,
+            notes = notes.trim().take(300),
+            dueDate = dueDate?.takeIf { it.isNotBlank() },
+            dueTime = dueTime?.takeIf { it.isNotBlank() },
+            subjectId = subjectId?.takeIf { it.isNotBlank() },
+            category = category,
+            priority = priority,
+            completed = existing?.completed ?: false,
+            completedAt = existing?.completedAt,
+            createdAt = existing?.createdAt?.ifBlank { null } ?: Instant.now().toString(),
+        )
         _uiState.update { state ->
-            state.copy(
-                settings = seed.settings,
-                subjects = seed.subjects,
-                overrides = seed.overrides,
-                attendance = seed.attendance,
-                notifications = seed.notifications,
-                calendarOverrides = seed.calendarOverrides,
-            )
+            val next = if (isNew) {
+                listOf(updated) + state.tasks
+            } else {
+                state.tasks.map { if (it.id == resolvedId) updated else it }
+            }
+            state.copy(tasks = next)
         }
         persistCurrent()
         showToast(
-            title = "Sample Data Loaded",
-            body = "Fresh NITC Slot System 1 Winter 2026–27 workspace ready.",
+            title = if (isNew) "Task Created" else "Task Updated",
+            body = updated.title,
             tone = ToastTone.SUCCESS,
         )
+    }
+
+    fun toggleTaskCompleted(taskId: String) {
+        val nowIso = Instant.now().toString()
+        _uiState.update { state ->
+            state.copy(
+                tasks = state.tasks.map { t ->
+                    if (t.id == taskId) {
+                        val nextDone = !t.completed
+                        t.copy(completed = nextDone, completedAt = if (nextDone) nowIso else null)
+                    } else {
+                        t
+                    }
+                },
+            )
+        }
+        persistCurrent()
+    }
+
+    fun deleteTask(taskId: String) {
+        _uiState.update { state ->
+            state.copy(tasks = state.tasks.filterNot { it.id == taskId })
+        }
+        persistCurrent()
+    }
+
+    fun clearCompletedTasks() {
+        val count = _uiState.value.tasks.count { it.completed }
+        if (count == 0) return
+        _uiState.update { state ->
+            state.copy(tasks = state.tasks.filterNot { it.completed })
+        }
+        persistCurrent()
+        showToast("Cleared Completed", "Removed $count finished task${if (count == 1) "" else "s"}.", ToastTone.NEUTRAL)
     }
 
     fun clearAllSubjectsAndData() {
@@ -826,8 +841,8 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
                 subjects = emptyList(),
                 overrides = emptyList(),
                 attendance = emptyList(),
-                notifications = emptyList(),
                 calendarOverrides = emptyList(),
+                tasks = emptyList(),
             )
         }
         persistCurrent()
@@ -838,7 +853,7 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
         }
         showToast(
             title = "Workspace Cleared",
-            body = "Ready to add your own NITC subjects.",
+            body = "Ready to start fresh.",
             tone = ToastTone.NEUTRAL,
         )
     }
