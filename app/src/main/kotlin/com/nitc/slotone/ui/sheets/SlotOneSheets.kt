@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -32,7 +33,6 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Info
@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -88,10 +89,10 @@ import com.nitc.slotone.model.SessionState
 import com.nitc.slotone.model.SlotCategory
 import com.nitc.slotone.model.Subject
 import com.nitc.slotone.model.SubjectColorId
-import com.nitc.slotone.model.ThemeMode
 import com.nitc.slotone.model.UserSettings
 import com.nitc.slotone.model.WeekdayKey
-import com.nitc.slotone.ui.components.SegmentedPillBar
+import com.nitc.slotone.ui.components.SheetDragHandle
+import com.nitc.slotone.ui.components.SheetHeaderBar
 import com.nitc.slotone.ui.components.StatusPill
 import com.nitc.slotone.ui.components.SurfaceCard
 import com.nitc.slotone.ui.components.bounceClick
@@ -123,18 +124,21 @@ private fun SlotOneTextField(
             value = value,
             onValueChange = onValueChange,
             placeholder = {
-                Text(placeholder, fontSize = 13.5.sp, color = SlotOneColors.InkMuted)
+                Text(placeholder, fontSize = 13.5.sp)
             },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(14.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = SlotOneColors.Surface,
                 unfocusedContainerColor = SlotOneColors.SurfaceMuted,
                 focusedBorderColor = SlotOneColors.Accent,
-                unfocusedBorderColor = SlotOneColors.Hairline,
+                unfocusedBorderColor = Color.Transparent,
                 focusedTextColor = SlotOneColors.InkPrimary,
                 unfocusedTextColor = SlotOneColors.InkPrimary,
+                focusedPlaceholderColor = SlotOneColors.InkSubtle,
+                unfocusedPlaceholderColor = SlotOneColors.InkSubtle,
+                cursorColor = SlotOneColors.Accent,
             ),
             modifier = Modifier.fillMaxWidth(),
         )
@@ -153,8 +157,27 @@ private fun IsoDatePickerDialog(
         }.getOrNull()
     }
     val pickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
+    val pickerColors = DatePickerDefaults.colors(
+        containerColor = SlotOneColors.SurfaceElevated,
+        titleContentColor = SlotOneColors.InkMuted,
+        headlineContentColor = SlotOneColors.InkPrimary,
+        weekdayContentColor = SlotOneColors.InkMuted,
+        subheadContentColor = SlotOneColors.InkSecondary,
+        navigationContentColor = SlotOneColors.InkPrimary,
+        yearContentColor = SlotOneColors.InkPrimary,
+        currentYearContentColor = SlotOneColors.Accent,
+        selectedYearContentColor = SlotOneColors.OnAccent,
+        selectedYearContainerColor = SlotOneColors.AccentButton,
+        dayContentColor = SlotOneColors.InkPrimary,
+        disabledDayContentColor = SlotOneColors.InkSubtle,
+        selectedDayContentColor = SlotOneColors.OnAccent,
+        selectedDayContainerColor = SlotOneColors.AccentButton,
+        todayContentColor = SlotOneColors.Accent,
+        todayDateBorderColor = SlotOneColors.Accent,
+    )
     DatePickerDialog(
         onDismissRequest = onDismiss,
+        colors = pickerColors,
         confirmButton = {
             TextButton(
                 onClick = {
@@ -175,26 +198,7 @@ private fun IsoDatePickerDialog(
             }
         },
     ) {
-        DatePicker(state = pickerState)
-    }
-}
-
-@Composable
-private fun SheetCloseButton(onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(34.dp)
-            .clip(CircleShape)
-            .background(SlotOneColors.SurfaceMuted)
-            .bounceClick(haptic = true, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.Close,
-            contentDescription = "Close",
-            tint = SlotOneColors.InkSecondary,
-            modifier = Modifier.size(18.dp),
-        )
+        DatePicker(state = pickerState, colors = pickerColors)
     }
 }
 
@@ -228,7 +232,9 @@ fun ClassActionSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = SlotOneColors.Surface,
+        containerColor = SlotOneColors.SurfaceElevated,
+        scrimColor = SlotOneColors.SheetScrim,
+        dragHandle = { SheetDragHandle() },
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         Column(
@@ -241,60 +247,27 @@ fun ClassActionSheet(
                 .padding(bottom = 26.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top,
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(palette.accent),
-                        )
-                        Text(
-                            text = if (session.state == SessionState.EXTRA) "Extra Class" else "Slot ${session.slotCode}",
-                            fontSize = 12.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            color = SlotOneColors.InkPrimary,
-                        )
-                        Text("·", color = SlotOneColors.InkMuted)
-                        Text(
-                            text = timeRange,
-                            fontSize = 12.sp,
-                            fontFamily = FontFamily.Monospace,
-                            color = SlotOneColors.InkSecondary,
-                        )
+            SheetHeaderBar(
+                title = session.subject.name,
+                subtitle = buildString {
+                    append(if (session.state == SessionState.EXTRA) "Extra Class" else "Slot ${session.slotCode}")
+                    append(" · $timeRange · ")
+                    append(TimetableEngine.formatShortDate(session.date))
+                    if (session.subject.instructor.isNotBlank()) {
+                        append(" · ${session.subject.instructor}")
                     }
-                    Text(
-                        text = session.subject.name,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.4).sp,
-                        color = if (session.state == SessionState.CANCELED) SlotOneColors.InkMuted else SlotOneColors.InkPrimary,
-                        textDecoration = if (session.state == SessionState.CANCELED) TextDecoration.LineThrough else TextDecoration.None,
+                },
+                leading = {
+                    Box(
+                        modifier = Modifier
+                            .width(5.dp)
+                            .height(38.dp)
+                            .clip(CircleShape)
+                            .background(if (session.state == SessionState.CANCELED) SlotOneColors.Danger else palette.accent),
                     )
-                    Text(
-                        text = buildString {
-                            append(TimetableEngine.formatDayAndTime(session.date, session.periodId))
-                            if (session.subject.instructor.isNotBlank()) {
-                                append(" · ${session.subject.instructor}")
-                            }
-                        },
-                        fontSize = 12.sp,
-                        color = SlotOneColors.InkMuted,
-                    )
-                }
-
-                SheetCloseButton(onClick = onDismiss)
-            }
+                },
+                onClose = onDismiss,
+            )
 
             // Timetable Swap info pill
             if (session.swappedFromDay != null) {
@@ -303,7 +276,7 @@ fun ClassActionSheet(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
                         .background(SlotOneColors.AccentSoft)
-                        .border(0.8.dp, SlotOneColors.AccentBorder, RoundedCornerShape(14.dp))
+                        .border(0.85.dp, SlotOneColors.AccentBorder, RoundedCornerShape(14.dp))
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -336,8 +309,9 @@ fun ClassActionSheet(
                     ) {
                         Text(
                             text = "Class Canceled for this date",
-                            fontSize = 13.5.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
+                            textDecoration = TextDecoration.LineThrough,
                             color = SlotOneColors.Danger,
                         )
                         Text(
@@ -345,7 +319,7 @@ fun ClassActionSheet(
                                 ?: "Excluded from conducted attendance totals. Your Standard Timetable stays unchanged.",
                             fontSize = 12.sp,
                             lineHeight = 17.sp,
-                            color = SlotOneColors.Danger.copy(alpha = 0.85f),
+                            color = SlotOneColors.Danger.copy(alpha = 0.88f),
                         )
                         if (session.override != null) {
                             Surface(
@@ -361,17 +335,18 @@ fun ClassActionSheet(
                                         onDismiss()
                                     }),
                                 shape = RoundedCornerShape(14.dp),
-                                color = SlotOneColors.Action,
+                                color = SlotOneColors.AccentButton,
+                                tonalElevation = 0.dp,
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(vertical = 12.dp),
+                                    modifier = Modifier.padding(vertical = 13.dp),
                                     horizontalArrangement = Arrangement.Center,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Replay,
                                         contentDescription = null,
-                                        tint = SlotOneColors.OnAction,
+                                        tint = SlotOneColors.OnAccent,
                                         modifier = Modifier.size(16.dp),
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
@@ -379,7 +354,7 @@ fun ClassActionSheet(
                                         text = "Restore Standard Class",
                                         fontSize = 13.5.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = SlotOneColors.OnAction,
+                                        color = SlotOneColors.OnAccent,
                                     )
                                 }
                             }
@@ -429,7 +404,8 @@ fun ClassActionSheet(
                                 }),
                                 shape = CircleShape,
                                 color = SlotOneColors.Surface,
-                                border = BorderStroke(0.8.dp, SlotOneColors.Hairline),
+                                tonalElevation = 0.dp,
+                                border = BorderStroke(0.85.dp, SlotOneColors.HairlineStrong),
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
@@ -495,8 +471,10 @@ fun ClassActionSheet(
                             icon = Icons.Rounded.CheckCircle,
                             active = currentStatus == AttendanceStatus.PRESENT,
                             activeBg = SlotOneColors.SafeButton,
+                            activeFg = SlotOneColors.OnSafeButton,
                             idleBg = SlotOneColors.SurfaceMuted,
                             idleFg = SlotOneColors.InkPrimary,
+                            idleBorder = SlotOneColors.HairlineStrong,
                             modifier = Modifier.weight(1f),
                             onClick = {
                                 onMarkAttendance(session, AttendanceStatus.PRESENT, note)
@@ -508,8 +486,10 @@ fun ClassActionSheet(
                             icon = Icons.Rounded.Cancel,
                             active = currentStatus == AttendanceStatus.ABSENT,
                             activeBg = SlotOneColors.DangerButton,
+                            activeFg = SlotOneColors.OnDangerButton,
                             idleBg = SlotOneColors.SurfaceMuted,
                             idleFg = SlotOneColors.InkPrimary,
+                            idleBorder = SlotOneColors.HairlineStrong,
                             modifier = Modifier.weight(1f),
                             onClick = {
                                 onMarkAttendance(session, AttendanceStatus.ABSENT, note)
@@ -526,9 +506,11 @@ fun ClassActionSheet(
                             label = "Not Taken",
                             icon = Icons.Rounded.Schedule,
                             active = currentStatus == AttendanceStatus.NOT_TAKEN,
-                            activeBg = SlotOneColors.Action,
+                            activeBg = SlotOneColors.AccentButton,
+                            activeFg = SlotOneColors.OnAccent,
                             idleBg = SlotOneColors.SurfaceMuted,
                             idleFg = SlotOneColors.InkPrimary,
+                            idleBorder = SlotOneColors.HairlineStrong,
                             modifier = Modifier.weight(1f),
                             onClick = {
                                 onMarkAttendance(session, AttendanceStatus.NOT_TAKEN, note)
@@ -536,12 +518,14 @@ fun ClassActionSheet(
                             },
                         )
                         AttendanceActionTile(
-                            label = "Canceled",
+                            label = "Cancel Class",
                             icon = Icons.Rounded.Block,
                             active = false,
                             activeBg = SlotOneColors.DangerButton,
+                            activeFg = SlotOneColors.OnDangerButton,
                             idleBg = SlotOneColors.DangerSoft,
                             idleFg = SlotOneColors.Danger,
+                            idleBorder = SlotOneColors.DangerBorder,
                             modifier = Modifier.weight(1f),
                             onClick = {
                                 if (session.state == SessionState.SCHEDULED) {
@@ -565,7 +549,8 @@ fun ClassActionSheet(
                 SurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
-                    backgroundColor = SlotOneColors.SurfaceSubtle,
+                    backgroundColor = SlotOneColors.Surface,
+                    borderColor = SlotOneColors.Hairline,
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
@@ -599,9 +584,11 @@ fun ClassActionSheet(
                                     .bounceClick(haptic = true, onClick = { cancelMode = false }),
                                 shape = RoundedCornerShape(16.dp),
                                 color = SlotOneColors.SurfaceMuted,
+                                tonalElevation = 0.dp,
+                                border = BorderStroke(0.85.dp, SlotOneColors.HairlineStrong),
                             ) {
                                 Box(
-                                    modifier = Modifier.padding(vertical = 13.dp),
+                                    modifier = Modifier.padding(vertical = 14.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text("Back", fontWeight = FontWeight.SemiBold, color = SlotOneColors.InkSecondary)
@@ -616,12 +603,13 @@ fun ClassActionSheet(
                                     }),
                                 shape = RoundedCornerShape(16.dp),
                                 color = SlotOneColors.DangerButton,
+                                tonalElevation = 0.dp,
                             ) {
                                 Box(
-                                    modifier = Modifier.padding(vertical = 13.dp),
+                                    modifier = Modifier.padding(vertical = 14.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Text("Confirm Cancel", fontWeight = FontWeight.SemiBold, color = Color.White)
+                                    Text("Confirm Cancel", fontWeight = FontWeight.SemiBold, color = SlotOneColors.OnDangerButton)
                                 }
                             }
                         }
@@ -638,22 +626,21 @@ private fun AttendanceActionTile(
     icon: ImageVector,
     active: Boolean,
     activeBg: Color,
+    activeFg: Color,
     idleBg: Color,
     idleFg: Color,
+    idleBorder: Color,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val bg by animateColorAsState(if (active) activeBg else idleBg, label = "attTileBg")
-    val fg by animateColorAsState(
-        if (!active) idleFg else if (activeBg == SlotOneColors.Action) SlotOneColors.OnAction else Color.White,
-        label = "attTileFg",
-    )
+    val fg by animateColorAsState(if (active) activeFg else idleFg, label = "attTileFg")
     Surface(
         modifier = modifier.bounceClick(haptic = true, onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         color = bg,
-        border = if (!active) BorderStroke(0.75.dp, SlotOneColors.Hairline) else null,
-        shadowElevation = if (active && !SlotOneColors.dark) 3.dp else 0.dp,
+        tonalElevation = 0.dp,
+        border = if (!active) BorderStroke(0.85.dp, idleBorder) else null,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
@@ -672,6 +659,7 @@ private fun AttendanceActionTile(
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = fg,
+                maxLines = 1,
             )
         }
     }
@@ -708,7 +696,7 @@ fun SubjectEditorSheet(
     var instructor by remember(editingSubject?.id) { mutableStateOf(editingSubject?.instructor.orEmpty()) }
     var selectedSlots by remember(editingSubject?.id, preselectedSlot) {
         mutableStateOf(
-            editingSubject?.slots ?: listOfNotNull(preselectedSlot)
+            editingSubject?.slots ?: listOfNotNull(preselectedSlot),
         )
     }
     var slotEffectiveFrom by remember(editingSubject?.id) {
@@ -719,7 +707,7 @@ fun SubjectEditorSheet(
     }
     var color by remember(editingSubject?.id) {
         mutableStateOf(
-            editingSubject?.color ?: NitcSlots.COLOR_OPTIONS[existingSubjects.size % NitcSlots.COLOR_OPTIONS.size]
+            editingSubject?.color ?: NitcSlots.COLOR_OPTIONS[existingSubjects.size % NitcSlots.COLOR_OPTIONS.size],
         )
     }
     var targetText by remember(editingSubject?.id) {
@@ -794,7 +782,9 @@ fun SubjectEditorSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = SlotOneColors.Surface,
+        containerColor = SlotOneColors.SurfaceElevated,
+        scrimColor = SlotOneColors.SheetScrim,
+        dragHandle = { SheetDragHandle() },
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         Column(
@@ -807,33 +797,16 @@ fun SubjectEditorSheet(
                 .padding(bottom = 26.dp),
             verticalArrangement = Arrangement.spacedBy(15.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                    Text(
-                        text = if (editingSubject != null) "Edit Subject & Slots" else "Add Subject",
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.3).sp,
-                        color = SlotOneColors.InkPrimary,
-                    )
-                    Text(
-                        text = "Pick NITC Slot System 1 slots to populate your timetable.",
-                        fontSize = 12.sp,
-                        color = SlotOneColors.InkMuted,
-                    )
-                }
-                SheetCloseButton(onClick = onDismiss)
-            }
+            SheetHeaderBar(
+                title = if (editingSubject != null) "Edit course" else "Add course",
+                onClose = onDismiss,
+            )
 
             SlotOneTextField(
                 value = name,
                 onValueChange = { name = it.take(80); errorMsg = null },
-                label = "Subject Name",
-                placeholder = "e.g., Operating Systems, VLSI Design",
+                label = "Course name",
+                placeholder = "Operating Systems",
             )
 
             Row(
@@ -843,8 +816,8 @@ fun SubjectEditorSheet(
                 SlotOneTextField(
                     value = instructor,
                     onValueChange = { instructor = it.take(80) },
-                    label = "Instructor (Optional)",
-                    placeholder = "Dr. Kavitha M",
+                    label = "Instructor or room",
+                    placeholder = "Dr. Kavitha · ELHC 202",
                     modifier = Modifier.weight(1.4f),
                 )
                 SlotOneTextField(
@@ -861,7 +834,8 @@ fun SubjectEditorSheet(
             SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
-                backgroundColor = SlotOneColors.SurfaceSubtle,
+                backgroundColor = SlotOneColors.Surface,
+                borderColor = SlotOneColors.Hairline,
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
@@ -874,22 +848,23 @@ fun SubjectEditorSheet(
                     ) {
                         Text(
                             text = "NITC Slot System 1",
-                            fontSize = 12.5.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = SlotOneColors.InkPrimary,
                         )
                         StatusPill(
-                            text = if (selectedSlots.isNotEmpty()) selectedSlots.joinToString(", ") else "Pick 1+",
+                            text = if (selectedSlots.isNotEmpty()) selectedSlots.joinToString(", ") else "Select slots",
                             bg = SlotOneColors.AccentSoft,
                             fg = SlotOneColors.Accent,
+                            border = SlotOneColors.AccentBorder,
                             mono = true,
                         )
                     }
 
-                    SlotGroupSection("Core Morning Theory & 4th-Credit (+)", coreSlots, selectedSlots, occupiedByOther, toggleSlot)
-                    SlotGroupSection("Early / Late Electives (8:00 & 17:00)", electiveSlots, selectedSlots, occupiedByOther, toggleSlot)
-                    SlotGroupSection("Afternoon 3-Hour Labs (14:00 – 16:50)", labSlots, selectedSlots, occupiedByOther, toggleSlot)
-                    SlotGroupSection("Afternoon Sub-Slots (15:00 – 16:50)", eveningSlots, selectedSlots, occupiedByOther, toggleSlot)
+                    SlotGroupSection("Morning lectures", coreSlots, selectedSlots, occupiedByOther, toggleSlot)
+                    SlotGroupSection("Electives  ·  08:00 and 17:00", electiveSlots, selectedSlots, occupiedByOther, toggleSlot)
+                    SlotGroupSection("Labs  ·  14:00 – 16:50", labSlots, selectedSlots, occupiedByOther, toggleSlot)
+                    SlotGroupSection("Short labs  ·  15:00 – 16:50", eveningSlots, selectedSlots, occupiedByOther, toggleSlot)
                 }
             }
 
@@ -936,6 +911,8 @@ fun SubjectEditorSheet(
                 SurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
+                    backgroundColor = SlotOneColors.Surface,
+                    borderColor = SlotOneColors.Hairline,
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
@@ -948,14 +925,14 @@ fun SubjectEditorSheet(
                         ) {
                             Text(
                                 text = "Slot Start Dates (Partial Schedule)",
-                                fontSize = 12.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = SlotOneColors.InkPrimary,
                             )
                             if (!expandStartDates) {
                                 Text(
                                     text = "Set start date",
-                                    fontSize = 11.5.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = SlotOneColors.Accent,
                                     modifier = Modifier.clickable { showStartDates = true },
@@ -1037,7 +1014,7 @@ fun SubjectEditorSheet(
                                 text = "NITC Slot Timing Clash Detected",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = SlotOneColors.Enrollment,
+                                color = SlotOneColors.Warning,
                             )
                             conflicts.take(3).forEach { c ->
                                 val msg = if (c.isSelfConflict) {
@@ -1045,7 +1022,7 @@ fun SubjectEditorSheet(
                                 } else {
                                     "Slot ${c.slotCode} overlaps on ${c.day.shortLabel} ${c.periodId.startTime} with ${c.conflictingSubject.name} (${c.conflictingSlotCode})."
                                 }
-                                Text(msg, fontSize = 11.5.sp, color = SlotOneColors.Enrollment)
+                                Text(msg, fontSize = 11.5.sp, color = SlotOneColors.Warning)
                             }
                         }
                     }
@@ -1053,12 +1030,13 @@ fun SubjectEditorSheet(
             }
 
             // Color Swatch Picker
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text(
-                    text = "Timetable Block Color",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = SlotOneColors.InkSecondary,
+                    text = "Course color",
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp,
+                    color = SlotOneColors.InkMuted,
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1069,14 +1047,16 @@ fun SubjectEditorSheet(
                         val selected = color == option
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(38.dp)
                                 .clip(CircleShape)
-                                .background(pal.accent)
                                 .border(
-                                    width = if (selected) 2.5.dp else 0.dp,
-                                    color = if (selected) SlotOneColors.Action else Color.Transparent,
+                                    width = if (selected) 2.25.dp else 0.dp,
+                                    color = if (selected) SlotOneColors.InkPrimary else Color.Transparent,
                                     shape = CircleShape,
                                 )
+                                .padding(if (selected) 3.dp else 0.dp)
+                                .clip(CircleShape)
+                                .background(pal.accent)
                                 .bounceClick(haptic = true, onClick = { color = option }),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -1084,8 +1064,8 @@ fun SubjectEditorSheet(
                                 Icon(
                                     Icons.Rounded.Check,
                                     option.displayName,
-                                    tint = if (SlotOneColors.dark) SlotOneColors.Canvas else Color.White,
-                                    modifier = Modifier.size(17.dp),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp),
                                 )
                             }
                         }
@@ -1108,14 +1088,16 @@ fun SubjectEditorSheet(
                         .bounceClick(onClick = onDismiss),
                     shape = RoundedCornerShape(16.dp),
                     color = SlotOneColors.SurfaceMuted,
+                    tonalElevation = 0.dp,
+                    border = BorderStroke(0.85.dp, SlotOneColors.HairlineStrong),
                 ) {
-                    Box(modifier = Modifier.padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
-                        Text("Cancel", fontWeight = FontWeight.SemiBold, color = SlotOneColors.InkSecondary)
+                    Box(modifier = Modifier.padding(vertical = 15.dp), contentAlignment = Alignment.Center) {
+                        Text("Cancel", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.InkSecondary)
                     }
                 }
                 Surface(
                     modifier = Modifier
-                        .weight(1.3f)
+                        .weight(1.35f)
                         .bounceClick(haptic = true, onClick = {
                             val cleanName = name.trim()
                             when {
@@ -1131,13 +1113,14 @@ fun SubjectEditorSheet(
                         }),
                     shape = RoundedCornerShape(16.dp),
                     color = SlotOneColors.AccentButton,
-                    shadowElevation = if (SlotOneColors.dark) 0.dp else 2.dp,
+                    tonalElevation = 0.dp,
                 ) {
-                    Box(modifier = Modifier.padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.padding(vertical = 15.dp), contentAlignment = Alignment.Center) {
                         Text(
-                            text = if (editingSubject != null) "Save Changes" else "Add Subject",
+                            text = if (editingSubject != null) "Save Changes" else "Add course",
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = SlotOneColors.OnAction,
+                            color = SlotOneColors.OnAccent,
                         )
                     }
                 }
@@ -1166,7 +1149,7 @@ private fun SlotGroupSection(
     onToggle: (String) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(text = title, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = SlotOneColors.InkMuted)
+        Text(text = title, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = SlotOneColors.InkMuted)
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -1174,27 +1157,19 @@ private fun SlotGroupSection(
             items.forEach { slot ->
                 val active = selectedSlots.contains(slot.code)
                 val takenBy = occupiedByOther[slot.code]
-                val bg = when {
-                    active -> SlotOneColors.AccentButton
-                    takenBy != null -> SlotOneColors.SurfaceMuted
-                    else -> SlotOneColors.Surface
-                }
+                val bg = if (active) SlotOneColors.Action else SlotOneColors.SurfaceMuted
                 val fg = when {
-                    active -> SlotOneColors.OnAction
+                    active -> Color.White
                     takenBy != null -> SlotOneColors.InkMuted
                     else -> SlotOneColors.InkPrimary
                 }
                 Surface(
-                    modifier = Modifier.bounceClick(haptic = true, onClick = { onToggle(slot.code) }),
-                    shape = RoundedCornerShape(11.dp),
+                    modifier = Modifier.bounceClick(haptic = true) { onToggle(slot.code) },
+                    shape = RoundedCornerShape(9.dp),
                     color = bg,
-                    border = BorderStroke(
-                        0.8.dp,
-                        if (active) SlotOneColors.Accent else SlotOneColors.Hairline,
-                    ),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
@@ -1230,7 +1205,8 @@ private fun SmallPresetChip(
         modifier = Modifier.bounceClick(haptic = true, onClick = onClick),
         shape = CircleShape,
         color = if (highlight) SlotOneColors.AccentSoft else SlotOneColors.SurfaceMuted,
-        border = if (highlight) BorderStroke(0.7.dp, SlotOneColors.AccentBorder) else null,
+        tonalElevation = 0.dp,
+        border = BorderStroke(0.75.dp, if (highlight) SlotOneColors.AccentBorder else SlotOneColors.Hairline),
     ) {
         Text(
             text = label,
@@ -1294,7 +1270,9 @@ fun ExtraClassSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = SlotOneColors.Surface,
+        containerColor = SlotOneColors.SurfaceElevated,
+        scrimColor = SlotOneColors.SheetScrim,
+        dragHandle = { SheetDragHandle() },
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         Column(
@@ -1307,51 +1285,55 @@ fun ExtraClassSheet(
                 .padding(bottom = 26.dp),
             verticalArrangement = Arrangement.spacedBy(15.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                    Text(
-                        text = "Add Extra Class",
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.3).sp,
-                        color = SlotOneColors.InkPrimary,
-                    )
-                    Text(
-                        text = "One-time session without changing your Standard Timetable.",
-                        fontSize = 12.sp,
-                        color = SlotOneColors.InkMuted,
-                    )
-                }
-                SheetCloseButton(onClick = onDismiss)
-            }
+            SheetHeaderBar(
+                title = "Add Extra Class",
+                subtitle = "One-time session without changing your Standard Timetable.",
+                onClose = onDismiss,
+            )
 
             // Subject Selector Chips
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Subject", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.InkSecondary)
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text(
+                    text = "SUBJECT",
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp,
+                    color = SlotOneColors.InkMuted,
+                )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     subjects.forEach { s ->
                         val active = s.id == subjectId
+                        val pal = s.color.palette()
                         Surface(
                             modifier = Modifier.bounceClick(haptic = true, onClick = { subjectId = s.id }),
                             shape = CircleShape,
-                            color = if (active) SlotOneColors.Action else SlotOneColors.SurfaceMuted,
+                            color = if (active) SlotOneColors.AccentButton else SlotOneColors.SurfaceMuted,
+                            tonalElevation = 0.dp,
+                            border = if (!active) BorderStroke(0.8.dp, SlotOneColors.Hairline) else null,
                         ) {
-                            Text(
-                                text = s.name,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (active) SlotOneColors.OnAction else SlotOneColors.InkPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(if (active) SlotOneColors.OnAccent else pal.accent),
+                                )
+                                Text(
+                                    text = s.name,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (active) SlotOneColors.OnAccent else SlotOneColors.InkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                 }
@@ -1359,7 +1341,13 @@ fun ExtraClassSheet(
 
             // Date Quick Pills + Picker
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Date", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.InkSecondary)
+                Text(
+                    text = "DATE",
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp,
+                    color = SlotOneColors.InkMuted,
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1372,13 +1360,15 @@ fun ExtraClassSheet(
                                 .bounceClick(haptic = true, onClick = { dateIso = valIso }),
                             shape = CircleShape,
                             color = if (active) SlotOneColors.AccentButton else SlotOneColors.SurfaceMuted,
+                            tonalElevation = 0.dp,
+                            border = if (!active) BorderStroke(0.8.dp, SlotOneColors.Hairline) else null,
                         ) {
-                            Box(modifier = Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                            Box(modifier = Modifier.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
                                 Text(
                                     text = label,
-                                    fontSize = 11.5.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (active) SlotOneColors.OnAction else SlotOneColors.InkSecondary,
+                                    color = if (active) SlotOneColors.OnAccent else SlotOneColors.InkSecondary,
                                 )
                             }
                         }
@@ -1387,19 +1377,20 @@ fun ExtraClassSheet(
                 SurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
-                    backgroundColor = SlotOneColors.SurfaceSubtle,
+                    backgroundColor = SlotOneColors.Surface,
+                    borderColor = SlotOneColors.Hairline,
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .bounceClick(haptic = true, onClick = { showDatePicker = true })
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                            .padding(horizontal = 14.dp, vertical = 13.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             text = TimetableEngine.formatFullDate(dateIso),
-                            fontSize = 13.sp,
+                            fontSize = 13.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = SlotOneColors.InkPrimary,
                         )
@@ -1409,19 +1400,26 @@ fun ExtraClassSheet(
             }
 
             // Time Slot Selector
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Time Slot", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.InkSecondary)
+                    Text(
+                        text = "TIME SLOT",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp,
+                        color = SlotOneColors.InkMuted,
+                    )
                     val canonicalLabel = overlapCheck?.canonicalSlotLabel
                     if (!canonicalLabel.isNullOrBlank()) {
                         Text(
                             text = "NITC Slot $canonicalLabel",
                             fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
-                            color = SlotOneColors.InkMuted,
+                            color = SlotOneColors.Accent,
                         )
                     }
                 }
@@ -1435,14 +1433,16 @@ fun ExtraClassSheet(
                             modifier = Modifier.bounceClick(haptic = true, onClick = { periodId = p }),
                             shape = RoundedCornerShape(12.dp),
                             color = if (active) SlotOneColors.AccentButton else SlotOneColors.SurfaceMuted,
+                            tonalElevation = 0.dp,
+                            border = if (!active) BorderStroke(0.8.dp, SlotOneColors.Hairline) else null,
                         ) {
                             Text(
                                 text = p.shortTime,
                                 fontSize = 11.5.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (active) SlotOneColors.OnAction else SlotOneColors.InkPrimary,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                color = if (active) SlotOneColors.OnAccent else SlotOneColors.InkPrimary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                             )
                         }
                     }
@@ -1477,7 +1477,7 @@ fun ExtraClassSheet(
                             Text(
                                 "Overlaps with ${clash.subject.name} (${NitcSlots.getPeriodTimeRange(clash.periodId, clash.spanPeriods)}). You can still add it if needed.",
                                 fontSize = 12.sp,
-                                color = SlotOneColors.Enrollment,
+                                color = SlotOneColors.Warning,
                             )
                         }
                     }
@@ -1518,15 +1518,17 @@ fun ExtraClassSheet(
                         .bounceClick(onClick = onDismiss),
                     shape = RoundedCornerShape(16.dp),
                     color = SlotOneColors.SurfaceMuted,
+                    tonalElevation = 0.dp,
+                    border = BorderStroke(0.85.dp, SlotOneColors.HairlineStrong),
                 ) {
-                    Box(modifier = Modifier.padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
-                        Text("Cancel", fontWeight = FontWeight.SemiBold, color = SlotOneColors.InkSecondary)
+                    Box(modifier = Modifier.padding(vertical = 15.dp), contentAlignment = Alignment.Center) {
+                        Text("Cancel", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.InkSecondary)
                     }
                 }
                 val blocked = subjectId.isBlank() || overlapCheck?.isDuplicateSameSubject == true
                 Surface(
                     modifier = Modifier
-                        .weight(1.3f)
+                        .weight(1.35f)
                         .bounceClick(
                             enabled = !blocked,
                             haptic = true,
@@ -1537,10 +1539,17 @@ fun ExtraClassSheet(
                             },
                         ),
                     shape = RoundedCornerShape(16.dp),
-                    color = if (blocked) SlotOneColors.HairlineStrong else SlotOneColors.AccentButton,
+                    color = if (blocked) SlotOneColors.SurfaceMuted else SlotOneColors.AccentButton,
+                    tonalElevation = 0.dp,
+                    border = if (blocked) BorderStroke(0.85.dp, SlotOneColors.Hairline) else null,
                 ) {
-                    Box(modifier = Modifier.padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
-                        Text("Add Extra Class", fontWeight = FontWeight.SemiBold, color = if (blocked) SlotOneColors.InkMuted else SlotOneColors.OnAction)
+                    Box(modifier = Modifier.padding(vertical = 15.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "Add Extra Class",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (blocked) SlotOneColors.InkSubtle else SlotOneColors.OnAccent,
+                        )
                     }
                 }
             }
@@ -1577,7 +1586,9 @@ fun CalendarDayOverrideSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = SlotOneColors.Surface,
+        containerColor = SlotOneColors.SurfaceElevated,
+        scrimColor = SlotOneColors.SheetScrim,
+        dragHandle = { SheetDragHandle() },
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         Column(
@@ -1590,40 +1601,31 @@ fun CalendarDayOverrideSheet(
                 .padding(bottom = 26.dp),
             verticalArrangement = Arrangement.spacedBy(15.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                    Text(
-                        text = "Customize ${TimetableEngine.formatShortDate(dayInfo.date)}",
-                        fontSize = 18.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.3).sp,
-                        color = SlotOneColors.InkPrimary,
-                    )
-                    Text(
-                        text = "Adjust moon-sighting holidays, rain holidays, or timetable swaps.",
-                        fontSize = 11.5.sp,
-                        color = SlotOneColors.InkMuted,
-                    )
-                }
-                SheetCloseButton(onClick = onDismiss)
-            }
+            SheetHeaderBar(
+                title = "Customize ${TimetableEngine.formatShortDate(dayInfo.date)}",
+                subtitle = "Adjust moon-sighting holidays, rain holidays, or weekday timetable swaps.",
+                onClose = onDismiss,
+            )
 
-            // Quick Mode Chips
+            // Quick Mode Chips inside crisp Surface Card
             SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
-                backgroundColor = SlotOneColors.SurfaceSubtle,
+                backgroundColor = SlotOneColors.Surface,
+                borderColor = SlotOneColors.Hairline,
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Day Type", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.InkSecondary)
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text(
+                            text = "DAY TYPE",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp,
+                            color = SlotOneColors.InkMuted,
+                        )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -1643,15 +1645,16 @@ fun CalendarDayOverrideSheet(
                                         if (k == AcademicDayKind.INSTRUCTIONAL) title = "${followsWeekday.fullLabel}'s Timetable"
                                     }),
                                     shape = CircleShape,
-                                    color = if (active) SlotOneColors.Action else SlotOneColors.Surface,
-                                    border = if (!active) BorderStroke(0.75.dp, SlotOneColors.Hairline) else null,
+                                    color = if (active) SlotOneColors.AccentButton else SlotOneColors.SurfaceMuted,
+                                    tonalElevation = 0.dp,
+                                    border = if (!active) BorderStroke(0.8.dp, SlotOneColors.Hairline) else null,
                                 ) {
                                     Text(
                                         text = lbl,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = if (active) SlotOneColors.OnAction else SlotOneColors.InkPrimary,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                        color = if (active) SlotOneColors.OnAccent else SlotOneColors.InkPrimary,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                     )
                                 }
                             }
@@ -1659,12 +1662,13 @@ fun CalendarDayOverrideSheet(
                     }
 
                     if (kind == AcademicDayKind.INSTRUCTIONAL) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Text(
-                                text = "Which Weekday's NITC Timetable to Follow?",
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = SlotOneColors.InkSecondary,
+                                text = "FOLLOW WEEKDAY TIMETABLE",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp,
+                                color = SlotOneColors.InkMuted,
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1684,15 +1688,16 @@ fun CalendarDayOverrideSheet(
                                                 }
                                             }),
                                         shape = RoundedCornerShape(12.dp),
-                                        color = if (active) SlotOneColors.AccentButton else SlotOneColors.Surface,
-                                        border = if (!active) BorderStroke(0.75.dp, SlotOneColors.Hairline) else null,
+                                        color = if (active) SlotOneColors.AccentButton else SlotOneColors.SurfaceMuted,
+                                        tonalElevation = 0.dp,
+                                        border = if (!active) BorderStroke(0.8.dp, SlotOneColors.Hairline) else null,
                                     ) {
-                                        Box(modifier = Modifier.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
+                                        Box(modifier = Modifier.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
                                             Text(
                                                 text = wk.name,
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = if (active) SlotOneColors.OnAction else SlotOneColors.InkPrimary,
+                                                color = if (active) SlotOneColors.OnAccent else SlotOneColors.InkPrimary,
                                             )
                                         }
                                     }
@@ -1727,12 +1732,13 @@ fun CalendarDayOverrideSheet(
                         }),
                     shape = RoundedCornerShape(14.dp),
                     color = SlotOneColors.DangerSoft,
-                    border = BorderStroke(0.8.dp, SlotOneColors.DangerBorder),
+                    tonalElevation = 0.dp,
+                    border = BorderStroke(0.85.dp, SlotOneColors.DangerBorder),
                 ) {
-                    Box(modifier = Modifier.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
                         Text(
                             text = "Revert to Official NITC Winter 2026–27 Calendar",
-                            fontSize = 12.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = SlotOneColors.Danger,
                         )
@@ -1750,14 +1756,16 @@ fun CalendarDayOverrideSheet(
                         .bounceClick(onClick = onDismiss),
                     shape = RoundedCornerShape(16.dp),
                     color = SlotOneColors.SurfaceMuted,
+                    tonalElevation = 0.dp,
+                    border = BorderStroke(0.85.dp, SlotOneColors.HairlineStrong),
                 ) {
-                    Box(modifier = Modifier.padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
-                        Text("Cancel", fontWeight = FontWeight.SemiBold, color = SlotOneColors.InkSecondary)
+                    Box(modifier = Modifier.padding(vertical = 15.dp), contentAlignment = Alignment.Center) {
+                        Text("Cancel", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.InkSecondary)
                     }
                 }
                 Surface(
                     modifier = Modifier
-                        .weight(1.3f)
+                        .weight(1.35f)
                         .bounceClick(haptic = true, onClick = {
                             onSaveOverride(
                                 dayInfo.date,
@@ -1770,9 +1778,10 @@ fun CalendarDayOverrideSheet(
                         }),
                     shape = RoundedCornerShape(16.dp),
                     color = SlotOneColors.AccentButton,
+                    tonalElevation = 0.dp,
                 ) {
-                    Box(modifier = Modifier.padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
-                        Text("Save Calendar Day", fontWeight = FontWeight.SemiBold, color = SlotOneColors.OnAction)
+                    Box(modifier = Modifier.padding(vertical = 15.dp), contentAlignment = Alignment.Center) {
+                        Text("Save Calendar Day", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.OnAccent)
                     }
                 }
             }
@@ -1781,7 +1790,7 @@ fun CalendarDayOverrideSheet(
 }
 
 // ---------------------------------------------------------------------------
-// 5. Minimal Settings Sheet (Appearance, Cloud Sync, Academic Calendar, Target, Updates)
+// Settings
 // ---------------------------------------------------------------------------
 @Composable
 fun SettingsSheet(
@@ -1806,7 +1815,9 @@ fun SettingsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = SlotOneColors.Surface,
+        containerColor = SlotOneColors.SurfaceElevated,
+        scrimColor = SlotOneColors.SheetScrim,
+        dragHandle = { SheetDragHandle() },
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         Column(
@@ -1818,62 +1829,18 @@ fun SettingsSheet(
                 .padding(bottom = 26.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column {
-                    Text(
-                        text = "Settings",
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.3).sp,
-                        color = SlotOneColors.InkPrimary,
-                    )
-                    Text(
-                        text = settings.semesterName,
-                        fontSize = 11.5.sp,
-                        color = SlotOneColors.InkMuted,
-                    )
-                }
-                SheetCloseButton(onClick = onDismiss)
-            }
-
-            // Appearance (Preserved ThemeMode selector using shared SegmentedPillBar)
-            SurfaceCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                backgroundColor = SlotOneColors.SurfaceSubtle,
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text(
-                        text = "APPEARANCE",
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp,
-                        color = SlotOneColors.InkMuted,
-                    )
-                    val modes = ThemeMode.entries
-                    SegmentedPillBar(
-                        items = modes.map { it.label },
-                        selectedIndex = modes.indexOf(settings.themeMode).coerceAtLeast(0),
-                        onSelect = { idx ->
-                            val selectedMode = modes[idx]
-                            onUpdateSettings { it.copy(themeMode = selectedMode) }
-                        },
-                    )
-                }
-            }
+            SheetHeaderBar(
+                title = "Settings",
+                subtitle = settings.semesterName,
+                onClose = onDismiss,
+            )
 
             // Firebase Cloud Sync
             SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
-                backgroundColor = SlotOneColors.SurfaceSubtle,
+                backgroundColor = SlotOneColors.Surface,
+                borderColor = SlotOneColors.Hairline,
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
@@ -1886,24 +1853,25 @@ fun SettingsSheet(
                     ) {
                         Text(
                             text = "Cloud Sync",
-                            fontSize = 14.sp,
+                            fontSize = 14.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = SlotOneColors.InkPrimary,
                         )
-                        val (statusLbl, statusBg, statusFg) = when {
-                            cloudUser == null -> Triple("Local Only", SlotOneColors.SurfaceMuted, SlotOneColors.InkSecondary)
-                            syncStatus == CloudSyncStatus.SYNCING -> Triple("Syncing...", SlotOneColors.AccentSoft, SlotOneColors.Accent)
-                            syncStatus == CloudSyncStatus.ERROR -> Triple("Sync Error", SlotOneColors.DangerSoft, SlotOneColors.Danger)
-                            else -> Triple("Synced", SlotOneColors.SafeSoft, SlotOneColors.Safe)
+                        val (statusLbl, statusBg, statusFg, statusBorder) = when {
+                            cloudUser == null -> SyncBadge("Local Only", SlotOneColors.SurfaceMuted, SlotOneColors.InkSecondary, SlotOneColors.Hairline)
+                            syncStatus == CloudSyncStatus.SYNCING -> SyncBadge("Syncing...", SlotOneColors.AccentSoft, SlotOneColors.Accent, SlotOneColors.AccentBorder)
+                            syncStatus == CloudSyncStatus.ERROR -> SyncBadge("Sync Error", SlotOneColors.DangerSoft, SlotOneColors.Danger, SlotOneColors.DangerBorder)
+                            else -> SyncBadge("Synced", SlotOneColors.SafeSoft, SlotOneColors.Safe, SlotOneColors.SafeBorder)
                         }
-                        StatusPill(text = statusLbl, bg = statusBg, fg = statusFg)
+                        StatusPill(text = statusLbl, bg = statusBg, fg = statusFg, border = statusBorder)
                     }
 
                     if (!cloudError.isNullOrBlank()) {
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = SlotOneColors.DangerSoft,
-                            border = BorderStroke(0.8.dp, SlotOneColors.DangerBorder),
+                            tonalElevation = 0.dp,
+                            border = BorderStroke(0.85.dp, SlotOneColors.DangerBorder),
                         ) {
                             Text(
                                 text = cloudError,
@@ -1918,8 +1886,9 @@ fun SettingsSheet(
                     if (cloudUser != null) {
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = SlotOneColors.Surface,
-                            border = BorderStroke(0.75.dp, SlotOneColors.Hairline),
+                            color = SlotOneColors.SurfaceMuted,
+                            tonalElevation = 0.dp,
+                            border = BorderStroke(0.8.dp, SlotOneColors.Hairline),
                         ) {
                             Row(
                                 modifier = Modifier
@@ -1946,8 +1915,9 @@ fun SettingsSheet(
                                 Surface(
                                     modifier = Modifier.bounceClick(haptic = true, onClick = onSignOut),
                                     shape = CircleShape,
-                                    color = SlotOneColors.SurfaceMuted,
-                                    border = BorderStroke(0.75.dp, SlotOneColors.Hairline),
+                                    color = SlotOneColors.Surface,
+                                    tonalElevation = 0.dp,
+                                    border = BorderStroke(0.8.dp, SlotOneColors.HairlineStrong),
                                 ) {
                                     Text(
                                         text = "Sign out",
@@ -1971,14 +1941,15 @@ fun SettingsSheet(
                                 .fillMaxWidth()
                                 .bounceClick(enabled = !authPending, haptic = true, onClick = onSignIn),
                             shape = RoundedCornerShape(14.dp),
-                            color = SlotOneColors.Action,
+                            color = SlotOneColors.AccentButton,
+                            tonalElevation = 0.dp,
                         ) {
-                            Box(modifier = Modifier.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                            Box(modifier = Modifier.padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
                                 Text(
                                     text = if (authPending) "Connecting to Google..." else "Sign in with Google",
-                                    fontSize = 13.sp,
+                                    fontSize = 13.5.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = SlotOneColors.OnAction,
+                                    color = SlotOneColors.OnAccent,
                                 )
                             }
                         }
@@ -1990,7 +1961,8 @@ fun SettingsSheet(
             SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
-                backgroundColor = SlotOneColors.SurfaceSubtle,
+                backgroundColor = SlotOneColors.Surface,
+                borderColor = SlotOneColors.Hairline,
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
@@ -2021,15 +1993,19 @@ fun SettingsSheet(
                                 onUpdateSettings { it.copy(respectAcademicCalendar = checked) }
                             },
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = SlotOneColors.OnAction,
-                                checkedTrackColor = SlotOneColors.Accent,
+                                checkedThumbColor = SlotOneColors.OnAccent,
+                                checkedTrackColor = SlotOneColors.AccentButton,
+                                checkedBorderColor = Color.Transparent,
+                                uncheckedThumbColor = SlotOneColors.InkSecondary,
+                                uncheckedTrackColor = SlotOneColors.SurfaceMuted,
+                                uncheckedBorderColor = SlotOneColors.HairlineStrong,
                             ),
                         )
                     }
 
-                    HorizontalDivider(thickness = 0.6.dp, color = SlotOneColors.Hairline)
+                    HorizontalDivider(thickness = 0.75.dp, color = SlotOneColors.Hairline)
 
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -2045,6 +2021,7 @@ fun SettingsSheet(
                                 text = "${settings.targetAttendance}%",
                                 bg = SlotOneColors.AccentSoft,
                                 fg = SlotOneColors.Accent,
+                                border = SlotOneColors.AccentBorder,
                                 mono = true,
                             )
                         }
@@ -2054,6 +2031,14 @@ fun SettingsSheet(
                         ) {
                             listOf(75, 80, 85, 90).forEach { pct ->
                                 val active = settings.targetAttendance == pct
+                                val pillBg by animateColorAsState(
+                                    if (active) SlotOneColors.AccentButton else SlotOneColors.SurfaceMuted,
+                                    label = "targetPctBg_$pct",
+                                )
+                                val pillFg by animateColorAsState(
+                                    if (active) SlotOneColors.OnAccent else SlotOneColors.InkPrimary,
+                                    label = "targetPctFg_$pct",
+                                )
                                 Surface(
                                     modifier = Modifier
                                         .weight(1f)
@@ -2062,16 +2047,17 @@ fun SettingsSheet(
                                             onClick = { onUpdateSettings { it.copy(targetAttendance = pct) } },
                                         ),
                                     shape = RoundedCornerShape(13.dp),
-                                    color = if (active) SlotOneColors.Action else SlotOneColors.Surface,
-                                    border = if (!active) BorderStroke(0.75.dp, SlotOneColors.Hairline) else null,
+                                    color = pillBg,
+                                    tonalElevation = 0.dp,
+                                    border = if (!active) BorderStroke(0.8.dp, SlotOneColors.Hairline) else null,
                                 ) {
-                                    Box(modifier = Modifier.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                                    Box(modifier = Modifier.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
                                         Text(
                                             text = "$pct%",
                                             fontSize = 13.sp,
                                             fontFamily = FontFamily.Monospace,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (active) SlotOneColors.OnAction else SlotOneColors.InkPrimary,
+                                            color = pillFg,
                                         )
                                     }
                                 }
@@ -2085,7 +2071,8 @@ fun SettingsSheet(
             SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
-                backgroundColor = SlotOneColors.SurfaceSubtle,
+                backgroundColor = SlotOneColors.Surface,
+                borderColor = SlotOneColors.Hairline,
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
@@ -2106,7 +2093,13 @@ fun SettingsSheet(
                             )
                         }
                         if (availableUpdate != null) {
-                            StatusPill("v${availableUpdate.versionName} Ready", SlotOneColors.AccentSoft, SlotOneColors.Accent, mono = true)
+                            StatusPill(
+                                text = "v${availableUpdate.versionName} Ready",
+                                bg = SlotOneColors.AccentSoft,
+                                fg = SlotOneColors.Accent,
+                                border = SlotOneColors.AccentBorder,
+                                mono = true,
+                            )
                         }
                     }
 
@@ -2117,13 +2110,14 @@ fun SettingsSheet(
                                 .bounceClick(haptic = true, onClick = onOpenUpdateSheet),
                             shape = RoundedCornerShape(14.dp),
                             color = SlotOneColors.AccentButton,
+                            tonalElevation = 0.dp,
                         ) {
-                            Box(modifier = Modifier.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                            Box(modifier = Modifier.padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
                                 Text(
                                     text = "Download & Install v${availableUpdate.versionName}",
-                                    fontSize = 13.sp,
+                                    fontSize = 13.5.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = SlotOneColors.OnAction,
+                                    color = SlotOneColors.OnAccent,
                                 )
                             }
                         }
@@ -2133,13 +2127,14 @@ fun SettingsSheet(
                                 .fillMaxWidth()
                                 .bounceClick(enabled = !checkingUpdate, haptic = true, onClick = onCheckForUpdates),
                             shape = RoundedCornerShape(14.dp),
-                            color = SlotOneColors.Surface,
-                            border = BorderStroke(0.75.dp, SlotOneColors.Hairline),
+                            color = SlotOneColors.SurfaceMuted,
+                            tonalElevation = 0.dp,
+                            border = BorderStroke(0.85.dp, SlotOneColors.HairlineStrong),
                         ) {
-                            Box(modifier = Modifier.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
+                            Box(modifier = Modifier.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
                                 Text(
                                     text = if (checkingUpdate) "Checking for updates..." else "Check for Updates",
-                                    fontSize = 12.5.sp,
+                                    fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = SlotOneColors.InkPrimary,
                                 )
@@ -2163,17 +2158,20 @@ fun SettingsSheet(
                     }),
                 shape = RoundedCornerShape(16.dp),
                 color = if (confirmClear) SlotOneColors.DangerButton else SlotOneColors.DangerSoft,
-                border = BorderStroke(0.75.dp, SlotOneColors.DangerBorder),
+                tonalElevation = 0.dp,
+                border = BorderStroke(0.85.dp, if (confirmClear) Color.Transparent else SlotOneColors.DangerBorder),
             ) {
-                Box(modifier = Modifier.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
                     Text(
                         text = if (confirmClear) "Tap again to clear all courses & tasks" else "Clear All Data",
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (confirmClear) Color.White else SlotOneColors.Danger,
+                        color = if (confirmClear) SlotOneColors.OnDangerButton else SlotOneColors.Danger,
                     )
                 }
             }
         }
     }
 }
+
+private data class SyncBadge(val label: String, val background: Color, val ink: Color, val border: Color)

@@ -1,47 +1,55 @@
 package com.nitc.slotone.ui.components
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.togetherWith
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.selected
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.FactCheck
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -50,10 +58,12 @@ import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Today
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -61,26 +71,36 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.node.DelegatableNode
+import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nitc.slotone.R
 import com.nitc.slotone.data.NitcSlots
 import com.nitc.slotone.model.SubjectColorId
 import com.nitc.slotone.ui.theme.SlotOneColors
@@ -88,10 +108,72 @@ import com.nitc.slotone.ui.theme.palette
 import com.nitc.slotone.viewmodel.NavTab
 import com.nitc.slotone.viewmodel.ToastMessage
 import com.nitc.slotone.viewmodel.ToastTone
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 /**
- * Lightweight zero-jank click modifier with optional crisp haptic tap
- * (avoids per-item `composed { animateFloatAsState }` overhead).
+ * Centralized 60/120fps spring and timing specifications for SlotOne.
+ */
+object SlotOneMotion {
+    val Press = spring<Float>(dampingRatio = 0.86f, stiffness = 1100f)
+    val Select = spring<Float>(dampingRatio = 0.78f, stiffness = 620f)
+    val Travel = spring<Float>(dampingRatio = 0.88f, stiffness = 420f)
+    val Settle = spring<Float>(dampingRatio = 1.0f, stiffness = 350f)
+    val Bouncy = spring<Float>(dampingRatio = 0.68f, stiffness = 850f)
+    val TravelDp = spring<Dp>(dampingRatio = 0.88f, stiffness = 420f)
+    val SelectDp = spring<Dp>(dampingRatio = 0.72f, stiffness = 700f)
+    const val FastMs = 180
+    const val MediumMs = 280
+}
+
+/**
+ * Zero-recomposition Modifier.Node indication providing tactile spring press scale
+ * on PressInteraction without composed{} overhead or scroll gesture conflicts.
+ */
+data class PressScaleIndication(
+    val pressedScale: Float = 0.96f,
+) : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode =
+        PressScaleNode(interactionSource, pressedScale)
+}
+
+private class PressScaleNode(
+    private val interactionSource: InteractionSource,
+    private val pressedScale: Float,
+) : Modifier.Node(), DrawModifierNode {
+    private val scaleAnim = Animatable(1f)
+
+    override fun onAttach() {
+        coroutineScope.launch {
+            interactionSource.interactions.collectLatest { interaction ->
+                when (interaction) {
+                    is PressInteraction.Press -> {
+                        scaleAnim.animateTo(pressedScale, SlotOneMotion.Press)
+                    }
+                    is PressInteraction.Release,
+                    is PressInteraction.Cancel,
+                    -> {
+                        scaleAnim.animateTo(1f, SlotOneMotion.Select)
+                    }
+                }
+            }
+        }
+    }
+
+    override fun ContentDrawScope.draw() {
+        val currentScale = scaleAnim.value
+        if (currentScale == 1f) {
+            drawContent()
+        } else {
+            scale(scaleX = currentScale, scaleY = currentScale) {
+                this@draw.drawContent()
+            }
+        }
+    }
+}
+
+/**
+ * Lightweight 60/120fps tactile click modifier backed by PressScaleIndication (Modifier.Node).
  */
 @Composable
 fun Modifier.bounceClick(
@@ -100,109 +182,317 @@ fun Modifier.bounceClick(
     haptic: Boolean = false,
     onClick: () -> Unit,
 ): Modifier {
+    val indication = remember(pressedScale) { PressScaleIndication(pressedScale) }
     if (!haptic) {
-        return this.clickable(enabled = enabled, onClick = onClick)
+        return this.clickable(
+            interactionSource = null,
+            indication = indication,
+            enabled = enabled,
+            onClick = onClick,
+        )
     }
     val feedback = LocalHapticFeedback.current
-    return this.clickable(enabled = enabled) {
+    return this.clickable(
+        interactionSource = null,
+        indication = indication,
+        enabled = enabled,
+    ) {
         feedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         onClick()
     }
 }
 
-/**
- * Exact 1:1 match of the native Android adaptive app icon (`ic_launcher_foreground.xml`),
- * including the crisp white "1" inside the top-left cobalt Slot 1 tile.
- */
+// Crop the adaptive icon's safe zone so the two marks always share one vector.
 @Composable
 fun BrandMark(size: Dp = 26.dp) {
-    Canvas(modifier = Modifier.size(size)) {
-        val w = this.size.width
-        val h = this.size.height
-        val gap = w * 0.10f
-        val tileW = (w - gap) / 2f
-        val tileH = (h - gap) / 2f
-        val r = CornerRadius(w * 0.15f, w * 0.15f)
-
-        // Top-left active Slot 1 tile (Cobalt)
-        drawRoundRect(
-            color = Color(0xFF2563EB),
-            topLeft = Offset(0f, 0f),
-            size = Size(tileW, tileH),
-            cornerRadius = r,
-        )
-
-        // Crisp white "1" inside top-left Slot 1 tile (exact proportions of ic_launcher_foreground)
-        val stemW = tileW * 0.18f
-        val stemH = tileH * 0.46f
-        val stemX = tileW * 0.46f
-        val stemY = tileH * 0.27f
-        drawRect(
-            color = Color.White,
-            topLeft = Offset(stemX, stemY),
-            size = Size(stemW, stemH),
-        )
-        val serifPath = Path().apply {
-            moveTo(stemX - tileW * 0.12f, stemY + tileH * 0.10f)
-            lineTo(stemX + stemW * 0.2f, stemY)
-            lineTo(stemX + stemW, stemY)
-            lineTo(stemX + stemW, stemY + tileH * 0.15f)
-            lineTo(stemX - tileW * 0.12f, stemY + tileH * 0.15f)
-            close()
-        }
-        drawPath(path = serifPath, color = Color.White)
-
-        // Top-right tile (Ink)
-        drawRoundRect(
-            color = Color(0xFF0F172A),
-            topLeft = Offset(tileW + gap, 0f),
-            size = Size(tileW, tileH),
-            cornerRadius = r,
-        )
-        // Bottom-left tile (Soft Slate)
-        drawRoundRect(
-            color = Color(0xFFCBD5E1),
-            topLeft = Offset(0f, tileH + gap),
-            size = Size(tileW, tileH),
-            cornerRadius = r,
-        )
-        // Bottom-right tile (Ink)
-        drawRoundRect(
-            color = Color(0xFF0F172A),
-            topLeft = Offset(tileW + gap, tileH + gap),
-            size = Size(tileW, tileH),
-            cornerRadius = r,
-        )
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.requiredSize(size * (108f / 42f)))
     }
 }
 
 @Composable
 fun SurfaceCard(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(20.dp),
+    shape: Shape = RoundedCornerShape(18.dp),
     backgroundColor: Color = SlotOneColors.Surface,
     borderColor: Color = SlotOneColors.Hairline,
-    elevation: Dp = if (SlotOneColors.dark) 0.dp else 1.5.dp,
+    elevation: Dp = 0.dp,
+    elevated: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shadowMod = if (elevation > 0.dp && !SlotOneColors.dark) {
-        Modifier.shadow(
-            elevation = elevation,
-            shape = shape,
-            ambientColor = SlotOneColors.CardShadow.copy(alpha = 0.06f),
-            spotColor = SlotOneColors.CardShadow.copy(alpha = 0.10f),
-        )
-    } else {
-        Modifier
-    }
     Surface(
-        modifier = modifier.then(shadowMod),
+        modifier = modifier,
         shape = shape,
         color = backgroundColor,
-        border = BorderStroke(0.75.dp, borderColor),
-        shadowElevation = 0.dp,
+        border = if (borderColor == Color.Transparent) null else BorderStroke(1.dp, borderColor),
+        shadowElevation = if (elevated) 2.dp else elevation,
+    ) { Column(content = content) }
+}
+
+@Composable
+fun LivePulseDot(
+    color: Color = SlotOneColors.Safe,
+    size: Dp = 8.dp,
+    modifier: Modifier = Modifier,
+) {
+    val transition = rememberInfiniteTransition(label = "livePulse")
+    val progress by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "livePulsePhase",
+    )
+
+    Canvas(modifier = modifier.size(size * 2.1f)) {
+        val coreRadius = (size.toPx() / 2f)
+        val haloRadius = coreRadius * (1.35f + 0.65f * progress)
+        val haloAlpha = 0.30f - 0.16f * progress
+        drawCircle(
+            color = color.copy(alpha = haloAlpha),
+            radius = haloRadius,
+        )
+        drawCircle(
+            color = color,
+            radius = coreRadius,
+        )
+    }
+}
+
+/**
+ * Smooth vertical-rolling tabular text for live percentages, countdowns, and numeric badges.
+ */
+@Composable
+fun AnimatedCounterText(
+    text: String,
+    color: Color = SlotOneColors.InkPrimary,
+    fontSize: TextUnit = 16.sp,
+    fontWeight: FontWeight = FontWeight.Bold,
+    fontFamily: FontFamily? = null,
+    letterSpacing: TextUnit = TextUnit.Unspecified,
+    modifier: Modifier = Modifier,
+) {
+    AnimatedContent(
+        targetState = text,
+        transitionSpec = {
+            (slideInVertically(tween(160)) { it / 2 } + fadeIn(tween(160))) togetherWith
+                (slideOutVertically(tween(140)) { -it / 2 } + fadeOut(tween(140))) using
+                SizeTransform(clip = false)
+        },
+        label = "animatedCounterText",
+        modifier = modifier,
+    ) { value ->
+        Text(
+            text = value,
+            color = color,
+            fontSize = fontSize,
+            fontWeight = fontWeight,
+            fontFamily = fontFamily,
+            letterSpacing = letterSpacing,
+            style = TextStyle(fontFeatureSettings = "tnum"),
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+/**
+ * Smoothly animated rounded progress bar with optional luminous leading-edge highlight.
+ */
+@Composable
+fun AnimatedProgressBar(
+    progress: Float,
+    color: Color = SlotOneColors.Accent,
+    trackColor: Color = SlotOneColors.SurfaceMuted,
+    height: Dp = 6.dp,
+    glow: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val clamped = progress.coerceIn(0f, 1f)
+    val animatedProgress by animateFloatAsState(
+        targetValue = clamped,
+        animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
+        label = "animatedProgressBar",
+    )
+
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height),
     ) {
-        Column(content = content)
+        val radius = CornerRadius(size.height / 2f, size.height / 2f)
+        drawRoundRect(
+            color = trackColor,
+            size = size,
+            cornerRadius = radius,
+        )
+        val fillWidth = (size.width * animatedProgress).coerceIn(0f, size.width)
+        if (fillWidth > 0.5f) {
+            drawRoundRect(
+                color = color,
+                size = Size(fillWidth, size.height),
+                cornerRadius = radius,
+            )
+            if (glow && fillWidth >= size.height) {
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.55f),
+                    radius = size.height * 0.34f,
+                    center = Offset(fillWidth - size.height * 0.45f, size.height / 2f),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Signature Instrument — NITC 65-Instructional-Day Semester Arc.
+ * Renders 13 crisp 5-day academic week segments using drawWithCache so semester progress
+ * is immediately readable at a glance without clutter.
+ */
+@Composable
+fun SemesterArcBar(
+    currentDay: Int,
+    totalDays: Int = 65,
+    activeColor: Color = SlotOneColors.Accent,
+    trackColor: Color = SlotOneColors.SurfaceMuted,
+    currentColor: Color = SlotOneColors.Safe,
+    height: Dp = 6.dp,
+    modifier: Modifier = Modifier,
+) {
+    val safeTotal = totalDays.coerceAtLeast(1)
+    val safeCurrent = currentDay.coerceIn(0, safeTotal)
+    val animatedDays by animateFloatAsState(
+        targetValue = safeCurrent.toFloat(),
+        animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
+        label = "semesterArcDays",
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .drawWithCache {
+                val segmentCount = (safeTotal / 5).coerceAtLeast(1)
+                val gapPx = 3.dp.toPx()
+                val totalGap = gapPx * (segmentCount - 1)
+                val segWidth = ((size.width - totalGap) / segmentCount).coerceAtLeast(2f)
+                val radius = CornerRadius(size.height / 2f, size.height / 2f)
+
+                onDrawBehind {
+                    val daysPerSeg = safeTotal.toFloat() / segmentCount
+                    for (i in 0 until segmentCount) {
+                        val x = i * (segWidth + gapPx)
+                        val segStart = i * daysPerSeg
+                        val segEnd = (i + 1) * daysPerSeg
+                        val fraction = ((animatedDays - segStart) / daysPerSeg).coerceIn(0f, 1f)
+
+                        drawRoundRect(
+                            color = trackColor,
+                            topLeft = Offset(x, 0f),
+                            size = Size(segWidth, size.height),
+                            cornerRadius = radius,
+                        )
+                        if (fraction > 0f) {
+                            val isCurrentSeg = animatedDays > segStart && animatedDays <= segEnd
+                            drawRoundRect(
+                                color = if (isCurrentSeg && fraction < 1f) currentColor else activeColor,
+                                topLeft = Offset(x, 0f),
+                                size = Size((segWidth * fraction).coerceAtLeast(size.height * 0.5f).coerceAtMost(segWidth), size.height),
+                                cornerRadius = radius,
+                            )
+                        }
+                    }
+                }
+            },
+    )
+}
+
+/**
+ * Refined drag handle for all ModalBottomSheets across SlotOne.
+ */
+@Composable
+fun SheetDragHandle(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp, bottom = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(38.dp)
+                .height(4.dp)
+                .clip(CircleShape)
+                .background(SlotOneColors.HairlineStrong),
+        )
+    }
+}
+
+/**
+ * Unified modal sheet header with optional leading badge, crisp title/subtitle, and framed close pill.
+ */
+@Composable
+fun SheetHeaderBar(
+    title: String,
+    subtitle: String? = null,
+    leading: (@Composable () -> Unit)? = null,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (leading != null) {
+                leading()
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.3).sp,
+                    color = SlotOneColors.InkPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        fontSize = 12.sp,
+                        color = SlotOneColors.InkMuted,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(SlotOneColors.SurfaceMuted)
+
+                .bounceClick(haptic = true, onClick = onClose),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = "Close",
+                tint = SlotOneColors.InkSecondary,
+                modifier = Modifier.size(18.dp),
+            )
+        }
     }
 }
 
@@ -216,12 +506,14 @@ fun SubjectBadge(
     val pal = colorId.palette()
     val bg = if (canceled) SlotOneColors.DangerSoft else pal.fill
     val fg = if (canceled) SlotOneColors.Danger else pal.onFill
+    val border = if (canceled) SlotOneColors.DangerBorder else pal.border
 
     Box(
         modifier = modifier
             .defaultMinSize(minWidth = 44.dp, minHeight = 36.dp)
             .clip(RoundedCornerShape(11.dp))
             .background(bg)
+            .border(0.75.dp, border, RoundedCornerShape(11.dp))
             .padding(horizontal = 8.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -250,18 +542,17 @@ fun StatusPill(
         modifier = modifier
             .clip(CircleShape)
             .background(bg)
-            .then(
-                if (border != Color.Transparent) Modifier.border(0.75.dp, border, CircleShape) else Modifier
-            )
+            .then(if (bg == Color.Transparent && border != Color.Transparent) Modifier.border(1.dp, border, CircleShape) else Modifier)
             .padding(horizontal = 9.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
             color = fg,
-            fontSize = 10.5.sp,
+            fontSize = 11.5.sp,
             fontWeight = FontWeight.SemiBold,
-            fontFamily = if (mono) FontFamily.Monospace else FontFamily.SansSerif,
+            fontFamily = if (mono) FontFamily.Monospace else com.nitc.slotone.ui.theme.DmSans,
+            style = if (mono) TextStyle(fontFeatureSettings = "tnum") else TextStyle.Default,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -270,7 +561,7 @@ fun StatusPill(
 
 @Composable
 fun DiagonalHatchOverlay(
-    color: Color = SlotOneColors.Danger.copy(alpha = 0.12f),
+    color: Color = SlotOneColors.Danger.copy(alpha = 0.14f),
     modifier: Modifier = Modifier,
 ) {
     Canvas(modifier = modifier.clipToBounds()) {
@@ -297,250 +588,77 @@ private data class NavTabMeta(
 )
 
 private val NAV_TABS = listOf(
-    NavTabMeta(NavTab.TODAY, Icons.Rounded.Today, "Today"),
-    NavTabMeta(NavTab.CALENDAR, Icons.Rounded.CalendarMonth, "Calendar"),
-    NavTabMeta(NavTab.TIMETABLE, Icons.Rounded.GridView, "Week"),
-    NavTabMeta(NavTab.ATTENDANCE, Icons.AutoMirrored.Rounded.FactCheck, "Stats"),
+    NavTabMeta(NavTab.TODAY, Icons.Outlined.CalendarToday, "Today"),
+    NavTabMeta(NavTab.CALENDAR, Icons.Outlined.DateRange, "Planner"),
+    NavTabMeta(NavTab.TIMETABLE, Icons.Outlined.GridView, "Week"),
+    NavTabMeta(NavTab.ATTENDANCE, Icons.Outlined.BarChart, "Attendance"),
 )
 
-/**
- * Spacious 4-tab floating pill navigation dock with smooth spring-sliding indicator
- * and optional badge count on the unified Calendar tab.
- */
 @Composable
-fun FloatingBottomDock(
+fun BottomNavigation(
     activeTab: NavTab,
     onSelectTab: (NavTab) -> Unit,
     calendarBadgeCount: Int = 0,
     modifier: Modifier = Modifier,
 ) {
-    val activeIndex = NAV_TABS.indexOfFirst { it.tab == activeTab }.coerceAtLeast(0)
-    val haptic = LocalHapticFeedback.current
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0.0f to Color.Transparent,
-                        0.36f to SlotOneColors.Canvas.copy(alpha = 0.90f),
-                        0.75f to SlotOneColors.Canvas,
-                        1.0f to SlotOneColors.Canvas,
-                    ),
-                ),
-            )
-            .navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp),
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(66.dp)
-                .shadow(
-                    elevation = if (SlotOneColors.dark) 0.dp else 10.dp,
-                    shape = RoundedCornerShape(25.dp),
-                    ambientColor = SlotOneColors.CardShadow.copy(alpha = 0.08f),
-                    spotColor = SlotOneColors.CardShadow.copy(alpha = 0.12f),
-                ),
-            shape = RoundedCornerShape(25.dp),
-            color = SlotOneColors.Surface,
-            border = BorderStroke(0.75.dp, SlotOneColors.Hairline),
-        ) {
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(4.dp),
-            ) {
-                val slotWidth = maxWidth / NAV_TABS.size
-                val indicatorOffset by animateDpAsState(
-                    targetValue = slotWidth * activeIndex,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMedium,
-                    ),
-                    label = "dockIndicatorOffset",
-                )
-
-                Box(
-                    modifier = Modifier
-                        .offset(x = indicatorOffset)
-                        .width(slotWidth)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(21.dp))
-                        .background(if (SlotOneColors.dark) SlotOneColors.SurfaceMuted else SlotOneColors.AccentSoft),
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalAlignment = Alignment.CenterVertically,
+    Column(modifier.fillMaxWidth().background(SlotOneColors.Surface).navigationBarsPadding()) {
+        HorizontalDivider(color = SlotOneColors.Hairline)
+        Row(Modifier.fillMaxWidth().height(66.dp)) {
+            NAV_TABS.forEach { item ->
+                val active = activeTab == item.tab
+                val tint = if (active) SlotOneColors.Accent else SlotOneColors.InkMuted
+                Column(
+                    Modifier.weight(1f).fillMaxHeight()
+                        .semantics { selected = active }
+                        .clickable(role = Role.Tab) { onSelectTab(item.tab) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    NAV_TABS.forEach { item ->
-                        val selected = item.tab == activeTab
-                        val tint by animateColorAsState(
-                            targetValue = when {
-                                SlotOneColors.dark && selected -> SlotOneColors.InkPrimary
-                                SlotOneColors.dark -> SlotOneColors.InkMuted
-                                selected -> SlotOneColors.Accent
-                                else -> SlotOneColors.InkSecondary
-                            },
-                            label = "dockTint",
-                        )
-
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .clip(RoundedCornerShape(21.dp))
-                                .semantics { this.selected = selected }
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                ) {
-                                    if (!selected) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onSelectTab(item.tab)
-                                    }
-                                },
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = item.icon,
-                                    contentDescription = null,
-                                    tint = tint,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                                if (item.tab == NavTab.CALENDAR && calendarBadgeCount > 0) {
-                                    val badgeText = if (calendarBadgeCount > 9) "9+" else calendarBadgeCount.toString()
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .offset(x = 8.dp, y = (-4).dp)
-                                            .defaultMinSize(minWidth = 15.dp, minHeight = 15.dp)
-                                            .clip(CircleShape)
-                                            .background(SlotOneColors.Danger)
-                                            .border(1.25.dp, SlotOneColors.Surface, CircleShape)
-                                            .padding(horizontal = 3.5.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(
-                                            text = badgeText,
-                                            color = Color.White,
-                                            fontSize = 8.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            lineHeight = 10.sp,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(2.dp))
+                    Box(Modifier.width(30.dp).height(3.dp).background(
+                        if (active) tint else Color.Transparent, RoundedCornerShape(bottomStart = 3.dp, bottomEnd = 3.dp)
+                    ))
+                    Spacer(Modifier.height(9.dp))
+                    Box {
+                        Icon(item.icon, null, Modifier.size(24.dp), tint = tint)
+                        if (item.tab == NavTab.CALENDAR && calendarBadgeCount > 0) {
                             Text(
-                                text = item.label,
-                                color = tint,
-                                fontSize = 11.5.sp,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                maxLines = 1,
+                                if (calendarBadgeCount > 9) "9+" else calendarBadgeCount.toString(),
+                                Modifier.align(Alignment.TopEnd).offset(9.dp, (-5).dp)
+                                    .background(SlotOneColors.Danger, CircleShape).padding(horizontal = 4.dp),
+                                color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
                             )
                         }
                     }
+                    Spacer(Modifier.height(3.dp))
+                    Text(item.label, color = tint, fontSize = 12.sp, maxLines = 1,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
                 }
             }
         }
     }
 }
 
-/**
- * Smooth spring-gliding segmented pill control inside a muted track with haptic feedback.
- */
 @Composable
-fun SegmentedPillBar(
+fun SectionTabs(
     items: List<String>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (items.isEmpty()) return
-    val safeIndex = selectedIndex.coerceIn(0, items.lastIndex)
-    val haptic = LocalHapticFeedback.current
-
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(42.dp)
-            .clip(RoundedCornerShape(15.dp))
-            .background(SlotOneColors.SurfaceMuted)
-            .border(0.75.dp, SlotOneColors.Hairline, RoundedCornerShape(15.dp))
-            .padding(3.dp),
-    ) {
-        val segmentWidth = maxWidth / items.size
-        val pillOffset by animateDpAsState(
-            targetValue = segmentWidth * safeIndex,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = Spring.StiffnessMedium,
-            ),
-            label = "segmentedPillOffset",
-        )
-
-        Box(
-            modifier = Modifier
-                .offset(x = pillOffset)
-                .width(segmentWidth)
-                .fillMaxHeight()
-                .then(
-                    if (!SlotOneColors.dark) {
-                        Modifier.shadow(
-                            elevation = 2.dp,
-                            shape = RoundedCornerShape(12.dp),
-                            ambientColor = SlotOneColors.CardShadow.copy(alpha = 0.08f),
-                            spotColor = SlotOneColors.CardShadow.copy(alpha = 0.12f),
-                        )
-                    } else {
-                        Modifier
-                    }
-                )
-                .clip(RoundedCornerShape(12.dp))
-                .background(if (SlotOneColors.dark) SlotOneColors.Selection else SlotOneColors.Surface),
-        )
-
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+    Box(modifier.fillMaxWidth()) {
+        HorizontalDivider(Modifier.align(Alignment.BottomCenter), color = SlotOneColors.Hairline)
+        Row {
             items.forEachIndexed { index, label ->
-                val isSelected = index == safeIndex
-                val textColor by animateColorAsState(
-                    targetValue = if (isSelected) SlotOneColors.InkPrimary else SlotOneColors.InkMuted,
-                    label = "segmentedLabelColor",
-                )
+                val active = index == selectedIndex
                 Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(12.dp))
-                        .semantics { this.selected = isSelected }
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) {
-                            if (!isSelected) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onSelect(index)
-                            }
-                        },
+                    Modifier.weight(1f).height(46.dp).semantics { selected = active }
+                        .clickable(role = Role.Tab) { onSelect(index) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = label,
-                        color = textColor,
-                        fontSize = 12.5.sp,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Text(label, color = if (active) SlotOneColors.Accent else SlotOneColors.InkMuted,
+                        fontSize = 14.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (active) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp)
+                        .background(SlotOneColors.AccentButton))
                 }
             }
         }
@@ -548,7 +666,7 @@ fun SegmentedPillBar(
 }
 
 /**
- * Things-3-inspired tactile circular checkbox with spring pop fill, crisp check icon,
+ * Things-3-inspired tactile circular checkbox with spring pop fill, high-contrast check icon,
  * and subtle haptic confirmation.
  */
 @Composable
@@ -565,6 +683,7 @@ fun TactileCheckbox(
             highPriority -> SlotOneColors.DangerSoft
             else -> Color.Transparent
         },
+        animationSpec = tween(SlotOneMotion.FastMs),
         label = "checkboxFill",
     )
     val borderColor by animateColorAsState(
@@ -573,20 +692,18 @@ fun TactileCheckbox(
             highPriority -> SlotOneColors.Danger
             else -> SlotOneColors.HairlineStrong
         },
+        animationSpec = tween(SlotOneMotion.FastMs),
         label = "checkboxBorder",
     )
     val checkScale by animateFloatAsState(
         targetValue = if (checked) 1f else 0.01f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
+        animationSpec = SlotOneMotion.Bouncy,
         label = "checkboxScale",
     )
 
     Box(
         modifier = modifier
-            .size(32.dp)
+            .size(36.dp)
             .clip(CircleShape)
             .clickable(
                 role = Role.Checkbox,
@@ -610,7 +727,7 @@ fun TactileCheckbox(
                 Icon(
                     imageVector = Icons.Rounded.Check,
                     contentDescription = "Completed",
-                    tint = Color.White,
+                    tint = SlotOneColors.OnSafe,
                     modifier = Modifier
                         .size(14.dp)
                         .scale(checkScale),
@@ -620,54 +737,6 @@ fun TactileCheckbox(
     }
 }
 
-/**
- * Editorial section eyebrow header with uppercase tracked kicker, crisp title, and optional trailing action.
- */
-@Composable
-fun SectionEyebrow(
-    kicker: String,
-    title: String,
-    modifier: Modifier = Modifier,
-    trailing: (@Composable () -> Unit)? = null,
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                text = kicker.uppercase(),
-                color = SlotOneColors.InkMuted,
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.8.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = title,
-                color = SlotOneColors.InkPrimary,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.3).sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (trailing != null) {
-            Spacer(modifier = Modifier.width(12.dp))
-            trailing()
-        }
-    }
-}
-
-/**
- * Calm gallery-light empty state card with soft circular icon badge, title, subtitle, and optional CTA pill.
- */
 @Composable
 fun EmptyStatePlate(
     icon: ImageVector,
@@ -676,63 +745,25 @@ fun EmptyStatePlate(
     modifier: Modifier = Modifier,
     ctaLabel: String? = null,
     onCta: (() -> Unit)? = null,
+    artwork: Int? = null,
 ) {
-    SurfaceCard(modifier = modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(SlotOneColors.AccentSoft),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = SlotOneColors.Accent,
-                    modifier = Modifier.size(23.dp),
-                )
-            }
-            Spacer(modifier = Modifier.height(14.dp))
-            Text(
-                text = title,
-                color = SlotOneColors.InkPrimary,
-                fontSize = 15.5.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                letterSpacing = (-0.2).sp,
-            )
-            Spacer(modifier = Modifier.height(5.dp))
-            Text(
-                text = subtitle,
-                color = SlotOneColors.InkSecondary,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                textAlign = TextAlign.Center,
-            )
-            if (!ctaLabel.isNullOrBlank() && onCta != null) {
-                Spacer(modifier = Modifier.height(16.dp))
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(SlotOneColors.Action)
-                        .bounceClick(haptic = true, onClick = onCta)
-                        .padding(horizontal = 18.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = ctaLabel,
-                        color = SlotOneColors.OnAction,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
+    Column(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        if (artwork != null) {
+            Image(painterResource(artwork), null, Modifier.fillMaxWidth().height(124.dp))
+        } else {
+            Icon(icon, null, Modifier.size(32.dp), tint = SlotOneColors.Accent)
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(title, fontSize = 21.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(6.dp))
+        Text(subtitle, fontSize = 14.sp, lineHeight = 21.sp,
+            textAlign = TextAlign.Center, color = SlotOneColors.InkMuted)
+        if (ctaLabel != null && onCta != null) {
+            Spacer(Modifier.height(18.dp))
+            Text(ctaLabel, Modifier.clip(CircleShape).background(SlotOneColors.Action)
+                .bounceClick(onClick = onCta).padding(horizontal = 22.dp, vertical = 13.dp),
+                color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -746,8 +777,8 @@ fun AnimatedToastOverlay(
     AnimatedContent(
         targetState = toast,
         transitionSpec = {
-            (slideInVertically { it / 3 } + fadeIn()) togetherWith
-                (slideOutVertically { it / 4 } + fadeOut())
+            (slideInVertically(tween(220)) { it / 3 } + fadeIn(tween(180))) togetherWith
+                (slideOutVertically(tween(180)) { it / 4 } + fadeOut(tween(150)))
         },
         label = "Confirmation",
         modifier = modifier,
@@ -759,30 +790,48 @@ fun AnimatedToastOverlay(
                 ToastTone.EXTRA -> Triple(Icons.Rounded.CalendarMonth, SlotOneColors.Accent, SlotOneColors.AccentSoft)
                 ToastTone.NEUTRAL -> Triple(Icons.Rounded.DateRange, SlotOneColors.InkSecondary, SlotOneColors.SurfaceMuted)
             }
-            Surface(
-                modifier = Modifier.padding(horizontal = 18.dp).fillMaxWidth()
+            SurfaceCard(
+                modifier = Modifier
+                    .padding(horizontal = 18.dp)
+                    .fillMaxWidth()
                     .semantics { liveRegion = LiveRegionMode.Polite },
                 shape = RoundedCornerShape(20.dp),
-                color = SlotOneColors.Surface,
-                shadowElevation = 8.dp,
-                border = BorderStroke(1.dp, SlotOneColors.HairlineStrong),
+                elevated = true,
             ) {
                 Row(
-                    modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                    modifier = Modifier.padding(start = 12.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Box(Modifier.size(36.dp).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
-                        Icon(icon, null, tint = tint, modifier = Modifier.size(21.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(bg),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
                     }
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(message.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                            color = SlotOneColors.InkPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(message.body, fontSize = 12.sp, color = SlotOneColors.InkSecondary,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 16.sp)
+                        Text(
+                            text = message.title,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = SlotOneColors.InkPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = message.body,
+                            fontSize = 12.sp,
+                            color = SlotOneColors.InkSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            lineHeight = 16.sp,
+                        )
                     }
                     if (message.undo != null) {
-                        androidx.compose.material3.TextButton(onClick = { onDismiss(); message.undo.invoke() }) {
+                        TextButton(onClick = { onDismiss(); message.undo.invoke() }) {
                             Text("Undo", color = SlotOneColors.Accent, fontWeight = FontWeight.SemiBold)
                         }
                     } else {

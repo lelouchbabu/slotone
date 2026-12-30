@@ -2,12 +2,15 @@
 
 package com.nitc.slotone.ui.screens
 
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +28,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -36,11 +38,6 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.QrCodeScanner
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.School
-import androidx.compose.material.icons.rounded.Science
-import androidx.compose.material.icons.rounded.TaskAlt
-import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,7 +56,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nitc.slotone.data.FriendQrCodec
 import com.nitc.slotone.data.LinkStatus
+import com.nitc.slotone.data.NitcSlots
 import com.nitc.slotone.engine.TimetableEngine
 import com.nitc.slotone.model.AcademicCalendarOverride
 import com.nitc.slotone.model.AcademicDayInfo
@@ -76,12 +75,14 @@ import com.nitc.slotone.model.OverrideType
 import com.nitc.slotone.model.PeriodId
 import com.nitc.slotone.model.ResolvedClassSession
 import com.nitc.slotone.model.ScheduleOverride
+import com.nitc.slotone.model.SessionState
 import com.nitc.slotone.model.StudentTask
 import com.nitc.slotone.model.Subject
 import com.nitc.slotone.model.WeeklyLoadInsights
 import com.nitc.slotone.ui.components.EmptyStatePlate
+import com.nitc.slotone.ui.components.LivePulseDot
 import com.nitc.slotone.ui.components.LiveTimetableSheetCard
-import com.nitc.slotone.ui.components.SegmentedPillBar
+import com.nitc.slotone.ui.components.SectionTabs
 import com.nitc.slotone.ui.components.StandardTimetableSheetCard
 import com.nitc.slotone.ui.components.StatusPill
 import com.nitc.slotone.ui.components.SurfaceCard
@@ -90,10 +91,10 @@ import com.nitc.slotone.ui.components.currentMinute
 import com.nitc.slotone.ui.sheets.computeLivePersonStatus
 import com.nitc.slotone.ui.theme.SlotOneColors
 import com.nitc.slotone.ui.theme.palette
-import kotlinx.coroutines.flow.distinctUntilChanged
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 private enum class TimetableTabMode {
     LIVE_WEEK,
@@ -104,12 +105,6 @@ private enum class TimetableTabMode {
 private val TIMETABLE_MODE_LABELS = listOf("Week", "Slot 1", "Friends")
 private const val WEEK_PAGER_CENTER = 500
 
-/**
- * Clean Dedicated Timetable, Courses & Friends Hub:
- * - "Week": Swipeable HorizontalPager weekly live cards + Weekly Load Insights strip
- * - "Slot 1": NITC Master Sheet + Enriched Course Management
- * - "Friends": QR Code Share & Scan + Live Free-Now Summary & Friend Comparison
- */
 @Composable
 fun TimetableScreen(
     subjects: List<Subject>,
@@ -217,240 +212,65 @@ fun TimetableScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 106.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 124.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
-        // 1. Shared Gliding 3-Way Segmented Switch
-        item(key = "tt_segmented_bar") {
-            SegmentedPillBar(
-                items = TIMETABLE_MODE_LABELS,
-                selectedIndex = mode.ordinal,
-                onSelect = { idx -> mode = TimetableTabMode.entries[idx] },
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-        }
-
-        // 2. Contextual Header Bar (Week Stepper or Slot 1 Actions)
-        if (mode == TimetableTabMode.LIVE_WEEK) {
-            item(key = "week_nav") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable { onJumpToDate(todayIso) },
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(
-                            text = "${TimetableEngine.formatShortDate(mondayIso)} – ${TimetableEngine.formatShortDate(weekEndIso)}",
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = (-0.3).sp,
-                            color = SlotOneColors.InkPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Text(
-                                text = if (isCurrentWeek) "This week" else "Weekly schedule",
-                                fontSize = 11.sp,
-                                color = SlotOneColors.InkMuted,
-                            )
-                            if (!isCurrentWeek) {
-                                Text(
-                                    text = "· Back to today",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = SlotOneColors.Accent,
-                                )
-                            }
+        item(key = "timetable") {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp).clip(RoundedCornerShape(20.dp))) {
+                Image(painterResource(com.nitc.slotone.R.drawable.week_poster), null, Modifier.matchParentSize(),
+                    contentScale = ContentScale.FillBounds)
+                Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+                    Text("Timetable", fontSize = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.2).sp)
+                    if (mode != TimetableTabMode.FRIENDS) {
+                        Row(Modifier.padding(top = 8.dp).clip(CircleShape).background(SlotOneColors.Action)
+                            .clickable { onOpenAddSubject(null) }.padding(horizontal = 13.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Add, null, Modifier.size(17.dp), tint = Color.White)
+                            Text("Add course", Modifier.padding(start = 5.dp), fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold, color = Color.White)
                         }
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .bounceClick(onClick = { onShiftWeek(-1) }),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Rounded.ChevronLeft,
-                                contentDescription = "Previous week",
-                                tint = SlotOneColors.InkSecondary,
-                                modifier = Modifier.size(19.dp),
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .bounceClick(onClick = { onShiftWeek(1) }),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Rounded.ChevronRight,
-                                contentDescription = "Next week",
-                                tint = SlotOneColors.InkSecondary,
-                                modifier = Modifier.size(19.dp),
-                            )
-                        }
-                        Surface(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .bounceClick(onClick = { fullscreenOpen = true }),
-                            shape = CircleShape,
-                            color = SlotOneColors.Surface,
-                            border = BorderStroke(0.75.dp, SlotOneColors.Hairline),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Rounded.OpenInFull,
-                                    contentDescription = "Landscape view",
-                                    tint = SlotOneColors.InkSecondary,
-                                    modifier = Modifier.size(15.dp),
-                                )
-                            }
-                        }
-                        Surface(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .bounceClick(haptic = true, onClick = { onOpenAddSubject(null) }),
-                            shape = CircleShape,
-                            color = SlotOneColors.Action,
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Rounded.Add,
-                                    contentDescription = "Add course",
-                                    tint = SlotOneColors.OnAction,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        }
+                    } else {
+                        Text("Shared schedules", Modifier.padding(vertical = 12.dp), fontSize = 14.sp)
                     }
                 }
             }
-
-            // 2b. Compact Weekly Load Insights Strip
-            if (subjects.isNotEmpty() || weeklyLoad.tasksDueThisWeek > 0) {
-                item(key = "weekly_load_insights") {
-                    WeeklyLoadInsightsStrip(
-                        insights = weeklyLoad,
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
+        }
+        item(key = "mode") {
+            SectionTabs(TIMETABLE_MODE_LABELS, mode.ordinal,
+                { mode = TimetableTabMode.entries[it] }, Modifier.padding(horizontal = 18.dp))
+        }
+        if (mode == TimetableTabMode.LIVE_WEEK) {
+            item(key = "week_nav") {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).clickable { onJumpToDate(todayIso) }) {
+                        Text("${TimetableEngine.formatShortDate(mondayIso)} – ${TimetableEngine.formatShortDate(weekEndIso)}",
+                            fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        if (!isCurrentWeek) Text("Jump to this week", color = SlotOneColors.Accent, fontSize = 13.sp)
+                    }
+                    IconButton(onClick = { fullscreenOpen = true }) { Icon(Icons.Rounded.OpenInFull, "Landscape view", Modifier.size(19.dp)) }
+                    IconButton(onClick = { onShiftWeek(-1) }) { Icon(Icons.Rounded.ChevronLeft, "Previous week") }
+                    IconButton(onClick = { onShiftWeek(1) }) { Icon(Icons.Rounded.ChevronRight, "Next week") }
                 }
             }
         } else if (mode == TimetableTabMode.SLOT_1) {
             item(key = "slot1_header") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Text(
-                            text = "NITC Slot 1",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = (-0.3).sp,
-                            color = SlotOneColors.InkPrimary,
-                        )
-                        Text(
-                            text = "Master timetable grid",
-                            fontSize = 11.sp,
-                            color = SlotOneColors.InkMuted,
-                        )
-                    }
-
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val codesBg by animateColorAsState(
-                            if (showSlotCodes) SlotOneColors.Action else SlotOneColors.Surface,
-                            label = "codesBg",
-                        )
-                        val codesFg by animateColorAsState(
-                            if (showSlotCodes) SlotOneColors.OnAction else SlotOneColors.InkSecondary,
-                            label = "codesFg",
-                        )
-                        Surface(
-                            modifier = Modifier.bounceClick(haptic = true, onClick = { showSlotCodes = !showSlotCodes }),
-                            shape = CircleShape,
-                            color = codesBg,
-                            border = BorderStroke(0.75.dp, if (showSlotCodes) SlotOneColors.Action else SlotOneColors.Hairline),
-                        ) {
-                            Text(
-                                text = "Codes",
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = codesFg,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                            )
-                        }
-
-                        Surface(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .bounceClick(onClick = { fullscreenOpen = true }),
-                            shape = CircleShape,
-                            color = SlotOneColors.Surface,
-                            border = BorderStroke(0.75.dp, SlotOneColors.Hairline),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Rounded.OpenInFull,
-                                    contentDescription = "Landscape view",
-                                    tint = SlotOneColors.InkSecondary,
-                                    modifier = Modifier.size(15.dp),
-                                )
-                            }
-                        }
-
-                        Surface(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .bounceClick(haptic = true, onClick = { onOpenAddSubject(null) }),
-                            shape = CircleShape,
-                            color = SlotOneColors.Action,
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Rounded.Add,
-                                    contentDescription = "Add course",
-                                    tint = SlotOneColors.OnAction,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("NITC Slot 1", Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    IconButton(onClick = { fullscreenOpen = true }) { Icon(Icons.Rounded.OpenInFull, "Landscape view", Modifier.size(19.dp)) }
+                    androidx.compose.material3.TextButton(onClick = { showSlotCodes = !showSlotCodes }) {
+                        Text(if (showSlotCodes) "Hide codes" else "Show codes")
                     }
                 }
             }
         }
 
-        // 3. Main Mode Content (Instant zero-jank switch; HorizontalPager at beyondViewportPageCount = 0)
         item(key = "main_mode_${mode.name}") {
             when (mode) {
                 TimetableTabMode.LIVE_WEEK -> {
                     HorizontalPager(
                         state = weekPagerState,
                         contentPadding = PaddingValues(horizontal = 16.dp),
-                        pageSpacing = 20.dp,
+                        pageSpacing = 18.dp,
                         beyondViewportPageCount = 0,
                         modifier = Modifier.fillMaxWidth(),
                     ) { page ->
@@ -510,6 +330,10 @@ fun TimetableScreen(
                 TimetableTabMode.FRIENDS -> {
                     FriendsHubSection(
                         friends = friends,
+                        mySubjects = subjects,
+                        myOverrides = activeOverrides,
+                        calendarOverrides = calendarOverrides,
+                        respectAcademicCalendar = respectAcademicCalendar,
                         friendLink = friendLink,
                         minute = clock.minute + clock.hour * 60,
                         todayIso = todayIso,
@@ -522,41 +346,28 @@ fun TimetableScreen(
             }
         }
 
-        // 4. Enriched Courses List (visible in Week & Slot 1 modes)
         if (mode != TimetableTabMode.FRIENDS) {
             item(key = "courses_section") {
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 2.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "Courses",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = SlotOneColors.InkPrimary,
-                        )
-                        StatusPill(
-                            text = "${subjects.size} enrolled",
-                            bg = SlotOneColors.SurfaceMuted,
-                            fg = SlotOneColors.InkSecondary,
-                        )
+                    if (mode == TimetableTabMode.LIVE_WEEK &&
+                        (subjects.isNotEmpty() || weeklyLoad.tasksDueThisWeek > 0)) {
+                        WeeklyLoadInsightsStrip(weeklyLoad)
                     }
-
+                    if (subjects.isNotEmpty()) Text("Courses", fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     if (subjects.isEmpty()) {
-                        EmptyStatePlate(
-                            icon = Icons.Rounded.School,
-                            title = "No courses yet",
-                            subtitle = "Add your NITC Slot System 1 courses to build your weekly timetable.",
-                            ctaLabel = "Add First Course",
-                            onCta = { onOpenAddSubject(null) },
-                        )
+                        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("No courses yet", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                Text("Add a course to fill your week.", fontSize = 13.sp, color = SlotOneColors.InkMuted)
+                            }
+                            androidx.compose.material3.TextButton(onClick = { onOpenAddSubject(null) }) {
+                                Text("Add course")
+                            }
+                        }
                     } else {
                         SurfaceCard(
                             modifier = Modifier.fillMaxWidth(),
@@ -566,143 +377,158 @@ fun TimetableScreen(
                                 val pal = sub.color.palette()
                                 val isConfirming = confirmDeleteId == sub.id
 
-                                if (isConfirming) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .background(SlotOneColors.DangerSoft)
-                                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Text(
-                                            text = "Remove ${sub.name}?",
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = SlotOneColors.Danger,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            Text(
-                                                text = "Cancel",
-                                                fontSize = 12.sp,
-                                                color = SlotOneColors.InkSecondary,
-                                                modifier = Modifier
-                                                    .clip(CircleShape)
-                                                    .clickable { confirmDeleteId = null }
-                                                    .padding(horizontal = 10.dp, vertical = 5.dp),
-                                            )
-                                            Surface(
-                                                modifier = Modifier.bounceClick(
-                                                    haptic = true,
-                                                    onClick = {
-                                                        onDeleteSubject(sub.id)
-                                                        confirmDeleteId = null
-                                                    },
-                                                ),
-                                                shape = CircleShape,
-                                                color = SlotOneColors.DangerButton,
-                                            ) {
-                                                Text(
-                                                    text = "Delete",
-                                                    fontSize = 11.5.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = Color.White,
-                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                                                )
-                                            }
-                                        }
-                                    }
-                                } else {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable { onEditSubject(sub) }
-                                            .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    ) {
-                                        // Crisp color accent bar
-                                        Box(
+                                AnimatedContent(
+                                    targetState = isConfirming,
+                                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                                    label = "courseRow_${sub.id}",
+                                ) { confirming ->
+                                    if (confirming) {
+                                        Row(
                                             modifier = Modifier
-                                                .width(4.dp)
-                                                .height(38.dp)
-                                                .clip(CircleShape)
-                                                .background(pal.accent),
-                                        )
-
-                                        Column(
-                                            modifier = Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                                                .fillMaxWidth()
+                                                .background(SlotOneColors.DangerSoft)
+                                                .padding(horizontal = 14.dp, vertical = 13.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
                                         ) {
-                                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                                Text(
-                                                    text = sub.name,
-                                                    fontSize = 14.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = SlotOneColors.InkPrimary,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                                if (sub.instructor.isNotBlank()) {
+                                            Text(
+                                                text = "Remove ${sub.name}?",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = SlotOneColors.Danger,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .padding(end = 8.dp),
+                                            )
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Surface(
+                                                    modifier = Modifier.bounceClick(onClick = { confirmDeleteId = null }),
+                                                    shape = CircleShape,
+                                                    color = SlotOneColors.Surface,
+                                                    tonalElevation = 0.dp,
+                                                    border = BorderStroke(0.75.dp, SlotOneColors.Hairline),
+                                                ) {
                                                     Text(
-                                                        text = sub.instructor,
-                                                        fontSize = 11.sp,
-                                                        color = SlotOneColors.InkMuted,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis,
+                                                        text = "Cancel",
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = SlotOneColors.InkSecondary,
+                                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                                    )
+                                                }
+                                                Surface(
+                                                    modifier = Modifier.bounceClick(
+                                                        haptic = true,
+                                                        onClick = {
+                                                            onDeleteSubject(sub.id)
+                                                            confirmDeleteId = null
+                                                        },
+                                                    ),
+                                                    shape = CircleShape,
+                                                    color = SlotOneColors.DangerButton,
+                                                    tonalElevation = 0.dp,
+                                                ) {
+                                                    Text(
+                                                        text = "Delete",
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = SlotOneColors.OnDangerButton,
+                                                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
                                                     )
                                                 }
                                             }
+                                        }
+                                    } else {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable { onEditSubject(sub) }
+                                                .padding(start = 14.dp, end = 6.dp, top = 13.dp, bottom = 13.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        ) {
+                                            // Crisp vertical color accent bar
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(4.dp)
+                                                    .height(40.dp)
+                                                    .clip(CircleShape)
+                                                    .background(pal.accent),
+                                            )
 
-                                            // Individual monospace slot pills
-                                            FlowRow(
-                                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(6.dp),
                                             ) {
-                                                sub.slots.forEach { slotCode ->
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .clip(RoundedCornerShape(7.dp))
-                                                            .background(pal.fill)
-                                                            .padding(horizontal = 7.dp, vertical = 2.5.dp),
-                                                    ) {
+                                                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                                    Text(
+                                                        text = sub.name,
+                                                        fontSize = 14.5.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        letterSpacing = (-0.15).sp,
+                                                        color = SlotOneColors.InkPrimary,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                    if (sub.instructor.isNotBlank()) {
                                                         Text(
-                                                            text = slotCode,
-                                                            fontSize = 10.5.sp,
-                                                            fontFamily = FontFamily.Monospace,
-                                                            fontWeight = FontWeight.Bold,
-                                                            color = pal.onFill,
+                                                            text = sub.instructor,
+                                                            fontSize = 11.5.sp,
+                                                            color = SlotOneColors.InkMuted,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
                                                         )
                                                     }
                                                 }
-                                            }
-                                        }
 
-                                        // Target attendance badge + remove action
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                        ) {
-                                            StatusPill(
-                                                text = "${sub.targetAttendance}%",
-                                                bg = SlotOneColors.SurfaceMuted,
-                                                fg = SlotOneColors.InkSecondary,
-                                                border = SlotOneColors.Hairline,
-                                                mono = true,
-                                            )
-                                            IconButton(
-                                                onClick = { confirmDeleteId = sub.id },
-                                                modifier = Modifier.size(34.dp),
+                                                FlowRow(
+                                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                                ) {
+                                                    sub.slots.forEach { slotCode ->
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .clip(RoundedCornerShape(7.dp))
+                                                                .background(pal.fill)
+                                                                .border(0.75.dp, pal.border, RoundedCornerShape(7.dp))
+                                                                .padding(horizontal = 7.dp, vertical = 2.5.dp),
+                                                        ) {
+                                                            Text(
+                                                                text = slotCode,
+                                                                fontSize = 10.5.sp,
+                                                                fontFamily = FontFamily.Monospace,
+                                                                fontWeight = FontWeight.Bold,
+                                                                color = pal.onFill,
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(2.dp),
                                             ) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.DeleteOutline,
-                                                    contentDescription = "Remove ${sub.name}",
-                                                    tint = SlotOneColors.InkMuted.copy(alpha = 0.72f),
-                                                    modifier = Modifier.size(17.dp),
+                                                StatusPill(
+                                                    text = "${sub.targetAttendance}%",
+                                                    bg = SlotOneColors.SurfaceMuted,
+                                                    fg = SlotOneColors.InkSecondary,
+                                                    border = SlotOneColors.Hairline,
+                                                    mono = true,
                                                 )
+                                                IconButton(
+                                                    onClick = { confirmDeleteId = sub.id },
+                                                    modifier = Modifier.size(36.dp),
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.DeleteOutline,
+                                                        contentDescription = "Remove ${sub.name}",
+                                                        tint = SlotOneColors.InkMuted,
+                                                        modifier = Modifier.size(18.dp),
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -711,7 +537,7 @@ fun TimetableScreen(
                                 if (idx < subjects.lastIndex) {
                                     HorizontalDivider(
                                         modifier = Modifier.padding(horizontal = 14.dp),
-                                        thickness = 0.6.dp,
+                                        thickness = 0.75.dp,
                                         color = SlotOneColors.Hairline,
                                     )
                                 }
@@ -727,7 +553,6 @@ fun TimetableScreen(
 @Composable
 private fun WeeklyLoadInsightsStrip(
     insights: WeeklyLoadInsights,
-    modifier: Modifier = Modifier,
 ) {
     val hoursLabel = remember(insights.totalClassMinutes) {
         val mins = insights.totalClassMinutes
@@ -738,89 +563,22 @@ private fun WeeklyLoadInsightsStrip(
         }
     }
 
-    SurfaceCard(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 10.dp, vertical = 9.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            InsightMetricChip(
-                icon = Icons.Rounded.Schedule,
-                label = hoursLabel,
-                bg = SlotOneColors.AccentSoft,
-                fg = SlotOneColors.Accent,
-            )
-
-            if (insights.labSessionCount > 0) {
-                InsightMetricChip(
-                    icon = Icons.Rounded.Science,
-                    label = if (insights.labSessionCount == 1) "1 lab" else "${insights.labSessionCount} labs",
-                    bg = SlotOneColors.FestSoft,
-                    fg = SlotOneColors.Fest,
-                )
-            }
-
-            if (insights.tasksDueThisWeek > 0) {
-                InsightMetricChip(
-                    icon = Icons.Rounded.TaskAlt,
-                    label = if (insights.tasksDueThisWeek == 1) "1 task due" else "${insights.tasksDueThisWeek} tasks due",
-                    bg = SlotOneColors.WarningSoft,
-                    fg = SlotOneColors.Warning,
-                )
-            }
-
-            if (insights.busiestDayLabel != null && insights.busiestDayCount > 0) {
-                InsightMetricChip(
-                    icon = Icons.Rounded.TrendingUp,
-                    label = "Peak: ${insights.busiestDayLabel} · ${insights.busiestDayCount}",
-                    bg = SlotOneColors.SurfaceMuted,
-                    fg = SlotOneColors.InkSecondary,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun InsightMetricChip(
-    icon: ImageVector,
-    label: String,
-    bg: Color,
-    fg: Color,
-) {
-    Row(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(bg)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = fg,
-            modifier = Modifier.size(13.dp),
-        )
-        Text(
-            text = label,
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = fg,
-            maxLines = 1,
-        )
-    }
+    val labels = listOfNotNull(
+        hoursLabel,
+        if (insights.labSessionCount > 0) "Labs ${insights.labSessionCount}" else null,
+        if (insights.tasksDueThisWeek > 0) "Tasks due ${insights.tasksDueThisWeek}" else null,
+        insights.busiestDayLabel?.let { "Busiest $it (${insights.busiestDayCount})" },
+    )
+    Text(labels.joinToString("  ·  "), color = SlotOneColors.InkMuted, fontSize = 13.sp)
 }
 
 @Composable
 private fun FriendsHubSection(
     friends: List<FriendProfile>,
+    mySubjects: List<Subject>,
+    myOverrides: List<ScheduleOverride>,
+    calendarOverrides: List<AcademicCalendarOverride>,
+    respectAcademicCalendar: Boolean,
     friendLink: (FriendProfile) -> LinkStatus,
     minute: Int,
     todayIso: String,
@@ -829,30 +587,64 @@ private fun FriendsHubSection(
     onSelectFriend: (FriendProfile) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val friendStatuses = remember(friends, todayIso, minute) {
-        friends.map { friend ->
-            val friendSubjects = FriendQrCodec.toSubjects(friend)
-            val status = computeLivePersonStatus(
-                subjects = friendSubjects,
-                overrides = friend.schedule?.overrides().orEmpty(),
-                calendarOverrides = friend.schedule?.calendar().orEmpty(),
-                respectAcademicCalendar = friend.schedule?.respectCalendar ?: true,
-                todayIso = todayIso,
-                nowMinutes = minute,
-            )
-            friend to status
+    val myTodayBusy = remember(mySubjects, myOverrides, calendarOverrides, respectAcademicCalendar, todayIso) {
+        val mySessions = TimetableEngine.resolveSessionsForDate(
+            dateStr = todayIso,
+            subjects = mySubjects,
+            overrides = myOverrides,
+            attendanceRecords = emptyList(),
+            calendarOverrides = calendarOverrides,
+            respectAcademicCalendar = respectAcademicCalendar,
+        ).filter { it.state != SessionState.CANCELED }
+        buildSet {
+            mySessions.forEach { s ->
+                addAll(NitcSlots.getCoveredPeriods(s.periodId, s.spanPeriods))
+            }
         }
     }
 
-    val freeNowCount = remember(friendStatuses) {
-        friendStatuses.count { !it.second.isInClass }
+    val friendItems = remember(friends, todayIso, minute, myTodayBusy) {
+        friends.map { friend ->
+            val friendSubjects = FriendQrCodec.toSubjects(friend)
+            val friendOverrides = friend.schedule?.overrides().orEmpty()
+            val friendCal = friend.schedule?.calendar().orEmpty()
+            val friendRespect = friend.schedule?.respectCalendar ?: true
+            val status = computeLivePersonStatus(
+                subjects = friendSubjects,
+                overrides = friendOverrides,
+                calendarOverrides = friendCal,
+                respectAcademicCalendar = friendRespect,
+                todayIso = todayIso,
+                nowMinutes = minute,
+            )
+            val friendSessions = TimetableEngine.resolveSessionsForDate(
+                dateStr = todayIso,
+                subjects = friendSubjects,
+                overrides = friendOverrides,
+                attendanceRecords = emptyList(),
+                calendarOverrides = friendCal,
+                respectAcademicCalendar = friendRespect,
+            ).filter { it.state != SessionState.CANCELED }
+            val friendBusy = buildSet {
+                friendSessions.forEach { s ->
+                    addAll(NitcSlots.getCoveredPeriods(s.periodId, s.spanPeriods))
+                }
+            }
+            val sharedFreeRemaining = NitcSlots.ALL_PERIODS.filter { p ->
+                p.endMinutes > minute && p !in myTodayBusy && p !in friendBusy
+            }
+            Triple(friend, status, sharedFreeRemaining)
+        }
+    }
+
+    val freeNowCount = remember(friendItems) {
+        friendItems.count { !it.second.isInClass }
     }
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Quick Action Pair: Scan QR & My QR
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -862,16 +654,17 @@ private fun FriendsHubSection(
                     .weight(1f)
                     .bounceClick(haptic = true, onClick = onScanQr),
                 shape = RoundedCornerShape(18.dp),
-                color = SlotOneColors.Action,
+                color = SlotOneColors.AccentButton,
+                tonalElevation = 0.dp,
             ) {
                 Row(
                     modifier = Modifier.padding(vertical = 14.dp, horizontal = 14.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Rounded.QrCodeScanner, null, tint = SlotOneColors.OnAction, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.QrCodeScanner, null, tint = SlotOneColors.OnAccent, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Scan Friend QR", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.OnAction)
+                    Text("Scan QR", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.OnAccent)
                 }
             }
 
@@ -880,8 +673,9 @@ private fun FriendsHubSection(
                     .weight(1f)
                     .bounceClick(haptic = true, onClick = onShowMyQr),
                 shape = RoundedCornerShape(18.dp),
-                color = SlotOneColors.Surface,
-                border = BorderStroke(0.75.dp, SlotOneColors.Hairline),
+                color = SlotOneColors.SurfaceElevated,
+                tonalElevation = 0.dp,
+                border = BorderStroke(0.85.dp, SlotOneColors.HairlineStrong),
             ) {
                 Row(
                     modifier = Modifier.padding(vertical = 14.dp, horizontal = 14.dp),
@@ -890,7 +684,7 @@ private fun FriendsHubSection(
                 ) {
                     Icon(Icons.Rounded.QrCode2, null, tint = SlotOneColors.InkPrimary, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("My QR Code", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.InkPrimary)
+                    Text("My QR code", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.InkPrimary)
                 }
             }
         }
@@ -898,13 +692,11 @@ private fun FriendsHubSection(
         if (friends.isEmpty()) {
             EmptyStatePlate(
                 icon = Icons.Rounded.QrCodeScanner,
-                title = "Add Friends via QR",
-                subtitle = "Scan a live code to follow changes and find free slots together. Older codes save an offline copy.",
-                ctaLabel = "Scan Friend QR",
-                onCta = onScanQr,
+                title = "Share your schedule",
+                subtitle = "Scan a friend’s QR code to see when you’re both free.",
+                artwork = com.nitc.slotone.R.drawable.glider,
             )
         } else {
-            // Crisp live free-now summary eyebrow
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -913,10 +705,10 @@ private fun FriendsHubSection(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "CAMPUS CIRCLE · ${friends.size}",
+                    text = "Friends · ${friends.size}",
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.7.sp,
+                    letterSpacing = 0.8.sp,
                     color = SlotOneColors.InkMuted,
                 )
                 Row(
@@ -932,11 +724,9 @@ private fun FriendsHubSection(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(if (freeNowCount > 0) SlotOneColors.Safe else SlotOneColors.Accent),
+                    LivePulseDot(
+                        color = if (freeNowCount > 0) SlotOneColors.Safe else SlotOneColors.Accent,
+                        size = 5.5.dp,
                     )
                     Text(
                         text = if (freeNowCount > 0) "$freeNowCount free right now" else "All in class",
@@ -948,59 +738,125 @@ private fun FriendsHubSection(
             }
 
             SurfaceCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
-                friendStatuses.forEachIndexed { idx, (friend, status) ->
-                    Row(
+                friendItems.forEachIndexed { idx, (friend, status, sharedFree) ->
+                    val statusTint = if (status.isInClass) SlotOneColors.Accent else SlotOneColors.Safe
+                    val statusBg = if (status.isInClass) SlotOneColors.AccentSoft else SlotOneColors.SafeSoft
+                    val statusBorder = if (status.isInClass) SlotOneColors.AccentBorder else SlotOneColors.SafeBorder
+
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onSelectFriend(friend) }
                             .padding(horizontal = 14.dp, vertical = 13.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(if (status.isInClass) SlotOneColors.AccentSoft else SlotOneColors.SafeSoft),
-                            contentAlignment = Alignment.Center,
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Text(
-                                text = friend.name.take(2).uppercase(),
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (status.isInClass) SlotOneColors.Accent else SlotOneColors.Safe,
+                            // 44dp Avatar with status ring
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(statusBg)
+                                    .border(1.25.dp, statusBorder, CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = friend.name.take(2).uppercase(),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = statusTint,
+                                )
+                            }
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = friend.name,
+                                    fontSize = 14.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = SlotOneColors.InkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = "${friendLink(friend).label} · ${status.detail}",
+                                    fontSize = 11.5.sp,
+                                    color = SlotOneColors.InkMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+
+                            StatusPill(
+                                text = status.label,
+                                bg = statusBg,
+                                fg = statusTint,
+                                border = statusBorder,
+                            )
+
+                            Icon(
+                                imageVector = Icons.Rounded.ChevronRight,
+                                contentDescription = "View timetable",
+                                tint = SlotOneColors.InkSubtle,
+                                modifier = Modifier.size(18.dp),
                             )
                         }
 
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = friend.name,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = SlotOneColors.InkPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = "${friendLink(friend).label} · ${status.detail}",
-                                fontSize = 11.5.sp,
-                                color = SlotOneColors.InkMuted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                        // Compact Shared-Free Availability Rail (when mutual free slots remain today)
+                        if (sharedFree.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 56.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Text(
+                                    text = "Free together:",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = SlotOneColors.InkMuted,
+                                )
+                                sharedFree.take(3).forEach { p ->
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(SlotOneColors.SafeSoft)
+                                            .border(0.6.dp, SlotOneColors.SafeBorder, RoundedCornerShape(6.dp))
+                                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                                    ) {
+                                        Text(
+                                            text = p.startTime,
+                                            fontSize = 10.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = SlotOneColors.Safe,
+                                        )
+                                    }
+                                }
+                                if (sharedFree.size > 3) {
+                                    Text(
+                                        text = "+${sharedFree.size - 3}",
+                                        fontSize = 10.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = SlotOneColors.InkMuted,
+                                    )
+                                }
+                            }
                         }
-
-                        StatusPill(
-                            text = status.label,
-                            bg = if (status.isInClass) SlotOneColors.AccentSoft else SlotOneColors.SafeSoft,
-                            fg = if (status.isInClass) SlotOneColors.Accent else SlotOneColors.Safe,
-                        )
                     }
 
-                    if (idx < friendStatuses.lastIndex) {
+                    if (idx < friendItems.lastIndex) {
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 14.dp),
-                            thickness = 0.6.dp,
+                            thickness = 0.75.dp,
                             color = SlotOneColors.Hairline,
                         )
                     }

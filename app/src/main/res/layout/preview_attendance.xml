@@ -1,192 +1,110 @@
-<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_light"
-    android:orientation="vertical"
-    android:paddingHorizontal="15dp"
-    android:paddingVertical="12dp">
-
-    <!-- Header -->
+    android:background="@drawable/widget_attendance_paper"
+    android:clipToOutline="true">
+    <ImageView
+        android:id="@+id/widget_scenery"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:alpha="1.0"
+        android:src="@drawable/hills_poster" />
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <ImageView
-            android:layout_width="18dp"
-            android:layout_height="18dp"
-            android:contentDescription="@string/app_name"
-            android:src="@drawable/widget_brand_mark" />
-
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_weight="1"
-            android:fontFamily="sans-serif-medium"
-            android:maxLines="1"
-            android:text="Attendance"
-            android:textColor="#0F172A"
-            android:textSize="13sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/widget_pill_safe_light"
-            android:fontFamily="sans-serif-medium"
-            android:maxLines="1"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="2.5dp"
-            android:text="Safe"
-            android:textColor="#15803D"
-            android:textSize="10.5sp" />
-    </LinearLayout>
-
-    <!-- Big Metric -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="7dp"
-        android:gravity="bottom"
-        android:orientation="horizontal">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:includeFontPadding="false"
-            android:letterSpacing="-0.03"
-            android:text="86.4%"
-            android:textColor="#0F172A"
-            android:textSize="28sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
-            android:layout_marginBottom="3dp"
-            android:layout_weight="1"
-            android:fontFamily="sans-serif-medium"
-            android:maxLines="1"
-            android:text="38 / 44 · Target 80%"
-            android:textColor="#525D70"
-            android:textSize="11.5sp" />
-    </LinearLayout>
-
-    <!-- Progress Bar -->
-    <ProgressBar
-        style="?android:attr/progressBarStyleHorizontal"
-        android:layout_width="match_parent"
-        android:layout_height="7dp"
-        android:layout_marginTop="7dp"
-        android:max="100"
-        android:progress="86"
-        android:progressDrawable="@drawable/widget_progress_safe_light" />
-
-    <!-- Subject Margins -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="9dp"
-        android:orientation="vertical">
-
+        android:layout_height="match_parent"
+        android:paddingLeft="16dp"
+        android:paddingRight="12dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="10dp"
+        android:orientation="vertical"
+        android:gravity="center_vertical">
         <LinearLayout
+            android:id="@+id/widget_header"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
+            android:layout_height="32dp"
             android:orientation="horizontal"
-            android:paddingVertical="3dp">
-
-            <ImageView
-                android:layout_width="7dp"
-                android:layout_height="7dp"
-                android:contentDescription="@null"
-                android:src="@drawable/widget_dot"
-                android:tint="#C0470B" />
-
+            android:gravity="center_vertical">
             <TextView
+                android:id="@+id/widget_heading"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="7dp"
                 android:layout_weight="1"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:text="Computer Networks"
-                android:textColor="#0F172A"
-                android:textSize="12.5sp" />
-
+                android:textSize="17sp" style="@style/WidgetTitle"
+                android:text="Attendance"/>
             <TextView
+                android:id="@+id/widget_badge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:fontFamily="monospace"
-                android:text="75.0%"
-                android:textColor="#525D70"
-                android:textSize="11.5sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/widget_pill_danger_light"
-                android:fontFamily="sans-serif-medium"
-                android:paddingHorizontal="6.5dp"
-                android:paddingVertical="1.5dp"
-                android:text="Need 2"
-                android:textColor="#DC2626"
-                android:textSize="10sp" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingVertical="3dp">
-
+                android:maxWidth="112dp"
+                android:textColor="#2355C2" style="@style/WidgetDetail"
+                android:text="Target 80%"/>
             <ImageView
-                android:layout_width="7dp"
-                android:layout_height="7dp"
-                android:contentDescription="@null"
-                android:src="@drawable/widget_dot"
-                android:tint="#0284C7" />
-
-            <TextView
+                android:id="@+id/widget_refresh"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:padding="7dp"
+                android:tint="#52647C"
+                android:contentDescription="Refresh"
+                android:src="@drawable/widget_ic_refresh"/>
+        </LinearLayout>
+        <LinearLayout
+            android:id="@+id/widget_focus"
+            android:paddingBottom="8dp"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+            <FrameLayout
+                android:id="@+id/widget_gauge"
+                android:layout_width="82dp"
+                android:layout_height="match_parent">
+                <ImageView
+                    android:id="@+id/widget_ring"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:src="@drawable/widget_ring_preview_auto"/>
+                <TextView
+                    android:id="@+id/widget_percent"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:textSize="17sp" style="@style/WidgetTitle"
+                    android:text="86%"/>
+            </FrameLayout>
+            <LinearLayout
+                android:id="@+id/widget_copy"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="7dp"
                 android:layout_weight="1"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:text="Database Systems"
-                android:textColor="#0F172A"
-                android:textSize="12.5sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:fontFamily="monospace"
-                android:text="91.7%"
-                android:textColor="#525D70"
-                android:textSize="11.5sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/widget_pill_safe_light"
-                android:fontFamily="sans-serif-medium"
-                android:paddingHorizontal="6.5dp"
-                android:paddingVertical="1.5dp"
-                android:text="Miss 2"
-                android:textColor="#15803D"
-                android:textSize="10sp" />
+                android:paddingStart="8dp"
+                android:orientation="vertical"
+                android:gravity="center_vertical">
+                <TextView
+                    android:id="@+id/widget_title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" style="@style/WidgetTitle"
+                    android:text="On target"/>
+                <TextView
+                    android:id="@+id/widget_meta"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" style="@style/WidgetDetail"
+                    android:text="43 of 50 attended"/>
+            </LinearLayout>
         </LinearLayout>
+        <LinearLayout
+            android:id="@+id/widget_rows"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:gravity="center_vertical"/>
+        <TextView
+            android:id="@+id/widget_footer"
+            android:layout_width="match_parent"
+            android:layout_height="24dp"
+            android:gravity="center_vertical"
+            android:visibility="gone" style="@style/WidgetDetail"/>
     </LinearLayout>
-</LinearLayout>
+</FrameLayout>

@@ -6,32 +6,91 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import android.os.Bundle
+import android.util.LruCache
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import com.nitc.slotone.MainActivity
 import com.nitc.slotone.R
 import com.nitc.slotone.data.NitcAcademicCalendar
 import com.nitc.slotone.data.NitcSlots
+import com.nitc.slotone.data.WorkspaceRepository
 import com.nitc.slotone.engine.TaskTimes
 import com.nitc.slotone.engine.TimetableEngine
 import com.nitc.slotone.model.AcademicDayKind
 import com.nitc.slotone.model.AttendanceHealth
 import com.nitc.slotone.model.SessionState
 import com.nitc.slotone.model.StudentTask
+import com.nitc.slotone.model.SubjectAttendanceStats
 import com.nitc.slotone.model.SubjectColorId
 import com.nitc.slotone.model.TaskCategory
 import com.nitc.slotone.model.TaskPriority
-import com.nitc.slotone.model.ThemeMode
+import com.nitc.slotone.model.WeekdayKey
 import com.nitc.slotone.model.WorkspaceSnapshot
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 class TodayWidget : SlotWidget()
-class TasksWidget : SlotWidget()
+
+class AcademicCalendarWidget : SlotWidget()
+
+class TasksWidget : SlotWidget() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ACTION_TOGGLE_TASK) {
+            val taskId = intent.getStringExtra(EXTRA_TASK_ID)
+            if (!taskId.isNullOrBlank()) {
+                val pending = goAsync()
+                CoroutineScope(Dispatchers.IO).launch {
+                    try {
+                        val repo = WorkspaceRepository(context)
+                        val snap = repo.load()
+                        var changed = false
+                        val nowIso = Instant.now().toString()
+                        val updated = snap.tasks.map { task ->
+                            if (task.id == taskId && !task.completed) {
+                                changed = true
+                                task.copy(completed = true, completedAt = nowIso)
+                            } else {
+                                task
+                            }
+                        }
+                        if (changed) {
+                            repo.save(snap.copy(tasks = updated))
+                            completions.emit(taskId to nowIso)
+                        }
+                        DeviceUpdates.refresh(context)
+                    } finally {
+                        pending.finish()
+                    }
+                }
+            }
+            return
+        }
+        super.onReceive(context, intent)
+    }
+
+    companion object {
+        internal val completions = kotlinx.coroutines.flow.MutableSharedFlow<Pair<String, String>>()
+        const val ACTION_TOGGLE_TASK = "com.nitc.slotone.WIDGET_TOGGLE_TASK"
+        const val EXTRA_TASK_ID = "task_id"
+    }
+}
+
 class AttendanceWidget : SlotWidget()
 
 open class SlotWidget : AppWidgetProvider() {
@@ -46,7 +105,7 @@ open class SlotWidget : AppWidgetProvider() {
 
 data class WidgetText(val heading: String, val title: String, val detail: String, val next: String = "")
 
-enum class WidgetTone { COBALT, SAFE, WARNING, DANGER, FEST, MUTED }
+enum class WidgetTone { COBALT, SAFE, WARNING, DANGER, EXAM, FEST, MUTED }
 
 data class TodayHeroItem(
     val title: String,
@@ -80,7 +139,41 @@ data class TodayWidgetModel(
     val footerTone: WidgetTone,
 )
 
+data class CalendarStripDay(
+    val dateIso: String,
+    val dowLetter: String,
+    val dayNumberText: String,
+    val isToday: Boolean,
+    val kind: AcademicDayKind,
+    val isSwap: Boolean,
+    val followsWeekday: WeekdayKey?,
+    val classCount: Int,
+    val hasTasks: Boolean,
+)
+
+data class CalendarUpcomingEvent(
+    val title: String,
+    val dateLabel: String,
+    val countdownLabel: String,
+    val tone: WidgetTone,
+)
+
+data class AcademicCalendarWidgetModel(
+    val monthTitle: String,
+    val dayPillLabel: String,
+    val dayPillTone: WidgetTone,
+    val weekDays: List<CalendarStripDay>,
+    val bannerText: String,
+    val bannerPill: String,
+    val bannerTone: WidgetTone,
+    val upcomingEvents: List<CalendarUpcomingEvent>,
+    val completedInstructionalDays: Int,
+    val totalInstructionalDays: Int,
+    val semesterMeta: String,
+)
+
 data class TaskRowItem(
+    val taskId: String,
     val title: String,
     val meta: String,
     val dueLabel: String,
@@ -95,6 +188,7 @@ data class TasksWidgetModel(
     val badgeTone: WidgetTone,
     val rows: List<TaskRowItem>,
     val totalOpen: Int,
+    val nextMilestoneHint: String?,
 )
 
 data class AttendanceSubjectRow(
@@ -107,8 +201,10 @@ data class AttendanceSubjectRow(
 
 data class AttendanceWidgetModel(
     val percentText: String,
-    val progressPercent: Int,
-    val metaText: String,
+    val rawPercentage: Float?,
+    val target: Int,
+    val conductedMeta: String,
+    val fullMeta: String,
     val healthLabel: String,
     val healthTone: WidgetTone,
     val rows: List<AttendanceSubjectRow>,
@@ -119,7 +215,11 @@ object HomeWidgets {
     const val ACTION_OPEN_ATTENDANCE = "com.nitc.slotone.OPEN_ATTENDANCE"
 
     private val HEADER_DATE_FMT = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)
+    private val MONTH_YEAR_FMT = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
     private val DUE_DATE_FMT = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)
+    private val SHORT_DATE_FMT = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+
+    private val ringBitmapCache = LruCache<String, Bitmap>(16)
 
     /**
      * Backward-compatible summary helper covered by unit tests.
@@ -178,7 +278,7 @@ object HomeWidgets {
         val today = now.toLocalDate()
         val todayIso = today.toString()
         val minute = now.hour * 60 + now.minute
-        val dateLabel = "Today · ${now.format(HEADER_DATE_FMT)}"
+        val dateLabel = now.format(HEADER_DATE_FMT)
 
         val academicDay = NitcAcademicCalendar.resolveDay(
             dateStr = todayIso,
@@ -186,18 +286,7 @@ object HomeWidgets {
             respectAcademicCalendar = state.settings.respectAcademicCalendar,
         )
 
-        val (pillLabel, pillTone) = when {
-            academicDay.isTimetableSwap -> "${academicDay.followsWeekday?.shortLabel ?: "Fri"} TT" to WidgetTone.COBALT
-            academicDay.instructionalDayNumber != null -> "Day ${academicDay.instructionalDayNumber}" to WidgetTone.COBALT
-            academicDay.kind == AcademicDayKind.HOLIDAY -> "Holiday" to WidgetTone.DANGER
-            academicDay.kind == AcademicDayKind.MID_SEM -> "Mid Sem" to WidgetTone.WARNING
-            academicDay.kind == AcademicDayKind.END_SEM -> "End Sem" to WidgetTone.WARNING
-            academicDay.kind == AcademicDayKind.FEST -> "Ragam '27" to WidgetTone.FEST
-            academicDay.kind == AcademicDayKind.BUFFER -> "Buffer Day" to WidgetTone.SAFE
-            academicDay.kind == AcademicDayKind.ENROLLMENT -> "Enrollment" to WidgetTone.WARNING
-            academicDay.kind == AcademicDayKind.WEEKEND -> "Weekend" to WidgetTone.MUTED
-            else -> "Slot 1" to WidgetTone.MUTED
-        }
+        val (pillLabel, pillTone) = formatAcademicPill(academicDay)
 
         val allActiveToday = TimetableEngine.resolveSessionsForDate(
             dateStr = todayIso,
@@ -221,20 +310,17 @@ object HomeWidgets {
             val isLive = minute in startMin until endMin
             val isExtra = session.state == SessionState.EXTRA
             val slotLabel = if (isExtra) "EXTRA" else session.slotCode
+            // True elapsed progress with no artificial minimum floor
             val progress = if (isLive) {
                 (((minute - startMin).toFloat() / (endMin - startMin).coerceAtLeast(1)) * 100f)
                     .roundToInt()
-                    .coerceIn(5, 100)
+                    .coerceIn(0, 100)
             } else {
                 0
             }
-            val minsUntil = (startMin - minute).coerceAtLeast(0)
             val statusLabel = when {
-                isLive -> "LIVE NOW · ENDS $endTime"
-                isExtra && minsUntil < 60 -> "EXTRA CLASS · IN ${minsUntil}M"
-                isExtra -> "EXTRA CLASS · AT ${session.periodId.startTime}"
-                minsUntil < 60 -> "UP NEXT · IN ${minsUntil}M"
-                else -> "UP NEXT · AT ${session.periodId.startTime}"
+                isLive -> "Now  ·  $slotLabel"
+                else -> "Up next  ·  $slotLabel"
             }
             val timeSpan = "${session.periodId.startTime} – $endTime"
             val extraTag = when {
@@ -265,25 +351,32 @@ object HomeWidgets {
             )
         }
 
+        // Smart after-hours / holiday tomorrow preview
+        val tomorrowPreview = if (hero == null && state.subjects.isNotEmpty()) {
+            buildTomorrowOrNextPreview(today, state)
+        } else {
+            null
+        }
+
         val (emptyTitle, emptySubtitle, emptyTone) = when {
             state.subjects.isEmpty() -> Triple(
                 "Add your first course",
-                "Set up NITC Slot 1 timetable in SlotOne",
+                tomorrowPreview ?: "Set up your timetable",
                 WidgetTone.COBALT,
             )
             !academicDay.hasRegularClasses && allActiveToday.isEmpty() -> Triple(
                 academicDay.title.ifBlank { "No classes today" },
-                academicDay.subtitle.ifBlank { "Enjoy your day off · Tap to view schedule" },
+                tomorrowPreview ?: academicDay.subtitle.ifBlank { "No regular classes" },
                 pillTone,
             )
             finishedCount > 0 -> Triple(
-                "All done for today",
-                "$finishedCount ${if (finishedCount == 1) "class" else "classes"} completed · No more classes",
+                "Finished · $finishedCount ${if (finishedCount == 1) "class" else "classes"}",
+                tomorrowPreview ?: "No more classes today",
                 WidgetTone.SAFE,
             )
             else -> Triple(
                 "No classes today",
-                "Free schedule · Tap to open Today",
+                tomorrowPreview ?: "Open your schedule",
                 WidgetTone.SAFE,
             )
         }
@@ -301,9 +394,21 @@ object HomeWidgets {
             dueTodayCount > 0 ->
                 "$dueTodayCount ${if (dueTodayCount == 1) "task" else "tasks"} due today" to WidgetTone.COBALT
             openTotal > 0 ->
-                "$openTotal upcoming in planner" to WidgetTone.MUTED
-            else ->
-                "All clear today" to WidgetTone.SAFE
+                "$openTotal open in planner" to WidgetTone.MUTED
+            else -> {
+                val nextHighlight = NitcAcademicCalendar.findUpcomingHighlights(
+                    todayIso,
+                    state.calendarOverrides,
+                    limit = 1,
+                ).firstOrNull()
+                if (nextHighlight != null && nextHighlight.date != todayIso) {
+                    val days = ChronoUnit.DAYS.between(today, LocalDate.parse(nextHighlight.date))
+                    val whenLabel = if (days == 1L) "tomorrow" else "in ${days}d"
+                    "Next: ${nextHighlight.title} ($whenLabel)" to academicTone(nextHighlight.kind, nextHighlight.isTimetableSwap)
+                } else {
+                    "All clear today" to WidgetTone.SAFE
+                }
+            }
         }
 
         return TodayWidgetModel(
@@ -317,6 +422,166 @@ object HomeWidgets {
             emptyTone = emptyTone,
             footerText = footerText,
             footerTone = footerTone,
+        )
+    }
+
+    fun buildCalendarModel(state: WorkspaceSnapshot, now: LocalDateTime = LocalDateTime.now()): AcademicCalendarWidgetModel {
+        val today = now.toLocalDate()
+        val todayIso = today.toString()
+        val monthTitle = today.format(MONTH_YEAR_FMT)
+
+        val todayInfo = NitcAcademicCalendar.resolveDay(
+            dateStr = todayIso,
+            customOverrides = state.calendarOverrides,
+            respectAcademicCalendar = state.settings.respectAcademicCalendar,
+        )
+        val (pillLabel, pillTone) = formatAcademicPill(todayInfo)
+
+        val monday = LocalDate.parse(TimetableEngine.getMondayOfWeek(todayIso))
+        val tasksByDate = TaskTimes.tasksByDateMap(state.tasks)
+        val dowLetters = listOf("M", "T", "W", "T", "F", "S", "S")
+
+        val weekInfos = (0L..6L).map { offset ->
+            val d = monday.plusDays(offset)
+            val iso = d.toString()
+            val info = NitcAcademicCalendar.resolveDay(
+                dateStr = iso,
+                customOverrides = state.calendarOverrides,
+                respectAcademicCalendar = state.settings.respectAcademicCalendar,
+            )
+            val sessions = if (state.subjects.isNotEmpty()) {
+                TimetableEngine.resolveSessionsForDate(
+                    dateStr = iso,
+                    subjects = state.subjects,
+                    overrides = state.overrides,
+                    attendanceRecords = emptyList(),
+                    calendarOverrides = state.calendarOverrides,
+                    respectAcademicCalendar = state.settings.respectAcademicCalendar,
+                ).count { it.state != SessionState.CANCELED }
+            } else {
+                0
+            }
+            val openTasks = tasksByDate[iso]?.count { !it.completed } ?: 0
+            d to Triple(info, sessions, openTasks)
+        }
+
+        val weekDays = weekInfos.mapIndexed { idx, (date, triple) ->
+            val (info, sessions, openTasks) = triple
+            val dayNum = date.dayOfMonth.toString()
+            CalendarStripDay(
+                dateIso = info.date,
+                dowLetter = dowLetters[idx],
+                dayNumberText = if (info.isTimetableSwap) "${dayNum}↪" else dayNum,
+                isToday = info.date == todayIso,
+                kind = info.kind,
+                isSwap = info.isTimetableSwap,
+                followsWeekday = info.followsWeekday,
+                classCount = sessions,
+                hasTasks = openTasks > 0,
+            )
+        }
+
+        val completedDays = when {
+            todayInfo.instructionalDayNumber != null -> todayInfo.instructionalDayNumber
+            todayIso < NitcAcademicCalendar.FIRST_INSTRUCTIONAL_DATE -> 0
+            todayIso > NitcAcademicCalendar.LAST_INSTRUCTIONAL_DATE -> NitcAcademicCalendar.TOTAL_INSTRUCTIONAL_DAYS
+            else -> NitcAcademicCalendar.INSTRUCTIONAL_DAY_NUMBERS.keys.count { it <= todayIso }
+        }
+
+        val highlights = NitcAcademicCalendar.findUpcomingHighlights(
+            fromDateStr = todayIso,
+            customOverrides = state.calendarOverrides,
+            limit = 4,
+        )
+
+        // Banner priority: Today swap -> Swap this week -> Today special event -> Next upcoming milestone
+        val weekSwap = weekInfos.firstOrNull { it.second.first.isTimetableSwap && it.second.first.date >= todayIso }
+        val (bannerText, bannerPill, bannerTone) = when {
+            todayInfo.isTimetableSwap -> Triple(
+                "↪ Today follows ${todayInfo.followsWeekday?.fullLabel ?: "Friday"}’s timetable",
+                "Today",
+                WidgetTone.COBALT,
+            )
+            weekSwap != null -> {
+                val swapInfo = weekSwap.second.first
+                val swapDate = weekSwap.first
+                val days = ChronoUnit.DAYS.between(today, swapDate)
+                Triple(
+                    "↪ ${swapInfo.dayKey.fullLabel} (${swapDate.format(SHORT_DATE_FMT)}) follows ${swapInfo.followsWeekday?.fullLabel ?: "Friday"}’s TT",
+                    if (days == 1L) "Tomorrow" else "In ${days}d",
+                    WidgetTone.COBALT,
+                )
+            }
+            !todayInfo.hasRegularClasses && todayInfo.kind != AcademicDayKind.WEEKEND && todayInfo.kind != AcademicDayKind.BREAK -> Triple(
+                todayInfo.title + (if (todayInfo.subtitle.isNotBlank()) " · ${todayInfo.subtitle}" else ""),
+                "Today",
+                academicTone(todayInfo.kind, false),
+            )
+            highlights.isNotEmpty() -> {
+                val first = highlights.first()
+                val days = ChronoUnit.DAYS.between(today, LocalDate.parse(first.date))
+                val label = when {
+                    days <= 0L -> "Today"
+                    days == 1L -> "Tomorrow"
+                    else -> "In ${days}d"
+                }
+                val title = if (first.isTimetableSwap) {
+                    "↪ ${first.dayKey.shortLabel} follows ${first.followsWeekday?.shortLabel ?: "Fri"} TT"
+                } else {
+                    first.title
+                }
+                Triple(
+                    "$title · ${TimetableEngine.formatShortDate(first.date)}",
+                    label,
+                    academicTone(first.kind, first.isTimetableSwap),
+                )
+            }
+            else -> Triple(
+                "Winter Semester 2026–27 · NITC",
+                "65 days",
+                WidgetTone.MUTED,
+            )
+        }
+
+        val upcomingEvents = highlights.take(3).map { info ->
+            val days = ChronoUnit.DAYS.between(today, LocalDate.parse(info.date))
+            val countdown = when {
+                days <= 0L -> "Today"
+                days == 1L -> "Tmrw"
+                days < 14L -> "${days}d"
+                else -> "${days / 7}w"
+            }
+            val cleanTitle = if (info.isTimetableSwap) {
+                "↪ ${info.followsWeekday?.shortLabel ?: "Fri"} TT (${info.dayKey.shortLabel})"
+            } else {
+                info.title
+            }
+            CalendarUpcomingEvent(
+                title = cleanTitle,
+                dateLabel = TimetableEngine.formatShortDate(info.date),
+                countdownLabel = countdown,
+                tone = academicTone(info.kind, info.isTimetableSwap),
+            )
+        }
+
+        val semesterMeta = when {
+            completedDays == 0 -> "Classes begin Dec 29 · 65 days"
+            completedDays >= NitcAcademicCalendar.TOTAL_INSTRUCTIONAL_DAYS -> "65 / 65 instructional days complete"
+            else -> "Day $completedDays of ${NitcAcademicCalendar.TOTAL_INSTRUCTIONAL_DAYS} · Winter ’26–27"
+        }
+
+        return AcademicCalendarWidgetModel(
+            monthTitle = monthTitle,
+            dayPillLabel = pillLabel,
+            dayPillTone = pillTone,
+            weekDays = weekDays,
+            bannerText = bannerText,
+            bannerPill = bannerPill,
+            bannerTone = bannerTone,
+            upcomingEvents = upcomingEvents,
+            completedInstructionalDays = completedDays,
+            totalInstructionalDays = NitcAcademicCalendar.TOTAL_INSTRUCTIONAL_DAYS,
+            semesterMeta = semesterMeta,
         )
     }
 
@@ -365,6 +630,7 @@ object HomeWidgets {
             }
 
             TaskRowItem(
+                taskId = task.id,
                 title = task.title,
                 meta = metaParts.joinToString(" · "),
                 dueLabel = dueLabel,
@@ -375,11 +641,30 @@ object HomeWidgets {
             )
         }
 
+        val nextMilestone = NitcAcademicCalendar.findUpcomingHighlights(
+            today.toString(),
+            state.calendarOverrides,
+            limit = 1,
+        ).firstOrNull()?.let { hl ->
+            val days = ChronoUnit.DAYS.between(today, LocalDate.parse(hl.date))
+            if (days in 0L..21L) {
+                val whenStr = when (days) {
+                    0L -> "today"
+                    1L -> "tomorrow"
+                    else -> TimetableEngine.formatShortDate(hl.date)
+                }
+                "Next: ${hl.title} ($whenStr)"
+            } else {
+                null
+            }
+        }
+
         return TasksWidgetModel(
             badgeText = badgeText,
             badgeTone = badgeTone,
             rows = rows,
             totalOpen = totalOpen,
+            nextMilestoneHint = nextMilestone,
         )
     }
 
@@ -400,22 +685,26 @@ object HomeWidgets {
         val (healthLabel, healthTone) = when {
             overall.conducted == 0 || pct == null -> "No data" to WidgetTone.MUTED
             overall.shortageCount > 0 ->
-                "${overall.shortageCount} shortage" to WidgetTone.DANGER
+                "${overall.shortageCount} below target" to WidgetTone.DANGER
             pct < target -> "Shortage" to WidgetTone.DANGER
             pct < target + 5.0 -> "Borderline" to WidgetTone.WARNING
-            else -> "Safe" to WidgetTone.SAFE
+            else -> "On target" to WidgetTone.SAFE
         }
 
-        val percentText = pct?.let { String.format(Locale.US, "%.1f%%", it) } ?: "—%"
-        val progressPercent = pct?.roundToInt()?.coerceIn(0, 100) ?: 0
-        val metaText = when {
+        // Never show a misleading 0% when no classes have been conducted
+        val percentText = pct?.let { String.format(Locale.US, "%.0f%%", it) } ?: "—"
+        val conductedMeta = when {
+            overall.conducted == 0 -> "Target ${target}%"
+            else -> "${overall.present}/${overall.conducted}"
+        }
+        val fullMeta = when {
             state.subjects.isEmpty() -> "No courses yet"
             overall.conducted == 0 -> "${state.subjects.size} courses · Target ${target}%"
             else -> "${overall.present}/${overall.conducted} · Target ${target}%"
         }
 
         val prioritized = overall.perSubject.sortedWith(
-            compareBy<com.nitc.slotone.model.SubjectAttendanceStats>(
+            compareBy<SubjectAttendanceStats>(
                 {
                     when (it.health) {
                         AttendanceHealth.SHORTAGE -> 0
@@ -450,15 +739,17 @@ object HomeWidgets {
         }
 
         val emptyHint = when {
-            state.subjects.isEmpty() -> "Add courses in SlotOne to track safe bunk & recovery margins"
-            overall.conducted == 0 -> "Mark attendance in SlotOne to unlock per-course margins"
+            state.subjects.isEmpty() -> "Add your first course"
+            overall.conducted == 0 -> "Mark a class on Today"
             else -> null
         }
 
         return AttendanceWidgetModel(
             percentText = percentText,
-            progressPercent = progressPercent,
-            metaText = metaText,
+            rawPercentage = pct?.toFloat(),
+            target = target,
+            conductedMeta = conductedMeta,
+            fullMeta = fullMeta,
             healthLabel = healthLabel,
             healthTone = healthTone,
             rows = rows,
@@ -468,383 +759,337 @@ object HomeWidgets {
 
     fun update(context: Context, state: WorkspaceSnapshot) {
         val manager = AppWidgetManager.getInstance(context)
-        val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-        val dark = state.settings.themeMode == ThemeMode.DARK ||
-            (state.settings.themeMode == ThemeMode.SYSTEM && night == Configuration.UI_MODE_NIGHT_YES)
         val now = LocalDateTime.now()
+        val today by lazy { buildTodayModel(state, now) }
+        val tasks by lazy { buildTasksModel(state, now) }
+        val calendar by lazy { buildCalendarModel(state, now) }
+        val attendance by lazy { buildAttendanceModel(state) }
 
-        updateTodayWidgets(context, manager, state, dark, now)
-        updateTasksWidgets(context, manager, state, dark, now)
-        updateAttendanceWidgets(context, manager, state, dark)
-    }
-
-    private fun updateTodayWidgets(
-        context: Context,
-        manager: AppWidgetManager,
-        state: WorkspaceSnapshot,
-        dark: Boolean,
-        now: LocalDateTime,
-    ) {
-        val ids = manager.getAppWidgetIds(ComponentName(context, TodayWidget::class.java))
-        if (ids.isEmpty()) return
-        val model = buildTodayModel(state, now)
-
-        val inkPrimary = if (dark) 0xFFF6F6F7.toInt() else 0xFF0F172A.toInt()
-        val inkSecondary = if (dark) 0xFFC3C3C9.toInt() else 0xFF525D70.toInt()
-        val inkMuted = if (dark) 0xFF9C9CA5.toInt() else 0xFF64748B.toInt()
-        val accentColor = if (dark) 0xFFB2C4FF.toInt() else 0xFF2563EB.toInt()
-        val liveColor = if (dark) 0xFF83DAB2.toInt() else 0xFF15803D.toInt()
-        val extraColor = if (dark) 0xFFC5B2FA.toInt() else 0xFF7C3AED.toInt()
-
-        val openTodayPi = launchIntent(context, MainActivity.OPEN_TODAY, 101)
-        val openPlannerPi = launchIntent(context, MainActivity.OPEN_TASKS, 102)
-
-        for (id in ids) {
-            val options = manager.getAppWidgetOptions(id)
-            val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
-            val isCompact = height in 1..95
-            val maxUpcoming = when {
-                isCompact -> 0
-                height in 96..147 -> 0
-                height == 0 || height in 148..194 -> 1
-                height in 195..245 -> 2
-                else -> 3
-            }
-
-            val views = RemoteViews(context.packageName, R.layout.widget_today_layout).apply {
-                setInt(R.id.today_root, "setBackgroundResource", if (dark) R.drawable.widget_dark else R.drawable.widget_light)
-                setImageViewResource(R.id.today_brand, if (dark) R.drawable.widget_brand_mark_dark else R.drawable.widget_brand_mark)
-                setTextViewText(R.id.today_date, model.dateLabel)
-                setTextColor(R.id.today_date, inkPrimary)
-                applyPill(this, R.id.today_academic_pill, model.academicPillLabel, model.academicPillTone, dark)
-                setViewVisibility(R.id.today_header, if (isCompact) View.GONE else View.VISIBLE)
-
-                val hero = model.hero
-                if (hero != null) {
-                    setViewVisibility(R.id.today_hero_card, View.VISIBLE)
-                    setViewVisibility(R.id.today_empty_card, View.GONE)
-
-                    val heroBg = when {
-                        hero.isLive && dark -> R.drawable.widget_hero_live_dark
-                        hero.isLive -> R.drawable.widget_hero_live_light
-                        dark -> R.drawable.widget_surface_dark
-                        else -> R.drawable.widget_surface_light
-                    }
-                    setInt(R.id.today_hero_card, "setBackgroundResource", heroBg)
-                    setInt(R.id.today_hero_bar, "setColorFilter", subjectAccent(hero.color, dark))
-
-                    val statusColor = when {
-                        hero.isLive -> liveColor
-                        hero.isExtra -> extraColor
-                        else -> accentColor
-                    }
-                    setInt(R.id.today_hero_dot, "setColorFilter", statusColor)
-                    setTextViewText(R.id.today_hero_status, hero.statusLabel)
-                    setTextColor(R.id.today_hero_status, statusColor)
-
-                    setTextViewText(R.id.today_hero_title, hero.title)
-                    setTextColor(R.id.today_hero_title, inkPrimary)
-
-                    val slotTone = if (hero.isExtra) WidgetTone.FEST else WidgetTone.COBALT
-                    applyPill(this, R.id.today_hero_slot, hero.slotLabel, slotTone, dark)
-
-                    // When upcoming rows are hidden on 4x2/4x1, surface the next class right in hero_meta!
-                    val metaLine = if (maxUpcoming == 0 && model.upcoming.isNotEmpty()) {
-                        val nextItem = model.upcoming.first()
-                        "${hero.timeOnlyMeta} · Next: ${nextItem.title}"
-                    } else {
-                        hero.meta
-                    }
-                    setTextViewText(R.id.today_hero_meta, metaLine)
-                    setTextColor(R.id.today_hero_meta, inkSecondary)
-
-                    if (hero.isLive && !isCompact) {
-                        setViewVisibility(R.id.today_hero_progress_wrap, View.VISIBLE)
-                        setViewVisibility(R.id.today_hero_progress_light, if (dark) View.GONE else View.VISIBLE)
-                        setViewVisibility(R.id.today_hero_progress_dark, if (dark) View.VISIBLE else View.GONE)
-                        setProgressBar(
-                            if (dark) R.id.today_hero_progress_dark else R.id.today_hero_progress_light,
-                            100,
-                            hero.progressPercent,
-                            false,
-                        )
-                    } else {
-                        setViewVisibility(R.id.today_hero_progress_wrap, View.GONE)
-                    }
-                } else {
-                    setViewVisibility(R.id.today_hero_card, View.GONE)
-                    setViewVisibility(R.id.today_empty_card, View.VISIBLE)
-                    setInt(
-                        R.id.today_empty_card,
-                        "setBackgroundResource",
-                        if (dark) R.drawable.widget_surface_dark else R.drawable.widget_surface_light,
-                    )
-                    setInt(R.id.today_empty_icon, "setColorFilter", toneTextColor(model.emptyTone, dark))
-                    setTextViewText(R.id.today_empty_title, model.emptyTitle)
-                    setTextColor(R.id.today_empty_title, inkPrimary)
-                    setTextViewText(R.id.today_empty_subtitle, model.emptySubtitle)
-                    setTextColor(R.id.today_empty_subtitle, inkSecondary)
+        fun render(provider: Class<out SlotWidget>, layout: Int, action: String,
+                   bind: RemoteViews.(Int, Int) -> Unit) {
+            for (id in manager.getAppWidgetIds(ComponentName(context, provider))) {
+                val options = manager.getAppWidgetOptions(id)
+                fun views(width: Int, height: Int) = RemoteViews(context.packageName, layout).apply {
+                    setOnClickPendingIntent(R.id.widget_root, launchIntent(context, action, id))
+                    setOnClickPendingIntent(R.id.widget_refresh, refreshIntent(context, id))
+                    // Launchers may reapply a layout to existing views after a change of size or data.
+                    removeAllViews(R.id.widget_rows)
+                    visible(R.id.widget_footer, false)
+                    val usable = (height / context.resources.configuration.fontScale.coerceAtLeast(1f)).toInt()
+                    visible(R.id.widget_refresh, width >= 210 && usable >= 86)
+                    visible(R.id.widget_header, usable >= 86)
+                    bind(width, usable)
                 }
-
-                // Upcoming class rows
-                val visibleUpcoming = model.upcoming.take(maxUpcoming)
-                setViewVisibility(
-                    R.id.today_upcoming_box,
-                    if (visibleUpcoming.isNotEmpty()) View.VISIBLE else View.GONE,
-                )
-                val rowIds = listOf(
-                    TodayRowIds(R.id.today_row_1, R.id.today_row_1_bar, R.id.today_row_1_time, R.id.today_row_1_title, R.id.today_row_1_slot),
-                    TodayRowIds(R.id.today_row_2, R.id.today_row_2_bar, R.id.today_row_2_time, R.id.today_row_2_title, R.id.today_row_2_slot),
-                    TodayRowIds(R.id.today_row_3, R.id.today_row_3_bar, R.id.today_row_3_time, R.id.today_row_3_title, R.id.today_row_3_slot),
-                )
-                rowIds.forEachIndexed { idx, idsSet ->
-                    val item = visibleUpcoming.getOrNull(idx)
-                    if (item != null) {
-                        setViewVisibility(idsSet.container, View.VISIBLE)
-                        setInt(idsSet.bar, "setColorFilter", subjectAccent(item.color, dark))
-                        setTextViewText(idsSet.time, item.startTime)
-                        setTextColor(idsSet.time, inkMuted)
-                        setTextViewText(idsSet.title, item.title)
-                        setTextColor(idsSet.title, inkPrimary)
-                        val rowTone = if (item.slotLabel == "EXTRA") WidgetTone.FEST else WidgetTone.MUTED
-                        applyPill(this, idsSet.slot, item.slotLabel, rowTone, dark)
-                    } else {
-                        setViewVisibility(idsSet.container, View.GONE)
-                    }
-                }
-
-                // Footer tasks strip (hidden in compact 4x1)
-                val footerVis = if (isCompact) View.GONE else View.VISIBLE
-                setViewVisibility(R.id.today_spacer, footerVis)
-                setViewVisibility(R.id.today_divider, footerVis)
-                setViewVisibility(R.id.today_footer, footerVis)
-                setImageViewResource(R.id.today_divider, if (dark) R.drawable.widget_divider_dark else R.drawable.widget_divider_light)
-                setInt(R.id.today_footer_dot, "setColorFilter", toneTextColor(model.footerTone, dark))
-                setTextViewText(R.id.today_footer_text, model.footerText)
-                setTextColor(
-                    R.id.today_footer_text,
-                    if (model.footerTone == WidgetTone.DANGER) toneTextColor(WidgetTone.DANGER, dark) else inkSecondary,
-                )
-                setTextColor(R.id.today_footer_cta, accentColor)
-
-                setOnClickPendingIntent(R.id.today_root, openTodayPi)
-                setOnClickPendingIntent(R.id.today_footer, openPlannerPi)
+                // Launchers report narrow/tall and wide/short bounds for the two orientations.
+                val w = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 260)
+                val h = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110)
+                val portrait = views(w, options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, h))
+                val landscape = views(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, w), h)
+                manager.updateAppWidget(id, RemoteViews(landscape, portrait))
             }
-            manager.updateAppWidget(id, views)
+        }
+
+        render(TodayWidget::class.java, R.layout.widget_today_layout, MainActivity.OPEN_TODAY) { w, h ->
+            val model = today
+            val hero = model.hero
+            heading(model.dateLabel, model.academicPillLabel, model.academicPillTone, w)
+            visible(R.id.widget_art, w >= 280)
+            setInt(R.id.widget_scenery, "setImageAlpha", if (w >= 280 && h < 190) 255 else 112)
+            setTextViewTextSize(R.id.widget_title, TypedValue.COMPLEX_UNIT_SP, if (w < 245 || h < 108) 16f else 21f)
+            visible(R.id.widget_status, hero != null && h >= 114)
+            setTextViewText(R.id.widget_status, hero?.statusLabel)
+            setTextViewText(R.id.widget_title, hero?.title ?: model.emptyTitle)
+            setTextViewText(R.id.widget_meta, when {
+                hero == null -> model.emptySubtitle
+                w >= 365 -> hero.meta
+                else -> hero.timeOnlyMeta
+            })
+            visible(R.id.widget_meta, h >= 90 || h in 55..85)
+            visible(R.id.widget_progress, hero?.isLive == true && h >= 124)
+            setProgressBar(R.id.widget_progress, 100, hero?.progressPercent ?: 0, false)
+            for (item in model.upcoming.take(((h - 154) / 36).coerceAtLeast(0))) {
+                row(context, item.title, item.slotLabel, time = item.startTime)
+            }
+            if (h >= 154) {
+                footer(model.footerText, if (model.footerTone == WidgetTone.COBALT) WidgetTone.MUTED else model.footerTone)
+                setOnClickPendingIntent(R.id.widget_footer, launchIntent(context, MainActivity.OPEN_TASKS, 302))
+            }
+        }
+
+        render(AcademicCalendarWidget::class.java, R.layout.widget_calendar_layout, MainActivity.OPEN_CALENDAR) { w, h ->
+            val model = calendar
+            heading(model.monthTitle, model.dayPillLabel, model.dayPillTone, w)
+            removeAllViews(R.id.widget_week)
+            val compact = w < 215 || h in 86..95 || h < 60
+            for (day in model.weekDays) {
+                val cell = RemoteViews(context.packageName, R.layout.widget_day)
+                val number = day.dayNumberText + if (day.hasTasks && !compact) "•" else ""
+                cell.setTextViewText(R.id.day_content, if (compact) number else "${day.dowLetter}\n$number")
+                cell.setTextViewTextSize(R.id.day_content, TypedValue.COMPLEX_UNIT_SP,
+                    if (w < 240) 11f else 14f)
+                val tone = academicTone(day.kind, day.isSwap)
+                cell.setTextColor(R.id.day_content, when {
+                    day.isToday -> android.graphics.Color.WHITE
+                    day.kind == AcademicDayKind.INSTRUCTIONAL && !day.isSwap -> 0xFF0F172A.toInt()
+                    else -> toneTextColor(tone)
+                })
+                if (day.isToday) cell.setInt(R.id.day_content, "setBackgroundResource", R.drawable.widget_day_today_light)
+                cell.setContentDescription(R.id.day_content, "${day.dateIso}, ${day.kind.label}, ${day.classCount} classes" +
+                    if (day.hasTasks) ", tasks due" else "")
+                addView(R.id.widget_week, cell)
+            }
+            visible(R.id.widget_progress, h >= 156)
+            setProgressBar(R.id.widget_progress, model.totalInstructionalDays, model.completedInstructionalDays, false)
+            if (h >= 124) {
+                val event = model.bannerText.substringAfter(" · ", model.bannerText)
+                    .takeIf { model.bannerText.startsWith("Day ") } ?: model.bannerText
+                footer("${model.bannerPill}  ·  $event", model.bannerTone)
+            }
+            for (event in model.upcomingEvents.filterNot { model.bannerText.contains(it.title) }
+                .take(((h - 156) / 36).coerceAtLeast(0))) {
+                row(context, event.title, event.dateLabel, event.tone)
+            }
+        }
+
+        render(TasksWidget::class.java, R.layout.widget_tasks_layout, MainActivity.OPEN_TASKS) { w, h ->
+            val model = tasks
+            heading("Tasks", model.badgeText, model.badgeTone, w)
+            setOnClickPendingIntent(R.id.widget_add, launchIntent(context, MainActivity.ADD_TASK, 301))
+            visible(R.id.widget_empty, model.rows.isEmpty())
+            visible(R.id.widget_meta, h >= 106 || h in 60..85)
+            setInt(R.id.widget_scenery, "setImageAlpha", if (model.rows.isEmpty() && w >= 260) 255 else 42)
+            val capacity = ((h - if (h >= 86) 50 else 18) / 36).coerceIn(1, 4)
+            for ((index, item) in model.rows.take(capacity).withIndex()) {
+                val due = if (w < 230) "" else item.dueLabel
+                row(context, item.title, due, item.dueTone,
+                    check = toggleTaskIntent(context, item.taskId, 400 + index))
+            }
+            val more = model.totalOpen - capacity
+            if (more > 0 && h >= 74 + capacity * 36) footer(if (more == 1) "1 more task" else "$more more tasks", WidgetTone.MUTED)
+            if (model.rows.isEmpty() && h >= 158) model.nextMilestoneHint?.let { footer(it, WidgetTone.MUTED) }
+        }
+
+        render(AttendanceWidget::class.java, R.layout.widget_attendance_layout, ACTION_OPEN_ATTENDANCE) { w, h ->
+            val model = attendance
+            heading("Attendance", "Target ${model.target}%", WidgetTone.MUTED, w)
+            setImageViewBitmap(R.id.widget_ring, getOrRenderAttendanceRingBitmap(
+                model.rawPercentage, model.target, model.healthTone))
+            setTextViewText(R.id.widget_percent, model.percentText)
+            setTextViewTextSize(R.id.widget_percent, TypedValue.COMPLEX_UNIT_SP,
+                if (h < 75 || h in 86..115) 12f else 17f)
+            visible(R.id.widget_copy, w >= 215)
+            setInt(R.id.widget_scenery, "setImageAlpha", if (h >= 172) 36 else 255)
+            setInt(R.id.widget_focus, "setGravity", android.view.Gravity.CENTER)
+            setTextViewText(R.id.widget_title, model.emptyHint ?: model.healthLabel)
+            setTextViewTextSize(R.id.widget_title, TypedValue.COMPLEX_UNIT_SP,
+                if (model.emptyHint != null || w < 270) 14f else 17f)
+            setTextColor(R.id.widget_title, toneTextColor(model.healthTone))
+            visible(R.id.widget_meta, h >= 96 || h in 60..85)
+            setTextViewText(R.id.widget_meta, if (w >= 260 && model.rawPercentage != null) "${model.conductedMeta} attended" else model.conductedMeta)
+            for (item in model.rows.take(((h - 136) / 36).coerceAtLeast(0))) {
+                row(context, item.name, if (w >= 260) "${item.pctLabel}  ·  ${item.marginLabel}" else item.pctLabel,
+                    item.marginTone)
+            }
         }
     }
 
-    private fun updateTasksWidgets(
+    private fun RemoteViews.visible(id: Int, show: Boolean) =
+        setViewVisibility(id, if (show) View.VISIBLE else View.GONE)
+
+    private fun RemoteViews.heading(label: String, detail: String, tone: WidgetTone, width: Int) {
+        setTextViewText(R.id.widget_heading, label)
+        visible(R.id.widget_badge, width >= 260)
+        setTextViewText(R.id.widget_badge, detail)
+        setTextColor(R.id.widget_badge, toneTextColor(tone))
+    }
+
+    private fun RemoteViews.footer(label: String, tone: WidgetTone) {
+        visible(R.id.widget_footer, true)
+        setTextViewText(R.id.widget_footer, label)
+        setTextColor(R.id.widget_footer, toneTextColor(tone))
+    }
+
+    private fun RemoteViews.row(
         context: Context,
-        manager: AppWidgetManager,
-        state: WorkspaceSnapshot,
-        dark: Boolean,
-        now: LocalDateTime,
+        title: String,
+        note: String,
+        tone: WidgetTone = WidgetTone.MUTED,
+        time: String? = null,
+        check: PendingIntent? = null,
     ) {
-        val ids = manager.getAppWidgetIds(ComponentName(context, TasksWidget::class.java))
-        if (ids.isEmpty()) return
-        val model = buildTasksModel(state, now)
+        val row = RemoteViews(context.packageName, R.layout.widget_row)
+        row.setTextViewText(R.id.row_title, title)
+        row.setTextViewText(R.id.row_note, note)
+        row.setTextColor(R.id.row_note, toneTextColor(tone))
+        if (time != null) {
+            row.visible(R.id.row_time, true)
+            row.setTextViewText(R.id.row_time, time)
+        }
+        if (check != null) {
+            row.visible(R.id.row_check, true)
+            row.setInt(R.id.row_check, "setColorFilter", toneTextColor(tone))
+            row.setContentDescription(R.id.row_check, "Complete $title")
+            row.setOnClickPendingIntent(R.id.row_check, check)
+        }
+        addView(R.id.widget_rows, row)
+    }
 
-        val inkPrimary = if (dark) 0xFFF6F6F7.toInt() else 0xFF0F172A.toInt()
-        val inkSecondary = if (dark) 0xFFC3C3C9.toInt() else 0xFF525D70.toInt()
-        val inkMuted = if (dark) 0xFF9C9CA5.toInt() else 0xFF64748B.toInt()
-        val accentColor = if (dark) 0xFFB2C4FF.toInt() else 0xFF2563EB.toInt()
-        val openPlannerPi = launchIntent(context, MainActivity.OPEN_TASKS, 103)
-
-        for (id in ids) {
-            val height = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
-            val isCompact = height in 1..95
-            val maxRows = when {
-                isCompact -> 1
-                height in 96..145 -> 2
-                height == 0 || height in 146..204 -> 3
-                else -> 4
-            }
-
-            val views = RemoteViews(context.packageName, R.layout.widget_tasks_layout).apply {
-                setInt(R.id.tasks_root, "setBackgroundResource", if (dark) R.drawable.widget_dark else R.drawable.widget_light)
-                setImageViewResource(R.id.tasks_brand, if (dark) R.drawable.widget_brand_mark_dark else R.drawable.widget_brand_mark)
-                setTextColor(R.id.tasks_heading, inkPrimary)
-                applyPill(this, R.id.tasks_badge, model.badgeText, model.badgeTone, dark)
-                setViewVisibility(R.id.tasks_header, if (isCompact) View.GONE else View.VISIBLE)
-
-                if (model.rows.isEmpty()) {
-                    setViewVisibility(R.id.tasks_empty_card, View.VISIBLE)
-                    setViewVisibility(R.id.tasks_list, View.GONE)
-                    setInt(
-                        R.id.tasks_empty_card,
-                        "setBackgroundResource",
-                        if (dark) R.drawable.widget_surface_dark else R.drawable.widget_surface_light,
-                    )
-                    setInt(R.id.tasks_empty_icon, "setColorFilter", toneTextColor(WidgetTone.SAFE, dark))
-                    setTextColor(R.id.tasks_empty_title, inkPrimary)
-                    setTextColor(R.id.tasks_empty_subtitle, inkSecondary)
-                } else {
-                    setViewVisibility(R.id.tasks_empty_card, View.GONE)
-                    setViewVisibility(R.id.tasks_list, View.VISIBLE)
-                    setInt(
-                        R.id.task_row_1,
-                        "setBackgroundResource",
-                        if (dark) R.drawable.widget_surface_dark else R.drawable.widget_surface_light,
-                    )
-
-                    val rowSets = listOf(
-                        TaskRowIds(R.id.task_row_1, R.id.task_row_1_ring, R.id.task_row_1_title, R.id.task_row_1_meta, R.id.task_row_1_due),
-                        TaskRowIds(R.id.task_row_2, R.id.task_row_2_ring, R.id.task_row_2_title, R.id.task_row_2_meta, R.id.task_row_2_due),
-                        TaskRowIds(R.id.task_row_3, R.id.task_row_3_ring, R.id.task_row_3_title, R.id.task_row_3_meta, R.id.task_row_3_due),
-                        TaskRowIds(R.id.task_row_4, R.id.task_row_4_ring, R.id.task_row_4_title, R.id.task_row_4_meta, R.id.task_row_4_due),
-                    )
-                    val shown = model.rows.take(maxRows)
-                    rowSets.forEachIndexed { idx, rowIds ->
-                        val item = shown.getOrNull(idx)
-                        if (item != null) {
-                            setViewVisibility(rowIds.container, View.VISIBLE)
-                            val ringColor = when {
-                                item.isOverdue -> toneTextColor(WidgetTone.DANGER, dark)
-                                item.isHighPriority -> toneTextColor(WidgetTone.WARNING, dark)
-                                item.isDueToday -> accentColor
-                                else -> inkMuted
-                            }
-                            setInt(rowIds.ring, "setColorFilter", ringColor)
-                            setTextViewText(rowIds.title, item.title)
-                            setTextColor(rowIds.title, inkPrimary)
-
-                            // Show meta subtitle on the primary highlight card (and on secondary rows if roomy)
-                            val showMeta = item.meta.isNotEmpty() && (idx == 0 || height >= 205)
-                            setViewVisibility(rowIds.meta, if (showMeta) View.VISIBLE else View.GONE)
-                            if (showMeta) {
-                                setTextViewText(rowIds.meta, item.meta)
-                                setTextColor(rowIds.meta, inkMuted)
-                            }
-                            applyPill(this, rowIds.due, item.dueLabel, item.dueTone, dark)
-                        } else {
-                            setViewVisibility(rowIds.container, View.GONE)
-                        }
-                    }
-                }
-
-                val overflow = (model.totalOpen - maxRows).coerceAtLeast(0)
-                val showFooter = !isCompact && (height == 0 || height >= 132 || overflow > 0)
-                val footerVis = if (showFooter) View.VISIBLE else View.GONE
-                setViewVisibility(R.id.tasks_spacer, footerVis)
-                setViewVisibility(R.id.tasks_divider, footerVis)
-                setViewVisibility(R.id.tasks_footer, footerVis)
-                setImageViewResource(R.id.tasks_divider, if (dark) R.drawable.widget_divider_dark else R.drawable.widget_divider_light)
-                setTextViewText(
-                    R.id.tasks_footer_left,
-                    when {
-                        overflow > 0 -> "+$overflow more in planner"
-                        model.totalOpen > 0 -> "Calendar & deadlines"
-                        else -> "Tap to add a deadline"
-                    },
-                )
-                setTextColor(R.id.tasks_footer_left, inkMuted)
-                setTextColor(R.id.tasks_footer_cta, accentColor)
-
-                setOnClickPendingIntent(R.id.tasks_root, openPlannerPi)
-            }
-            manager.updateAppWidget(id, views)
+    private fun getOrRenderAttendanceRingBitmap(
+        percent: Float?,
+        target: Int,
+        tone: WidgetTone,
+    ): Bitmap {
+        val pctKey = percent?.roundToInt()?.coerceIn(0, 100) ?: -1
+        val key = "ring_${pctKey}_${target}_${tone.name}"
+        synchronized(ringBitmapCache) {
+            ringBitmapCache.get(key)?.takeIf { !it.isRecycled }?.let { return it }
+            val bmp = renderAttendanceRingBitmap(percent, target, tone)
+            ringBitmapCache.put(key, bmp)
+            return bmp
         }
     }
 
-    private fun updateAttendanceWidgets(
-        context: Context,
-        manager: AppWidgetManager,
-        state: WorkspaceSnapshot,
-        dark: Boolean,
-    ) {
-        val ids = manager.getAppWidgetIds(ComponentName(context, AttendanceWidget::class.java))
-        if (ids.isEmpty()) return
-        val model = buildAttendanceModel(state)
+    private fun renderAttendanceRingBitmap(
+        percent: Float?,
+        target: Int,
+        tone: WidgetTone,
+    ): Bitmap {
+        val size = 180
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val stroke = 15f
+        val pad = stroke + 6f
+        val bounds = RectF(pad, pad, size - pad, size - pad)
 
-        val inkPrimary = if (dark) 0xFFF6F6F7.toInt() else 0xFF0F172A.toInt()
-        val inkSecondary = if (dark) 0xFFC3C3C9.toInt() else 0xFF525D70.toInt()
-        val inkMuted = if (dark) 0xFF9C9CA5.toInt() else 0xFF64748B.toInt()
-        val openAttendancePi = launchIntent(context, ACTION_OPEN_ATTENDANCE, 104)
+        val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeWidth = stroke
+            color = 0xFFE2E8F0.toInt()
+        }
+        canvas.drawArc(bounds, 135f, 270f, false, trackPaint)
 
-        for (id in ids) {
-            val options = manager.getAppWidgetOptions(id)
-            val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
-            val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
-            val isNarrow = width in 1..205
-            val maxRows = when {
-                isNarrow && height in 1..155 -> 1
-                height == 0 || height < 185 -> 2
-                else -> 3
-            }
-
-            val views = RemoteViews(context.packageName, R.layout.widget_attendance_layout).apply {
-                setInt(R.id.att_root, "setBackgroundResource", if (dark) R.drawable.widget_dark else R.drawable.widget_light)
-                setImageViewResource(R.id.att_brand, if (dark) R.drawable.widget_brand_mark_dark else R.drawable.widget_brand_mark)
-                setTextColor(R.id.att_heading, inkPrimary)
-                applyPill(this, R.id.att_health_pill, model.healthLabel, model.healthTone, dark)
-
-                setTextViewText(R.id.att_percent, model.percentText)
-                setTextColor(R.id.att_percent, inkPrimary)
-                setTextViewText(R.id.att_meta, model.metaText)
-                setTextColor(R.id.att_meta, inkSecondary)
-                setViewVisibility(R.id.att_meta, if (isNarrow) View.GONE else View.VISIBLE)
-
-                // Toggle the exact semantic + theme rounded ProgressBar (100% RemoteViews-safe)
-                val activeProgressId = when (model.healthTone) {
-                    WidgetTone.DANGER -> if (dark) R.id.att_progress_danger_dark else R.id.att_progress_danger_light
-                    WidgetTone.WARNING -> if (dark) R.id.att_progress_warning_dark else R.id.att_progress_warning_light
-                    else -> if (dark) R.id.att_progress_safe_dark else R.id.att_progress_safe_light
-                }
-                val allProgressIds = listOf(
-                    R.id.att_progress_safe_light,
-                    R.id.att_progress_safe_dark,
-                    R.id.att_progress_warning_light,
-                    R.id.att_progress_warning_dark,
-                    R.id.att_progress_danger_light,
-                    R.id.att_progress_danger_dark,
-                )
-                for (pid in allProgressIds) {
-                    setViewVisibility(pid, if (pid == activeProgressId) View.VISIBLE else View.GONE)
-                }
-                setProgressBar(activeProgressId, 100, model.progressPercent, false)
-
-                if (model.emptyHint != null) {
-                    setViewVisibility(R.id.att_empty_hint, View.VISIBLE)
-                    setViewVisibility(R.id.att_subjects_box, View.GONE)
-                    setInt(
-                        R.id.att_empty_hint,
-                        "setBackgroundResource",
-                        if (dark) R.drawable.widget_surface_dark else R.drawable.widget_surface_light,
-                    )
-                    setTextViewText(R.id.att_empty_hint, model.emptyHint)
-                    setTextColor(R.id.att_empty_hint, inkSecondary)
-                } else {
-                    setViewVisibility(R.id.att_empty_hint, View.GONE)
-                    setViewVisibility(R.id.att_subjects_box, View.VISIBLE)
-
-                    val rowSets = listOf(
-                        AttendanceRowIds(R.id.att_row_1, R.id.att_row_1_dot, R.id.att_row_1_name, R.id.att_row_1_pct, R.id.att_row_1_margin),
-                        AttendanceRowIds(R.id.att_row_2, R.id.att_row_2_dot, R.id.att_row_2_name, R.id.att_row_2_pct, R.id.att_row_2_margin),
-                        AttendanceRowIds(R.id.att_row_3, R.id.att_row_3_dot, R.id.att_row_3_name, R.id.att_row_3_pct, R.id.att_row_3_margin),
-                    )
-                    val shown = model.rows.take(maxRows)
-                    rowSets.forEachIndexed { idx, rowIds ->
-                        val item = shown.getOrNull(idx)
-                        if (item != null) {
-                            setViewVisibility(rowIds.container, View.VISIBLE)
-                            setInt(rowIds.dot, "setColorFilter", subjectAccent(item.color, dark))
-                            setTextViewText(rowIds.name, item.name)
-                            setTextColor(rowIds.name, inkPrimary)
-                            setTextViewText(rowIds.pct, item.pctLabel)
-                            setTextColor(rowIds.pct, inkMuted)
-                            setViewVisibility(rowIds.pct, if (isNarrow) View.GONE else View.VISIBLE)
-                            applyPill(this, rowIds.margin, item.marginLabel, item.marginTone, dark)
-                        } else {
-                            setViewVisibility(rowIds.container, View.GONE)
-                        }
+        if (percent != null) {
+            val fraction = (percent / 100f).coerceIn(0f, 1f)
+            if (fraction > 0f) {
+                val activePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeCap = Paint.Cap.ROUND
+                    strokeWidth = stroke
+                    color = when (tone) {
+                        WidgetTone.DANGER -> toneTextColor(WidgetTone.DANGER)
+                        WidgetTone.WARNING -> toneTextColor(WidgetTone.WARNING)
+                        WidgetTone.SAFE -> toneTextColor(WidgetTone.SAFE)
+                        else -> toneTextColor(WidgetTone.COBALT)
                     }
                 }
-
-                setOnClickPendingIntent(R.id.att_root, openAttendancePi)
+                canvas.drawArc(bounds, 135f, 270f * fraction, false, activePaint)
             }
-            manager.updateAppWidget(id, views)
         }
+
+        // Target threshold notch extending slightly across the track
+        val cx = size / 2f
+        val cy = size / 2f
+        val radius = (size / 2f) - pad
+        val targetAngleRad = Math.toRadians(135.0 + 270.0 * (target.coerceIn(1, 100) / 100.0))
+        val innerR = radius - stroke * 0.65f
+        val outerR = radius + stroke * 0.65f
+        val notchPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeWidth = 4.2f
+            color = 0xFF0F172A.toInt()
+        }
+        canvas.drawLine(
+            (cx + innerR * cos(targetAngleRad)).toFloat(),
+            (cy + innerR * sin(targetAngleRad)).toFloat(),
+            (cx + outerR * cos(targetAngleRad)).toFloat(),
+            (cy + outerR * sin(targetAngleRad)).toFloat(),
+            notchPaint,
+        )
+        return bmp
+    }
+
+    private fun formatAcademicPill(
+        academicDay: com.nitc.slotone.model.AcademicDayInfo,
+    ): Pair<String, WidgetTone> = when {
+        academicDay.isTimetableSwap && academicDay.instructionalDayNumber != null ->
+            "Day ${academicDay.instructionalDayNumber}/${NitcAcademicCalendar.TOTAL_INSTRUCTIONAL_DAYS} · ↪ ${academicDay.followsWeekday?.shortLabel ?: "Fri"} TT" to WidgetTone.COBALT
+        academicDay.isTimetableSwap ->
+            "↪ ${academicDay.followsWeekday?.shortLabel ?: "Fri"} TT" to WidgetTone.COBALT
+        academicDay.instructionalDayNumber != null ->
+            "Day ${academicDay.instructionalDayNumber}/${NitcAcademicCalendar.TOTAL_INSTRUCTIONAL_DAYS}" to WidgetTone.COBALT
+        academicDay.kind == AcademicDayKind.HOLIDAY -> "Holiday" to WidgetTone.DANGER
+        academicDay.kind == AcademicDayKind.MID_SEM -> "Mid Sem" to WidgetTone.EXAM
+        academicDay.kind == AcademicDayKind.END_SEM -> "End Sem" to WidgetTone.EXAM
+        academicDay.kind == AcademicDayKind.FEST -> "Ragam '27" to WidgetTone.FEST
+        academicDay.kind == AcademicDayKind.BUFFER -> "Buffer Day" to WidgetTone.SAFE
+        academicDay.kind == AcademicDayKind.ENROLLMENT -> "Enrollment" to WidgetTone.WARNING
+        academicDay.kind == AcademicDayKind.WEEKEND -> "Weekend" to WidgetTone.MUTED
+        else -> "Slot 1" to WidgetTone.MUTED
+    }
+
+    private fun buildTomorrowOrNextPreview(today: LocalDate, state: WorkspaceSnapshot): String? {
+        val tomorrow = today.plusDays(1)
+        val tmrIso = tomorrow.toString()
+        val tmrAcademic = NitcAcademicCalendar.resolveDay(
+            dateStr = tmrIso,
+            customOverrides = state.calendarOverrides,
+            respectAcademicCalendar = state.settings.respectAcademicCalendar,
+        )
+        val tmrSessions = TimetableEngine.resolveSessionsForDate(
+            dateStr = tmrIso,
+            subjects = state.subjects,
+            overrides = state.overrides,
+            attendanceRecords = emptyList(),
+            calendarOverrides = state.calendarOverrides,
+            respectAcademicCalendar = state.settings.respectAcademicCalendar,
+        ).filter { it.state != SessionState.CANCELED }
+
+        if (tmrSessions.isNotEmpty()) {
+            val first = tmrSessions.first()
+            val swapTag = if (tmrAcademic.isTimetableSwap) {
+                " (↪ ${tmrAcademic.followsWeekday?.shortLabel ?: "Fri"} TT)"
+            } else {
+                ""
+            }
+            return "Tomorrow$swapTag · ${first.periodId.startTime} ${first.subject.name}"
+        }
+
+        // Tomorrow has no classes: disclose tomorrow's academic status + scan ahead up to 14 days for next class
+        val tmrStatus = when {
+            tmrAcademic.kind == AcademicDayKind.WEEKEND -> "Tomorrow: ${tmrAcademic.dayKey.fullLabel}"
+            tmrAcademic.title.isNotBlank() -> "Tomorrow: ${tmrAcademic.title}"
+            else -> "Tomorrow: Free day"
+        }
+        for (offset in 2L..14L) {
+            val future = today.plusDays(offset)
+            val futureSessions = TimetableEngine.resolveSessionsForDate(
+                dateStr = future.toString(),
+                subjects = state.subjects,
+                overrides = state.overrides,
+                attendanceRecords = emptyList(),
+                calendarOverrides = state.calendarOverrides,
+                respectAcademicCalendar = state.settings.respectAcademicCalendar,
+            ).filter { it.state != SessionState.CANCELED }
+            if (futureSessions.isNotEmpty()) {
+                val first = futureSessions.first()
+                val dayShort = NitcAcademicCalendar.dayKeyFromLocalDate(future).shortLabel
+                return "$tmrStatus · Next $dayShort ${first.periodId.startTime}"
+            }
+        }
+        return tmrStatus
+    }
+
+    private fun academicTone(kind: AcademicDayKind, isSwap: Boolean): WidgetTone = when {
+        isSwap -> WidgetTone.COBALT
+        kind == AcademicDayKind.HOLIDAY -> WidgetTone.DANGER
+        kind == AcademicDayKind.MID_SEM || kind == AcademicDayKind.END_SEM -> WidgetTone.EXAM
+        kind == AcademicDayKind.FEST || kind == AcademicDayKind.RESULTS -> WidgetTone.FEST
+        kind == AcademicDayKind.BUFFER -> WidgetTone.SAFE
+        kind == AcademicDayKind.ENROLLMENT -> WidgetTone.WARNING
+        kind == AcademicDayKind.MILESTONE || kind == AcademicDayKind.INSTRUCTIONAL -> WidgetTone.COBALT
+        else -> WidgetTone.MUTED
     }
 
     private fun launchIntent(context: Context, actionName: String, requestCode: Int): PendingIntent =
@@ -858,81 +1103,34 @@ object HomeWidgets {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-    private fun applyPill(
-        views: RemoteViews,
-        viewId: Int,
-        label: String,
-        tone: WidgetTone,
-        dark: Boolean,
-    ) {
-        views.setTextViewText(viewId, label)
-        views.setInt(viewId, "setBackgroundResource", pillDrawable(tone, dark))
-        views.setTextColor(viewId, toneTextColor(tone, dark))
+    private fun refreshIntent(context: Context, requestCode: Int): PendingIntent =
+        PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            Intent(context, RefreshReceiver::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+    private fun toggleTaskIntent(context: Context, taskId: String, requestCode: Int): PendingIntent =
+        PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            Intent(context, TasksWidget::class.java).apply {
+                action = TasksWidget.ACTION_TOGGLE_TASK
+                data = android.net.Uri.fromParts("slotone-task", taskId, null)
+                putExtra(TasksWidget.EXTRA_TASK_ID, taskId)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+    private fun toneTextColor(tone: WidgetTone): Int = when (tone) {
+        WidgetTone.COBALT -> 0xFF2058D6.toInt()
+        WidgetTone.SAFE -> 0xFF15803D.toInt()
+        WidgetTone.WARNING -> 0xFFB45309.toInt()
+        WidgetTone.DANGER -> 0xFFDC2626.toInt()
+        WidgetTone.EXAM -> 0xFFC2410C.toInt()
+        WidgetTone.FEST -> 0xFF7C3AED.toInt()
+        WidgetTone.MUTED -> 0xFF525D70.toInt()
     }
 
-    private fun pillDrawable(tone: WidgetTone, dark: Boolean): Int = when (tone) {
-        WidgetTone.COBALT -> if (dark) R.drawable.widget_pill_cobalt_dark else R.drawable.widget_pill_cobalt_light
-        WidgetTone.SAFE -> if (dark) R.drawable.widget_pill_safe_dark else R.drawable.widget_pill_safe_light
-        WidgetTone.WARNING -> if (dark) R.drawable.widget_pill_warning_dark else R.drawable.widget_pill_warning_light
-        WidgetTone.DANGER -> if (dark) R.drawable.widget_pill_danger_dark else R.drawable.widget_pill_danger_light
-        WidgetTone.FEST -> if (dark) R.drawable.widget_pill_fest_dark else R.drawable.widget_pill_fest_light
-        WidgetTone.MUTED -> if (dark) R.drawable.widget_pill_muted_dark else R.drawable.widget_pill_muted_light
-    }
-
-    private fun toneTextColor(tone: WidgetTone, dark: Boolean): Int = when (tone) {
-        WidgetTone.COBALT -> if (dark) 0xFFB2C4FF.toInt() else 0xFF2563EB.toInt()
-        WidgetTone.SAFE -> if (dark) 0xFF83DAB2.toInt() else 0xFF15803D.toInt()
-        WidgetTone.WARNING -> if (dark) 0xFFFFC871.toInt() else 0xFFA85B08.toInt()
-        WidgetTone.DANGER -> if (dark) 0xFFFF9F9D.toInt() else 0xFFDC2626.toInt()
-        WidgetTone.FEST -> if (dark) 0xFFC5B2FA.toInt() else 0xFF7C3AED.toInt()
-        WidgetTone.MUTED -> if (dark) 0xFFC3C3C9.toInt() else 0xFF525D70.toInt()
-    }
-
-    private fun subjectAccent(color: SubjectColorId, dark: Boolean): Int = if (dark) {
-        when (color) {
-            SubjectColorId.COBALT -> 0xFF87CFFF.toInt()
-            SubjectColorId.INDIGO -> 0xFFB8A6FF.toInt()
-            SubjectColorId.AMBER -> 0xFFF4CE79.toInt()
-            SubjectColorId.ORANGE -> 0xFFFFAC79.toInt()
-            SubjectColorId.ROSE -> 0xFFF39EC4.toInt()
-            SubjectColorId.EMERALD -> 0xFF82D9AC.toInt()
-            SubjectColorId.TEAL -> 0xFF78DBD4.toInt()
-            SubjectColorId.SLATE -> 0xFFBCC2CD.toInt()
-        }
-    } else {
-        when (color) {
-            SubjectColorId.COBALT -> 0xFF0284C7.toInt()
-            SubjectColorId.INDIGO -> 0xFF7C3AED.toInt()
-            SubjectColorId.AMBER -> 0xFFA85B08.toInt()
-            SubjectColorId.ORANGE -> 0xFFC0470B.toInt()
-            SubjectColorId.ROSE -> 0xFFDB2777.toInt()
-            SubjectColorId.EMERALD -> 0xFF16A34A.toInt()
-            SubjectColorId.TEAL -> 0xFF0D9488.toInt()
-            SubjectColorId.SLATE -> 0xFF64748B.toInt()
-        }
-    }
-
-    private data class TodayRowIds(
-        val container: Int,
-        val bar: Int,
-        val time: Int,
-        val title: Int,
-        val slot: Int,
-    )
-
-    private data class TaskRowIds(
-        val container: Int,
-        val ring: Int,
-        val title: Int,
-        val meta: Int,
-        val due: Int,
-    )
-
-    private data class AttendanceRowIds(
-        val container: Int,
-        val dot: Int,
-        val name: Int,
-        val pct: Int,
-        val margin: Int,
-    )
 }

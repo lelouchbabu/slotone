@@ -80,4 +80,20 @@ class LiveAndReminderTest {
         assertEquals(task.title, HomeWidgets.content(workspace, true, now).title)
         assertEquals("All clear", HomeWidgets.content(workspace.copy(tasks = listOf(task.copy(completed = true))), true, now).title)
     }
+
+    @Test fun widgetModelsShowOnlyActionableItems() {
+        val now = LocalDateTime.parse("2026-12-29T09:10")
+        assertNull(HomeWidgets.buildTodayModel(workspace, now).hero)
+        val live = HomeWidgets.buildTodayModel(workspace.copy(overrides = emptyList()), now).hero!!
+        assertEquals(db.name, live.title)
+        assertTrue(live.isLive)
+        assertEquals(20, live.progressPercent)
+        assertNull(HomeWidgets.buildAttendanceModel(WorkspaceSnapshot()).rawPercentage)
+        val done = workspace.copy(tasks = listOf(task.copy(completed = true)))
+        assertTrue(HomeWidgets.buildTasksModel(done, now).rows.isEmpty())
+        val days = HomeWidgets.buildCalendarModel(done, now).weekDays
+        assertEquals(7, days.size)
+        assertEquals("2026-12-29", days.single { it.isToday }.dateIso)
+        assertTrue(days.none { it.hasTasks })
+    }
 }

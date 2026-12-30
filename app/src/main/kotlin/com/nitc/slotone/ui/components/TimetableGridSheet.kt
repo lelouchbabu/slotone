@@ -2,26 +2,27 @@ package com.nitc.slotone.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloseFullscreen
-import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -34,10 +35,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -60,6 +63,7 @@ import com.nitc.slotone.model.WeekdayKey
 import com.nitc.slotone.ui.theme.SlotOneColors
 import com.nitc.slotone.ui.theme.palette
 import com.nitc.slotone.ui.theme.tone
+import java.time.DayOfWeek
 
 @Composable
 fun LiveTimetableSheetCard(
@@ -73,11 +77,9 @@ fun LiveTimetableSheetCard(
     onTapNonInstructionalRow: (AcademicDayInfo) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
+    SurfaceCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
-        color = SlotOneColors.Surface,
-        border = BorderStroke(0.75.dp, SlotOneColors.Hairline),
     ) {
         LiveSheetMatrix(
             days = days,
@@ -92,6 +94,7 @@ fun LiveTimetableSheetCard(
     if (fullscreenOpen) {
         LandscapeFullscreenSheetDialog(
             title = fullscreenTitle,
+            showLiveLegend = true,
             onDismiss = onDismissFullscreen,
         ) {
             LiveSheetMatrix(
@@ -129,11 +132,9 @@ fun StandardTimetableSheetCard(
         cells.associateBy { "${it.day.name}_${it.periodId.name}" }
     }
 
-    Surface(
+    SurfaceCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
-        color = SlotOneColors.Surface,
-        border = BorderStroke(0.75.dp, SlotOneColors.Hairline),
     ) {
         StandardSheetMatrix(
             lookup = lookup,
@@ -146,7 +147,8 @@ fun StandardTimetableSheetCard(
 
     if (fullscreenOpen) {
         LandscapeFullscreenSheetDialog(
-            title = "NITC Slot System 1",
+            title = "NITC Slot System 1 · Master Matrix",
+            showLiveLegend = false,
             onDismiss = onDismissFullscreen,
         ) {
             StandardSheetMatrix(
@@ -175,107 +177,163 @@ private fun LiveSheetMatrix(
     onTapEmptyCell: (dateIso: String, periodId: PeriodId) -> Unit,
     onTapNonInstructionalRow: (AcademicDayInfo) -> Unit,
 ) {
+    val clock = currentMinute()
+    val nowMinutes = clock.hour * 60 + clock.minute
+    val hasTodayInWeek = remember(days, todayIso) { days.any { it.date == todayIso } }
+    val activePeriod = remember(nowMinutes, hasTodayInWeek) {
+        if (!hasTodayInWeek) null
+        else NitcSlots.ALL_PERIODS.firstOrNull { nowMinutes in it.startMinutes until it.endMinutes }
+    }
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(6.dp),
+            .padding(horizontal = 6.dp, vertical = 6.dp),
     ) {
         val availableWidth = maxWidth
         val availableHeight = maxHeight
-        val dayColWidth = (availableWidth * 0.105f).coerceIn(36.dp, 62.dp)
-        val lunchColWidth = (availableWidth * 0.032f).coerceIn(10.dp, 26.dp)
-        val periodColWidth = ((availableWidth - dayColWidth - lunchColWidth) / 9f).coerceAtLeast(26.dp)
+        val dayColWidth = (availableWidth * 0.115f).coerceIn(38.dp, 66.dp)
+        val lunchColWidth = (availableWidth * 0.032f).coerceIn(10.dp, 24.dp)
+        val periodColWidth = (availableWidth - dayColWidth - lunchColWidth) / 9f
 
-        val headerHeight = if (compact) 30.dp else 28.dp
+        val headerHeight = if (compact) 32.dp else 30.dp
         val rowCount = days.size.coerceAtLeast(1)
         val rowHeight = if (compact && availableHeight != Dp.Unspecified && availableHeight > 220.dp) {
-            ((availableHeight - headerHeight) / rowCount.toFloat()).coerceIn(50.dp, 74.dp)
+            ((availableHeight - headerHeight - 8.dp) / rowCount.toFloat()).coerceIn(52.dp, 78.dp)
         } else {
-            54.dp
+            58.dp
         }
 
         Column(modifier = Modifier.fillMaxWidth()) {
-            // Clean minimal time header row
-            Row(modifier = Modifier.height(headerHeight), verticalAlignment = Alignment.CenterVertically) {
+            // Crisp Matrix Header Band
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(headerHeight)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(SlotOneColors.SheetHeaderBg),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Box(modifier = Modifier.width(dayColWidth), contentAlignment = Alignment.Center) {
                     Text(
-                        text = "",
-                        fontSize = 9.sp,
-                        color = SlotOneColors.InkMuted,
+                        text = "DAY",
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.6.sp,
+                        color = SlotOneColors.InkSubtle,
                     )
                 }
                 NitcSlots.MORNING_PERIODS.forEach { period ->
-                    PeriodHeaderText(period, periodColWidth, compact)
+                    PeriodHeaderText(
+                        period = period,
+                        width = periodColWidth,
+                        compact = compact,
+                        isActive = period == activePeriod,
+                    )
                 }
                 Box(modifier = Modifier.width(lunchColWidth), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = "·",
-                        fontSize = 11.sp,
-                        color = SlotOneColors.InkMuted,
+                    Box(
+                        modifier = Modifier
+                            .size(4.dp)
+                            .clip(CircleShape)
+                            .background(SlotOneColors.HairlineStrong),
                     )
                 }
                 NitcSlots.AFTERNOON_PERIODS.forEach { period ->
-                    PeriodHeaderText(period, periodColWidth, compact)
+                    PeriodHeaderText(
+                        period = period,
+                        width = periodColWidth,
+                        compact = compact,
+                        isActive = period == activePeriod,
+                    )
                 }
             }
 
-            HorizontalDivider(thickness = 0.6.dp, color = SlotOneColors.Hairline)
+            Spacer(modifier = Modifier.height(4.dp))
 
             days.forEachIndexed { rowIdx, dayBundle ->
                 val isToday = dayBundle.date == todayIso
                 val info = dayBundle.academicDay
                 val hasAnySessions = dayBundle.sessions.isNotEmpty()
+                val rowBg = if (isToday) {
+                    SlotOneColors.SheetTodayBg.copy(alpha = 0.55f)
+                } else {
+                    Color.Transparent
+                }
 
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(rowHeight),
+                        .height(rowHeight)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(rowBg),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // Minimal Day Label Cell
+                    // Day Label Pill (cobalt accent for Today, never glaring white slab)
+                    val dayBg = when {
+                        isToday -> SlotOneColors.AccentButton
+                        info.isTimetableSwap -> SlotOneColors.AccentSoft
+                        else -> Color.Transparent
+                    }
+                    val dayBorder = when {
+                        isToday -> Color.Transparent
+                        info.isTimetableSwap -> SlotOneColors.AccentBorder
+                        else -> Color.Transparent
+                    }
                     Box(
                         modifier = Modifier
                             .width(dayColWidth)
                             .fillMaxHeight()
                             .padding(vertical = 3.dp, horizontal = 2.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(
-                                when {
-                                    isToday -> SlotOneColors.Action
-                                    info.isTimetableSwap -> SlotOneColors.AccentSoft
-                                    else -> Color.Transparent
-                                }
+                            .background(dayBg)
+                            .then(
+                                if (dayBorder != Color.Transparent) {
+                                    Modifier.border(0.75.dp, dayBorder, RoundedCornerShape(10.dp))
+                                } else {
+                                    Modifier
+                                },
                             )
-                            .clickable { onTapNonInstructionalRow(info) },
+                            .bounceClick(pressedScale = 0.94f, haptic = true) { onTapNonInstructionalRow(info) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(1.dp),
+                        ) {
                             Text(
                                 text = dayBundle.day.shortLabel,
                                 fontSize = if (compact) 11.sp else 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = when {
-                                    isToday -> SlotOneColors.OnAction
+                                    isToday -> SlotOneColors.OnAccent
                                     info.isTimetableSwap -> SlotOneColors.Accent
                                     else -> SlotOneColors.InkPrimary
                                 },
                                 lineHeight = 11.sp,
                             )
                             if (info.isTimetableSwap && info.followsWeekday != null) {
+                                val swapText = if (info.instructionalDayNumber != null && compact) {
+                                    "D${info.instructionalDayNumber}·↪${info.followsWeekday.name}"
+                                } else {
+                                    "↪${info.followsWeekday.name}"
+                                }
                                 Text(
-                                    text = info.followsWeekday.name,
-                                    fontSize = 7.sp,
+                                    text = swapText,
+                                    fontSize = if (compact) 7.5.sp else 7.sp,
                                     fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = if (isToday) SlotOneColors.OnAction.copy(alpha = .8f) else SlotOneColors.Accent,
-                                    lineHeight = 8.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isToday) SlotOneColors.OnAccent.copy(alpha = 0.9f) else SlotOneColors.Accent,
+                                    lineHeight = 8.5.sp,
+                                    maxLines = 1,
                                 )
                             } else if (info.instructionalDayNumber != null) {
                                 Text(
                                     text = "D${info.instructionalDayNumber}",
-                                    fontSize = 7.5.sp,
+                                    fontSize = 8.sp,
                                     fontFamily = FontFamily.Monospace,
-                                    color = if (isToday) SlotOneColors.OnAction.copy(alpha = .7f) else SlotOneColors.InkMuted,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (isToday) SlotOneColors.OnAccent.copy(alpha = 0.85f) else SlotOneColors.InkMuted,
                                     lineHeight = 9.sp,
                                 )
                             }
@@ -292,7 +350,8 @@ private fun LiveSheetMatrix(
                                 .padding(horizontal = 3.dp, vertical = 4.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(tone.bg)
-                                .clickable { onTapNonInstructionalRow(info) }
+                                .border(0.75.dp, tone.border, RoundedCornerShape(10.dp))
+                                .bounceClick(pressedScale = 0.985f) { onTapNonInstructionalRow(info) }
                                 .padding(horizontal = 12.dp),
                             contentAlignment = Alignment.CenterStart,
                         ) {
@@ -300,10 +359,15 @@ private fun LiveSheetMatrix(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(7.dp),
                             ) {
-                                Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(tone.dot))
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.5.dp)
+                                        .clip(CircleShape)
+                                        .background(tone.dot),
+                                )
                                 Text(
                                     text = info.title,
-                                    fontSize = if (compact) 12.sp else 11.sp,
+                                    fontSize = if (compact) 12.sp else 11.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = tone.fg,
                                     maxLines = 1,
@@ -318,16 +382,19 @@ private fun LiveSheetMatrix(
                         val collapseLab = p7.size == 1 && p7[0].spanPeriods == 3 && p8.isEmpty() && p9.isEmpty()
 
                         NitcSlots.MORNING_PERIODS.forEach { period ->
+                            val isActiveCell = isToday && activePeriod == period
                             LiveTileCell(
                                 sessions = dayBundle.sessions.filter { it.periodId == period },
                                 cellWidth = periodColWidth,
                                 compact = compact,
+                                isActivePeriod = isActiveCell,
+                                isActiveColumn = activePeriod == period,
                                 onSelectSession = onSelectSession,
                                 onTapEmpty = { onTapEmptyCell(dayBundle.date, period) },
                             )
                         }
 
-                        // Subtle Lunch Spacer
+                        // Crisp Lunch Divider
                         Box(
                             modifier = Modifier
                                 .width(lunchColWidth)
@@ -336,17 +403,21 @@ private fun LiveSheetMatrix(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .width(1.dp)
-                                    .height(18.dp)
-                                    .background(SlotOneColors.Hairline),
+                                    .width(1.5.dp)
+                                    .height(24.dp)
+                                    .clip(CircleShape)
+                                    .background(SlotOneColors.HairlineStrong.copy(alpha = 0.75f)),
                             )
                         }
 
                         if (collapseLab) {
+                            val labActive = isToday && (activePeriod == PeriodId.P7 || activePeriod == PeriodId.P8 || activePeriod == PeriodId.P9)
                             LiveTileCell(
                                 sessions = p7,
                                 cellWidth = periodColWidth * 3,
                                 compact = compact,
+                                isActivePeriod = labActive,
+                                isActiveColumn = activePeriod == PeriodId.P7 || activePeriod == PeriodId.P8 || activePeriod == PeriodId.P9,
                                 onSelectSession = onSelectSession,
                                 onTapEmpty = { onTapEmptyCell(dayBundle.date, PeriodId.P7) },
                             )
@@ -354,15 +425,20 @@ private fun LiveSheetMatrix(
                                 sessions = dayBundle.sessions.filter { it.periodId == PeriodId.P10 },
                                 cellWidth = periodColWidth,
                                 compact = compact,
+                                isActivePeriod = isToday && activePeriod == PeriodId.P10,
+                                isActiveColumn = activePeriod == PeriodId.P10,
                                 onSelectSession = onSelectSession,
                                 onTapEmpty = { onTapEmptyCell(dayBundle.date, PeriodId.P10) },
                             )
                         } else {
                             NitcSlots.AFTERNOON_PERIODS.forEach { period ->
+                                val isActiveCell = isToday && activePeriod == period
                                 LiveTileCell(
                                     sessions = dayBundle.sessions.filter { it.periodId == period },
                                     cellWidth = periodColWidth,
                                     compact = compact,
+                                    isActivePeriod = isActiveCell,
+                                    isActiveColumn = activePeriod == period,
                                     onSelectSession = onSelectSession,
                                     onTapEmpty = { onTapEmptyCell(dayBundle.date, period) },
                                 )
@@ -372,7 +448,11 @@ private fun LiveSheetMatrix(
                 }
 
                 if (rowIdx < days.lastIndex) {
-                    HorizontalDivider(thickness = 0.5.dp, color = SlotOneColors.Hairline.copy(alpha = 0.7f))
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                        thickness = 0.75.dp,
+                        color = SlotOneColors.GridLine,
+                    )
                 }
             }
         }
@@ -387,52 +467,114 @@ private fun StandardSheetMatrix(
     onEditSubject: (StandardTimetableCell) -> Unit,
     onAssignSlot: (slotCode: String) -> Unit,
 ) {
+    val clock = currentMinute()
+    val todayWeekday = remember(clock.dayOfWeek) {
+        when (clock.dayOfWeek) {
+            DayOfWeek.MONDAY -> WeekdayKey.MON
+            DayOfWeek.TUESDAY -> WeekdayKey.TUE
+            DayOfWeek.WEDNESDAY -> WeekdayKey.WED
+            DayOfWeek.THURSDAY -> WeekdayKey.THU
+            DayOfWeek.FRIDAY -> WeekdayKey.FRI
+            else -> null
+        }
+    }
+    val nowMinutes = clock.hour * 60 + clock.minute
+    val activePeriod = remember(nowMinutes, todayWeekday) {
+        if (todayWeekday == null) null
+        else NitcSlots.ALL_PERIODS.firstOrNull { nowMinutes in it.startMinutes until it.endMinutes }
+    }
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(6.dp),
+            .padding(horizontal = 6.dp, vertical = 6.dp),
     ) {
         val availableWidth = maxWidth
         val availableHeight = maxHeight
-        val dayColWidth = (availableWidth * 0.105f).coerceIn(36.dp, 62.dp)
-        val lunchColWidth = (availableWidth * 0.032f).coerceIn(10.dp, 26.dp)
-        val periodColWidth = ((availableWidth - dayColWidth - lunchColWidth) / 9f).coerceAtLeast(26.dp)
+        val dayColWidth = (availableWidth * 0.115f).coerceIn(38.dp, 66.dp)
+        val lunchColWidth = (availableWidth * 0.032f).coerceIn(10.dp, 24.dp)
+        val periodColWidth = (availableWidth - dayColWidth - lunchColWidth) / 9f
 
-        val headerHeight = if (compact) 30.dp else 28.dp
+        val headerHeight = if (compact) 32.dp else 30.dp
         val rowHeight = if (compact && availableHeight != Dp.Unspecified && availableHeight > 220.dp) {
-            ((availableHeight - headerHeight) / 5f).coerceIn(50.dp, 74.dp)
+            ((availableHeight - headerHeight - 8.dp) / 5f).coerceIn(52.dp, 78.dp)
         } else {
-            54.dp
+            58.dp
         }
 
         Column(modifier = Modifier.fillMaxWidth()) {
-            Row(modifier = Modifier.height(headerHeight), verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.width(dayColWidth))
-                NitcSlots.MORNING_PERIODS.forEach { PeriodHeaderText(it, periodColWidth, compact) }
-                Box(modifier = Modifier.width(lunchColWidth), contentAlignment = Alignment.Center) {
-                    Text("·", fontSize = 11.sp, color = SlotOneColors.InkMuted)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(headerHeight)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(SlotOneColors.SheetHeaderBg),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(modifier = Modifier.width(dayColWidth), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "SLOT",
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.6.sp,
+                        color = SlotOneColors.InkSubtle,
+                    )
                 }
-                NitcSlots.AFTERNOON_PERIODS.forEach { PeriodHeaderText(it, periodColWidth, compact) }
+                NitcSlots.MORNING_PERIODS.forEach {
+                    PeriodHeaderText(it, periodColWidth, compact, isActive = it == activePeriod)
+                }
+                Box(modifier = Modifier.width(lunchColWidth), contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .size(4.dp)
+                            .clip(CircleShape)
+                            .background(SlotOneColors.HairlineStrong),
+                    )
+                }
+                NitcSlots.AFTERNOON_PERIODS.forEach {
+                    PeriodHeaderText(it, periodColWidth, compact, isActive = it == activePeriod)
+                }
             }
 
-            HorizontalDivider(thickness = 0.6.dp, color = SlotOneColors.Hairline)
+            Spacer(modifier = Modifier.height(4.dp))
 
             NitcSlots.WEEKDAYS.forEachIndexed { idx, day ->
+                val isTodayRow = day == todayWeekday
                 val labAtP7 = lookup["${day.name}_${PeriodId.P7.name}"]
                 val has3HrLab = labAtP7 != null && labAtP7.spanPeriods == 3
 
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(rowHeight),
+                        .height(rowHeight)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(
+                            if (isTodayRow) {
+                                SlotOneColors.SheetTodayBg.copy(alpha = 0.45f)
+                            } else {
+                                Color.Transparent
+                            },
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(modifier = Modifier.width(dayColWidth), contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .width(dayColWidth)
+                            .fillMaxHeight()
+                            .padding(vertical = 3.dp, horizontal = 2.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (isTodayRow) SlotOneColors.AccentSoft else Color.Transparent)
+                            .then(
+                                if (isTodayRow) Modifier.border(0.75.dp, SlotOneColors.AccentBorder, RoundedCornerShape(10.dp))
+                                else Modifier,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Text(
                             text = day.shortLabel,
                             fontSize = if (compact) 11.sp else 10.sp,
                             fontWeight = FontWeight.Bold,
-                            color = SlotOneColors.InkPrimary,
+                            color = if (isTodayRow) SlotOneColors.Accent else SlotOneColors.InkPrimary,
                         )
                     }
 
@@ -444,6 +586,7 @@ private fun StandardSheetMatrix(
                             showSlotCodes = showSlotCodes,
                             cellWidth = periodColWidth,
                             compact = compact,
+                            isActivePeriod = isTodayRow && activePeriod == period,
                             onEdit = onEditSubject,
                             onAssign = onAssignSlot,
                         )
@@ -457,13 +600,15 @@ private fun StandardSheetMatrix(
                     ) {
                         Box(
                             modifier = Modifier
-                                .width(1.dp)
-                                .height(18.dp)
-                                .background(SlotOneColors.Hairline),
+                                .width(1.5.dp)
+                                .height(24.dp)
+                                .clip(CircleShape)
+                                .background(SlotOneColors.HairlineStrong.copy(alpha = 0.75f)),
                         )
                     }
 
                     if (has3HrLab) {
+                        val labActive = isTodayRow && (activePeriod == PeriodId.P7 || activePeriod == PeriodId.P8 || activePeriod == PeriodId.P9)
                         StandardTileCell(
                             day = day,
                             periodId = PeriodId.P7,
@@ -471,6 +616,7 @@ private fun StandardSheetMatrix(
                             showSlotCodes = showSlotCodes,
                             cellWidth = periodColWidth * 3,
                             compact = compact,
+                            isActivePeriod = labActive,
                             onEdit = onEditSubject,
                             onAssign = onAssignSlot,
                         )
@@ -481,6 +627,7 @@ private fun StandardSheetMatrix(
                             showSlotCodes = showSlotCodes,
                             cellWidth = periodColWidth,
                             compact = compact,
+                            isActivePeriod = isTodayRow && activePeriod == PeriodId.P10,
                             onEdit = onEditSubject,
                             onAssign = onAssignSlot,
                         )
@@ -493,6 +640,7 @@ private fun StandardSheetMatrix(
                                 showSlotCodes = showSlotCodes,
                                 cellWidth = periodColWidth,
                                 compact = compact,
+                                isActivePeriod = isTodayRow && activePeriod == period,
                                 onEdit = onEditSubject,
                                 onAssign = onAssignSlot,
                             )
@@ -501,7 +649,11 @@ private fun StandardSheetMatrix(
                 }
 
                 if (idx < NitcSlots.WEEKDAYS.lastIndex) {
-                    HorizontalDivider(thickness = 0.5.dp, color = SlotOneColors.Hairline.copy(alpha = 0.7f))
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                        thickness = 0.75.dp,
+                        color = SlotOneColors.GridLine,
+                    )
                 }
             }
         }
@@ -513,20 +665,32 @@ private fun PeriodHeaderText(
     period: PeriodId,
     width: Dp,
     compact: Boolean,
+    isActive: Boolean = false,
 ) {
-    Box(
+    Column(
         modifier = Modifier.width(width),
-        contentAlignment = Alignment.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
         Text(
             text = if (compact) period.shortTime else period.shortTime.substringBefore("-"),
             fontSize = if (compact) 10.sp else 9.sp,
             fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.Medium,
-            color = SlotOneColors.InkMuted,
+            fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+            color = if (isActive) SlotOneColors.Accent else SlotOneColors.InkMuted,
+            style = TextStyle(fontFeatureSettings = "tnum"),
             maxLines = 1,
             textAlign = TextAlign.Center,
         )
+        if (isActive) {
+            Box(
+                modifier = Modifier
+                    .padding(top = 1.dp)
+                    .size(4.dp)
+                    .clip(CircleShape)
+                    .background(SlotOneColors.Accent),
+            )
+        }
     }
 }
 
@@ -535,6 +699,8 @@ private fun LiveTileCell(
     sessions: List<ResolvedClassSession>,
     cellWidth: Dp,
     compact: Boolean,
+    isActivePeriod: Boolean,
+    isActiveColumn: Boolean,
     onSelectSession: (ResolvedClassSession) -> Unit,
     onTapEmpty: () -> Unit,
 ) {
@@ -545,11 +711,21 @@ private fun LiveTileCell(
             .padding(2.dp),
     ) {
         if (sessions.isEmpty()) {
+            val emptyBg = when {
+                isActivePeriod -> SlotOneColors.AccentSoft.copy(alpha = 0.65f)
+                isActiveColumn -> SlotOneColors.SurfaceMuted.copy(alpha = 0.55f)
+                else -> SlotOneColors.Canvas
+            }
+            val emptyBorder = when {
+                isActivePeriod -> SlotOneColors.AccentBorder
+                else -> SlotOneColors.GridLine
+            }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(RoundedCornerShape(8.dp))
-                    .background(SlotOneColors.SurfaceSubtle.copy(alpha = 0.65f))
+                    .background(emptyBg)
+                    .border(0.7.dp, emptyBorder, RoundedCornerShape(8.dp))
                     .clickable(onClick = onTapEmpty),
             )
         } else {
@@ -563,74 +739,83 @@ private fun LiveTileCell(
                     val isExtra = session.state == SessionState.EXTRA
                     val shortLabel = NitcSlots.getShortSubjectLabel(session.subject.name)
 
+                    val tileShape = RoundedCornerShape(9.dp)
+                    val tileBg = if (isCanceled) SlotOneColors.DangerSoft else pal.fill
+                    val tileBorder = when {
+                        isCanceled -> SlotOneColors.DangerBorder
+                        isActivePeriod -> SlotOneColors.Accent
+                        else -> Color.Transparent
+                    }
+                    val borderWidth = if (isActivePeriod && !isCanceled) 1.5.dp else 0.85.dp
+
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
-                            .clip(RoundedCornerShape(9.dp))
+                            .clip(tileShape)
                             .clipToBounds()
-                            .background(if (isCanceled) SlotOneColors.DangerSoft else pal.fill)
+                            .background(tileBg)
                             .then(
                                 if (isExtra && !isCanceled) {
                                     Modifier.drawBehind {
                                         drawRoundRect(
                                             color = pal.accent,
-                                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(9.dp.toPx()),
+                                            cornerRadius = CornerRadius(9.dp.toPx()),
                                             style = Stroke(
-                                                width = 1.2.dp.toPx(),
-                                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 4f)),
+                                                width = 1.3.dp.toPx(),
+                                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 4f)),
                                             ),
                                         )
                                     }
                                 } else {
-                                    Modifier
-                                }
+                                    Modifier.border(borderWidth, tileBorder, tileShape)
+                                },
                             )
-                            .clickable { onSelectSession(session) }
-                            .padding(horizontal = 2.dp),
-                        contentAlignment = Alignment.Center,
+                            .clickable { onSelectSession(session) },
                     ) {
                         if (isCanceled) {
                             DiagonalHatchOverlay(modifier = Modifier.fillMaxSize())
                         }
 
-                        // Subtle accent top dot or attendance indicator
-                        if (!isCanceled && session.attendance != null) {
-                            val (dotBg, dotIcon) = when (session.attendance.status) {
-                                AttendanceStatus.PRESENT -> SlotOneColors.Safe to Icons.Rounded.Check
-                                AttendanceStatus.ABSENT -> SlotOneColors.Danger to Icons.Rounded.Close
-                                AttendanceStatus.NOT_TAKEN -> SlotOneColors.InkMuted to Icons.Rounded.Remove
-                                AttendanceStatus.CANCELED -> SlotOneColors.Danger to Icons.Rounded.Close
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(2.dp)
-                                    .size(if (compact) 11.dp else 9.dp)
-                                    .clip(CircleShape)
-                                    .background(dotBg),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = dotIcon,
-                                    contentDescription = null,
-                                    tint = SlotOneColors.OnAction,
-                                    modifier = Modifier.size(if (compact) 7.5.dp else 6.5.dp),
-                                )
-                            }
-                        }
-
+                        // Centered Subject Abbreviation with zero overlap
                         Text(
                             text = shortLabel,
-                            fontSize = if (compact) 11.sp else 9.5.sp,
+                            fontSize = if (compact) 11.sp else 10.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (isCanceled) SlotOneColors.Danger.copy(alpha = 0.65f) else pal.onFill,
+                            letterSpacing = (-0.25).sp,
+                            color = if (isCanceled) SlotOneColors.Danger.copy(alpha = 0.78f) else pal.onFill,
                             textDecoration = if (isCanceled) TextDecoration.LineThrough else TextDecoration.None,
                             textAlign = TextAlign.Center,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
-                            lineHeight = if (compact) 12.sp else 10.sp,
+                            lineHeight = if (compact) 12.sp else 10.5.sp,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(
+                                    start = 2.dp,
+                                    end = 2.dp,
+                                    bottom = if (!isCanceled && session.attendance != null) 4.dp else 0.dp,
+                                ),
                         )
+
+                        // Clean bottom attendance micro-stripe (never obscures text)
+                        if (!isCanceled && session.attendance != null) {
+                            val stripeColor = when (session.attendance.status) {
+                                AttendanceStatus.PRESENT -> SlotOneColors.Safe
+                                AttendanceStatus.ABSENT -> SlotOneColors.Danger
+                                AttendanceStatus.NOT_TAKEN -> SlotOneColors.InkMuted
+                                AttendanceStatus.CANCELED -> SlotOneColors.Danger
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(horizontal = 6.dp, vertical = 2.5.dp)
+                                    .fillMaxWidth()
+                                    .height(3.dp)
+                                    .clip(CircleShape)
+                                    .background(stripeColor),
+                            )
+                        }
                     }
                 }
             }
@@ -646,6 +831,7 @@ private fun StandardTileCell(
     showSlotCodes: Boolean,
     cellWidth: Dp,
     compact: Boolean,
+    isActivePeriod: Boolean,
     onEdit: (StandardTimetableCell) -> Unit,
     onAssign: (slotCode: String) -> Unit,
 ) {
@@ -660,33 +846,45 @@ private fun StandardTileCell(
     ) {
         if (assigned != null) {
             val pal = assigned.subject.color.palette()
+            val tileShape = RoundedCornerShape(9.dp)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(9.dp))
+                    .clip(tileShape)
+                    .clipToBounds()
                     .background(pal.fill)
-                    .clickable { onEdit(assigned) }
-                    .padding(horizontal = 2.dp),
-                contentAlignment = Alignment.Center,
+                    .border(
+                        width = if (isActivePeriod) 1.5.dp else 0.85.dp,
+                        color = if (isActivePeriod) SlotOneColors.Accent else Color.Transparent,
+                        shape = tileShape,
+                    )
+                    .clickable { onEdit(assigned) },
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     Text(
                         text = NitcSlots.getShortSubjectLabel(assigned.subject.name),
-                        fontSize = if (compact) 11.sp else 9.5.sp,
+                        fontSize = if (compact) 11.sp else 10.sp,
                         fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.25).sp,
                         color = pal.onFill,
                         textAlign = TextAlign.Center,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        lineHeight = if (compact) 12.sp else 10.sp,
+                        lineHeight = if (compact) 12.sp else 10.5.sp,
                     )
                     if (showSlotCodes) {
                         Text(
                             text = assigned.slotCode,
                             fontSize = if (compact) 9.sp else 8.sp,
                             fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
                             color = pal.accent,
-                            lineHeight = 8.sp,
+                            lineHeight = 9.sp,
                         )
                     }
                 }
@@ -696,7 +894,8 @@ private fun StandardTileCell(
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(RoundedCornerShape(8.dp))
-                    .background(SlotOneColors.SurfaceSubtle.copy(alpha = 0.65f))
+                    .background(if (isActivePeriod) SlotOneColors.AccentSoft.copy(alpha = 0.5f) else SlotOneColors.Canvas)
+                    .border(0.7.dp, if (isActivePeriod) SlotOneColors.AccentBorder else SlotOneColors.GridLine, RoundedCornerShape(8.dp))
                     .clickable { onAssign(primarySlot) },
                 contentAlignment = Alignment.Center,
             ) {
@@ -705,6 +904,7 @@ private fun StandardTileCell(
                         text = primarySlot,
                         fontSize = if (compact) 9.5.sp else 8.5.sp,
                         fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Medium,
                         color = SlotOneColors.InkMuted,
                         maxLines = 1,
                     )
@@ -717,6 +917,7 @@ private fun StandardTileCell(
 @Composable
 private fun LandscapeFullscreenSheetDialog(
     title: String,
+    showLiveLegend: Boolean,
     onDismiss: () -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -727,7 +928,9 @@ private fun LandscapeFullscreenSheetDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(SlotOneColors.Canvas),
+                .background(SlotOneColors.Canvas)
+                .systemBarsPadding()
+                .displayCutoutPadding(),
             contentAlignment = Alignment.Center,
         ) {
             Column(
@@ -757,36 +960,66 @@ private fun LandscapeFullscreenSheetDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = title,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = SlotOneColors.InkPrimary,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            text = title,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.2).sp,
+                            color = SlotOneColors.InkPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (showLiveLegend) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                MatrixLegendDot("Present", SlotOneColors.Safe)
+                                MatrixLegendDot("Absent", SlotOneColors.Danger)
+                                MatrixLegendDot("Extra", SlotOneColors.Accent)
+                            }
+                        }
+                    }
+
                     Surface(
-                        modifier = Modifier.bounceClick(onClick = onDismiss),
+                        modifier = Modifier.bounceClick(haptic = true, onClick = onDismiss),
                         shape = CircleShape,
-                        color = SlotOneColors.Surface,
-                        border = BorderStroke(0.75.dp, SlotOneColors.Hairline),
+                        color = SlotOneColors.SurfaceElevated,
+                        tonalElevation = 0.dp,
+                        border = BorderStroke(0.85.dp, SlotOneColors.HairlineStrong),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(Icons.Rounded.CloseFullscreen, "Close", tint = SlotOneColors.InkSecondary, modifier = Modifier.size(14.dp))
-                            Text("Close", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.InkPrimary)
+                            Icon(
+                                imageVector = Icons.Rounded.CloseFullscreen,
+                                contentDescription = "Close",
+                                tint = SlotOneColors.InkSecondary,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = "Close",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = SlotOneColors.InkPrimary,
+                            )
                         }
                     }
                 }
 
-                Surface(
+                SurfaceCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
-                    shape = RoundedCornerShape(18.dp),
-                    color = SlotOneColors.Surface,
-                    border = BorderStroke(0.75.dp, SlotOneColors.Hairline),
+                    shape = RoundedCornerShape(20.dp),
+                    elevated = true,
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         content()
@@ -794,5 +1027,29 @@ private fun LandscapeFullscreenSheetDialog(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MatrixLegendDot(
+    label: String,
+    color: Color,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(color),
+        )
+        Text(
+            text = label,
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = SlotOneColors.InkSecondary,
+        )
     }
 }

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="92dp"
+    android:height="92dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <!-- 270° open-arc track (135° to 45°, radius 38, center 50,50) -->
+    <!-- Start (135°): x=23.13, y=76.87; End (45°): x=76.87, y=76.87 -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M 23.13,76.87 A 38,38 0 1,1 76.87,76.87"
+        android:strokeColor="@color/widget_ring_track"
+        android:strokeLineCap="round"
+        android:strokeWidth="8.5" />
+    <!-- 86% active arc (135° + 232.2° = 367.2° = 7.2° -> x=87.7, y=54.76) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M 23.13,76.87 A 38,38 0 1,1 87.70,54.76"
+        android:strokeColor="@color/widget_safe"
+        android:strokeLineCap="round"
+        android:strokeWidth="8.5" />
+    <!-- 80% target notch (135° + 216° = 351° = -9° -> inner r=32: x=81.6, y=45.0; outer r=44: x=93.5, y=43.1) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M 81.6,45.0 L 93.5,43.1"
+        android:strokeColor="@color/widget_ink_primary"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.4" />
+</vector>

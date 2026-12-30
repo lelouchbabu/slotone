@@ -1,9 +1,11 @@
 <resources>
     <string name="app_name">SlotOne</string>
     <string name="widget_today_label">SlotOne · Today</string>
-    <string name="widget_today_desc">Live NITC Slot 1 schedule, academic day badge, and tasks due today</string>
-    <string name="widget_tasks_label">SlotOne · Planner</string>
-    <string name="widget_tasks_desc">Upcoming deadlines, overdue alerts, and tasks from your SlotOne planner</string>
+    <string name="widget_today_desc">See your current class, next slot and deadlines.</string>
+    <string name="widget_calendar_label">SlotOne · Calendar</string>
+    <string name="widget_calendar_desc">See this week, timetable swaps and upcoming academic events.</string>
+    <string name="widget_tasks_label">SlotOne · Tasks</string>
+    <string name="widget_tasks_desc">Add a task or check off a deadline.</string>
     <string name="widget_attendance_label">SlotOne · Attendance</string>
-    <string name="widget_attendance_desc">Overall attendance health bar with safe bunk and recovery margins</string>
+    <string name="widget_attendance_desc">Compare attendance with your target and check each course.</string>
 </resources>

@@ -176,11 +176,21 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
                         .onFailure { showToast("Changes not saved", "Check your device storage.", ToastTone.CANCEL) }
                         .onSuccess {
                             if (snapshot.tasks != previous.tasks || snapshot.settings != previous.settings ||
-                                snapshot.subjects != previous.subjects || snapshot.overrides != previous.overrides ||
+                                snapshot.attendance != previous.attendance || snapshot.subjects != previous.subjects || snapshot.overrides != previous.overrides ||
                                 snapshot.calendarOverrides != previous.calendarOverrides
                             ) refreshDevice()
                             previous = snapshot
                         }
+                }
+            }
+            // A launcher check-off can arrive while this activity is in the background.
+            launch {
+                com.nitc.slotone.background.TasksWidget.completions.collect { (id, completedAt) ->
+                    _uiState.update { state ->
+                        state.copy(tasks = state.tasks.map { task ->
+                            if (task.id == id) task.copy(completed = true, completedAt = completedAt) else task
+                        })
+                    }
                 }
             }
             attachFirebaseAuthListener()
