@@ -3,6 +3,12 @@ package com.nitc.slotone
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.graphics.drawable.ColorDrawable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.toArgb
+import com.nitc.slotone.ui.theme.Appearance
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -30,13 +36,31 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val bars = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+        val preferences = getSharedPreferences("appearance", MODE_PRIVATE)
+        val saved = preferences.getString("mode", null)
+        val initial = Appearance.entries.firstOrNull { it.name == saved } ?: Appearance.System
+        enableEdgeToEdge()
 
         if (savedInstanceState == null) handleShortcut(intent)
         setContent {
             val state by model.uiState.collectAsStateWithLifecycle()
-            SlotOneTheme {
+            var appearance by remember { mutableStateOf(initial) }
+            val dark = when (appearance) {
+                Appearance.System -> isSystemInDarkTheme()
+                Appearance.Light -> false
+                Appearance.Dark -> true
+            }
+            SlotOneTheme(appearance, dark, onAppearanceChange = {
+                appearance = it
+                preferences.edit().putString("mode", it.name).apply()
+            }) {
+                val canvas = SlotOneColors.Canvas
+                LaunchedEffect(dark) {
+                    val bars = if (dark) SystemBarStyle.dark(Color.TRANSPARENT)
+                        else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+                    window.setBackgroundDrawable(ColorDrawable(canvas.toArgb()))
+                }
                 if (state.loaded) {
                     SlotOneApp(model, plannerAction) { plannerAction = null }
                 } else {

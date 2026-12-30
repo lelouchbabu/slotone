@@ -215,17 +215,18 @@ fun AttendanceScreen(
                         Text(summary, color = SlotOneColors.InkMuted, fontSize = 14.sp)
                     }
                 }
+                val colors = SlotOneColors
                 Canvas(Modifier.fillMaxWidth().padding(vertical = 12.dp).height(34.dp)) {
                     val step = size.width / 60f
                     val count = gaugeAnim.value * .6f
                     repeat(60) { i ->
                         val x = step * (i + .5f)
                         val top = if (i % 6 == 0) 0f else size.height * .22f
-                        drawLine(if (i + .5f <= count) SlotOneColors.AccentButton else SlotOneColors.HairlineStrong,
+                        drawLine(if (i + .5f <= count) colors.Accent else colors.HairlineStrong,
                             Offset(x, top), Offset(x, size.height), step * .52f, StrokeCap.Round)
                     }
                     val x = size.width * globalTarget / 100f
-                    drawLine(SlotOneColors.InkPrimary, Offset(x, -4.dp.toPx()), Offset(x, size.height + 5.dp.toPx()),
+                    drawLine(colors.InkPrimary, Offset(x, -4.dp.toPx()), Offset(x, size.height + 5.dp.toPx()),
                         2.dp.toPx(), StrokeCap.Round)
                 }
                 Text("Target $globalTarget%", Modifier.align(Alignment.End), fontSize = 13.sp, fontWeight = FontWeight.Medium)
@@ -532,7 +533,7 @@ private fun OpenArcAttendanceGauge(
     showBigPercent: Boolean,
     ghostPercent: Float? = null,
 ) {
-    val trackColor = if (showBigPercent) Color.White else SlotOneColors.SurfaceMuted
+    val trackColor = if (showBigPercent) SlotOneColors.Surface else SlotOneColors.SurfaceMuted
     val notchColor = SlotOneColors.InkPrimary
     val ghostColor = SlotOneColors.InkMuted.copy(alpha = 0.34f)
 

@@ -38,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -138,10 +137,10 @@ fun MessPickerSheet(
                                 onDismiss()
                             },
                         shape = RoundedCornerShape(16.dp),
-                        color = if (selected) Color(0xFFFFF6E8) else SlotOneColors.Surface,
+                        color = if (selected) SlotOneColors.WarningSoft else SlotOneColors.Surface,
                         border = BorderStroke(
                             width = if (selected) 1.25.dp else 1.dp,
-                            color = if (selected) Color(0xFFF5CC90) else SlotOneColors.Hairline,
+                            color = if (selected) SlotOneColors.WarningBorder else SlotOneColors.Hairline,
                         ),
                     ) {
                         Row(
@@ -156,7 +155,7 @@ fun MessPickerSheet(
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(
                                         if (pureVeg) SlotOneColors.SafeSoft
-                                        else if (selected) Color(0xFFFFE5BD)
+                                        else if (selected) SlotOneColors.WarningBorder
                                         else SlotOneColors.SurfaceSubtle,
                                     ),
                                 contentAlignment = Alignment.Center,
@@ -211,7 +210,7 @@ fun MessPickerSheet(
                                     Icon(
                                         imageVector = Icons.Rounded.Check,
                                         contentDescription = "Selected",
-                                        tint = Color.White,
+                                        tint = SlotOneColors.OnAction,
                                         modifier = Modifier.size(15.dp),
                                     )
                                 }

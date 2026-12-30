@@ -516,8 +516,8 @@ private fun CourseWelcome(addCourse: () -> Unit) {
         Spacer(Modifier.height(23.dp))
         Row(Modifier.clip(CircleShape).background(SlotOneColors.Action).bounceClick(onClick = addCourse)
             .padding(horizontal = 22.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Add, null, Modifier.size(20.dp), tint = Color.White)
-            Text("Add first course", Modifier.padding(start = 7.dp), color = Color.White,
+            Icon(Icons.Rounded.Add, null, Modifier.size(20.dp), tint = SlotOneColors.OnAction)
+            Text("Add first course", Modifier.padding(start = 7.dp), color = SlotOneColors.OnAction,
                 fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
     }
@@ -606,7 +606,7 @@ private fun ScheduleRow(
                 for (choice in listOf(AttendanceStatus.PRESENT, AttendanceStatus.ABSENT)) {
                     val yes = choice == AttendanceStatus.PRESENT
                     Row(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                        .background(if (featured) Color.White.copy(alpha = .82f) else SlotOneColors.SurfaceSubtle)
+                        .background(if (featured) SlotOneColors.Surface.copy(alpha = .82f) else SlotOneColors.SurfaceSubtle)
                         .semantics { selected = status == choice }.bounceClick(haptic = true) { changing = false; mark(choice) }
                         .padding(vertical = 12.dp), horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically) {
@@ -622,10 +622,11 @@ private fun ScheduleRow(
 
 @Composable
 private fun ClassClock(minutes: Int, progress: Float, accent: Color) {
+    val colors = SlotOneColors
     Canvas(Modifier.size(75.dp)) {
         val radius = size.minDimension / 2
-        val ink = SlotOneColors.InkPrimary
-        drawCircle(Color.White, radius * .92f)
+        val ink = colors.InkPrimary
+        drawCircle(colors.Surface, radius * .92f)
         drawArc(accent, -90f, 360f * progress.coerceIn(0f, 1f), false, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
         repeat(12) { index ->
             rotate(index * 30f) {

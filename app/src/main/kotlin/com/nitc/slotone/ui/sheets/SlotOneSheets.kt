@@ -97,6 +97,10 @@ import com.nitc.slotone.ui.components.StatusPill
 import com.nitc.slotone.ui.components.SurfaceCard
 import com.nitc.slotone.ui.components.bounceClick
 import com.nitc.slotone.ui.theme.SlotOneColors
+import com.nitc.slotone.ui.components.SectionTabs
+import com.nitc.slotone.ui.theme.Appearance
+import com.nitc.slotone.ui.theme.LocalAppearance
+import com.nitc.slotone.ui.theme.LocalSetAppearance
 import com.nitc.slotone.ui.theme.palette
 import java.time.Instant
 import java.time.LocalDate
@@ -1062,7 +1066,7 @@ fun SubjectEditorSheet(
                                 Icon(
                                     Icons.Rounded.Check,
                                     option.displayName,
-                                    tint = Color.White,
+                                    tint = SlotOneColors.OnAction,
                                     modifier = Modifier.size(16.dp),
                                 )
                             }
@@ -1157,7 +1161,7 @@ private fun SlotGroupSection(
                 val takenBy = occupiedByOther[slot.code]
                 val bg = if (active) SlotOneColors.Action else SlotOneColors.SurfaceMuted
                 val fg = when {
-                    active -> Color.White
+                    active -> SlotOneColors.OnAction
                     takenBy != null -> SlotOneColors.InkMuted
                     else -> SlotOneColors.InkPrimary
                 }
@@ -1826,6 +1830,16 @@ fun SettingsSheet(
                 subtitle = settings.semesterName,
                 onClose = onDismiss,
             )
+
+            val setAppearance = LocalSetAppearance.current
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Appearance", color = SlotOneColors.InkPrimary, fontWeight = FontWeight.Bold)
+                SectionTabs(
+                    items = Appearance.entries.map { it.name },
+                    selectedIndex = LocalAppearance.current.ordinal,
+                    onSelect = { setAppearance(Appearance.entries[it]) },
+                )
+            }
 
             // Academic Calendar + Target Attendance
             SurfaceCard(

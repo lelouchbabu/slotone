@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -95,7 +96,8 @@ internal fun ProfileSheet(
                     contentScale = ContentScale.Crop)
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     BrandMark(22.dp)
-                    Text("SlotOne", Modifier.padding(start = 7.dp), fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Text("SlotOne", Modifier.padding(start = 7.dp), color = Color(0xFF0F172A),
+                        fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 }
             }
             Spacer(Modifier.height(18.dp))
@@ -121,7 +123,7 @@ internal fun ProfileSheet(
             Spacer(Modifier.height(10.dp))
             if (user == null) {
                 Button(onClick = onSignIn, enabled = !pending,
-                    colors = ButtonDefaults.buttonColors(containerColor = SlotOneColors.Action),
+                    colors = ButtonDefaults.buttonColors(containerColor = SlotOneColors.Action, contentColor = SlotOneColors.OnAction),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                     Text(if (pending) "Signing in…" else "Sign in with Google", fontWeight = FontWeight.Bold)
                 }

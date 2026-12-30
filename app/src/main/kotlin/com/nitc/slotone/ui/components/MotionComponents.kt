@@ -623,7 +623,7 @@ fun BottomNavigation(
                                 if (calendarBadgeCount > 9) "9+" else calendarBadgeCount.toString(),
                                 Modifier.align(Alignment.TopEnd).offset(9.dp, (-5).dp)
                                     .background(SlotOneColors.Danger, CircleShape).padding(horizontal = 4.dp),
-                                color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                color = SlotOneColors.OnDanger, fontSize = 10.sp, fontWeight = FontWeight.Bold,
                             )
                         }
                     }
@@ -648,7 +648,11 @@ fun SectionTabs(
         items.forEachIndexed { index, label ->
             val active = index == selectedIndex
             Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(12.dp))
-                .background(if (active) Color.White else Color.Transparent)
+                .background(when {
+                    !active -> Color.Transparent
+                    SlotOneColors.dark -> SlotOneColors.HairlineStrong
+                    else -> SlotOneColors.SurfaceElevated
+                })
                 .semantics { selected = active }.clickable(role = Role.Tab) { onSelect(index) },
                 contentAlignment = Alignment.Center) {
                 Text(label, color = if (active) SlotOneColors.InkPrimary else SlotOneColors.InkMuted,
@@ -660,7 +664,8 @@ fun SectionTabs(
 }
 
 // A single pen stroke around the selected date, shared by the week and month views.
-fun Modifier.circledDate(active: Boolean): Modifier = if (!active) this else drawWithCache {
+@Composable
+fun Modifier.circledDate(active: Boolean, strokeColor: Color = SlotOneColors.Accent): Modifier = if (!active) this else drawWithCache {
     val w = size.width
     val h = size.height
     val loop = androidx.compose.ui.graphics.Path().apply {
@@ -670,7 +675,7 @@ fun Modifier.circledDate(active: Boolean): Modifier = if (!active) this else dra
         cubicTo(w * .79f, h * .07f, w * .50f, h * .03f, w * .31f, h * .20f)
     }
     val stroke = androidx.compose.ui.graphics.drawscope.Stroke(2.2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
-    onDrawBehind { drawPath(loop, SlotOneColors.AccentButton, style = stroke) }
+    onDrawBehind { drawPath(loop, strokeColor, style = stroke) }
 }
 
 /**
@@ -771,7 +776,7 @@ fun EmptyStatePlate(
             Spacer(Modifier.height(18.dp))
             Text(ctaLabel, Modifier.clip(CircleShape).background(SlotOneColors.Action)
                 .bounceClick(onClick = onCta).padding(horizontal = 22.dp, vertical = 13.dp),
-                color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                color = SlotOneColors.OnAction, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
