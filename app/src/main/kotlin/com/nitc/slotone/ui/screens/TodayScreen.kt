@@ -1,5 +1,6 @@
 package com.nitc.slotone.ui.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,13 +24,11 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,16 +46,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -82,10 +81,9 @@ import com.nitc.slotone.model.SessionState
 import com.nitc.slotone.model.StudentTask
 import com.nitc.slotone.model.Subject
 import com.nitc.slotone.model.TaskPriority
-import com.nitc.slotone.ui.components.StatusPill
-import com.nitc.slotone.ui.components.SurfaceCard
 import com.nitc.slotone.ui.components.TactileCheckbox
 import com.nitc.slotone.ui.components.bounceClick
+import com.nitc.slotone.ui.components.circledDate
 import com.nitc.slotone.ui.components.currentMinute
 import com.nitc.slotone.ui.sheets.formatTaskDueMeta
 import com.nitc.slotone.ui.theme.SlotOneColors
@@ -305,46 +303,32 @@ fun TodayScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 6.dp, bottom = 112.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(top = 0.dp, bottom = 112.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         item(key = "date") {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 val day = selectedDayInfo
-                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFFFFF3DB))) {
-                    Image(painterResource(R.drawable.campus_poster), null, Modifier.matchParentSize(),
-                        contentScale = ContentScale.FillBounds, alignment = Alignment.CenterEnd)
-                    Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
-                        0f to Color(0xFFFFF4DC), 0.32f to Color(0xF5FFF4DC), 0.60f to Color.Transparent,
-                    )))
-                    Column(Modifier.fillMaxWidth().clickable { onOpenAcademicDayDetail(day) }
-                        .padding(horizontal = 19.dp, vertical = 16.dp)) {
-                        Text(day.dayKey.fullLabel, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                        Text(parsedSelected.dayOfMonth.toString().padStart(2, '0'), fontSize = 64.sp,
-                            lineHeight = 65.sp, fontWeight = FontWeight.Bold, letterSpacing = (-4).sp)
-                        Text(monthName, fontSize = 19.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp)
-                    }
-                }
-                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val description = listOfNotNull(
-                        day.instructionalDayNumber?.let { "Day $it of 65" } ?: day.kind.label,
-                        if (day.isTimetableSwap) "${day.followsWeekday?.shortLabel} timetable" else null,
-                    ).joinToString("  ·  ")
-                    Row(Modifier.weight(1f).clickable { onOpenAcademicDayDetail(day) }.padding(vertical = 8.dp),
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f).clickable { onOpenAcademicDayDetail(day) }.padding(start = 5.dp, top = 9.dp, bottom = 9.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Text(description, Modifier.weight(1f, fill = false), fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium, color = SlotOneColors.InkSecondary)
+                        val date = if (isViewingToday) "${parsedSelected.dayOfMonth} $monthName"
+                            else TimetableEngine.formatShortDate(selectedDate)
+                        val note = day.instructionalDayNumber?.let { "Day $it of 65" } ?: day.kind.label
+                        Text("$date  ·  $note", Modifier.weight(1f, fill = false), fontSize = 15.sp,
+                            color = SlotOneColors.InkSecondary)
                         Icon(Icons.Rounded.ChevronRight, "Edit day", Modifier.size(16.dp), tint = SlotOneColors.InkMuted)
                     }
-                    if (!isViewingToday) Text("Today", Modifier.clickable { onJumpToDate(todayIso) }.padding(6.dp),
+                    if (!isViewingToday) Text("Today", Modifier.clickable { onJumpToDate(todayIso) }.padding(7.dp),
                         fontWeight = FontWeight.Bold, color = SlotOneColors.Accent)
-                    IconButton(onClick = { onShiftWeek(-1) }) {
+                    IconButton(onClick = { onShiftWeek(-1) }, modifier = Modifier.size(40.dp)) {
                         Icon(Icons.Rounded.ChevronLeft, "Previous week")
                     }
-                    IconButton(onClick = { onShiftWeek(1) }) {
+                    IconButton(onClick = { onShiftWeek(1) }, modifier = Modifier.size(40.dp)) {
                         Icon(Icons.Rounded.ChevronRight, "Next week")
                     }
                 }
+                Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth()) {
                     weekStripDays.forEach { day ->
                         val active = day.iso == selectedDate
@@ -358,15 +342,15 @@ fun TodayScreen(
                         ) {
                             Text(day.info.dayKey.shortLabel, fontSize = 12.sp, fontWeight = FontWeight.Medium,
                                 color = if (active) SlotOneColors.Accent else SlotOneColors.InkMuted)
-                            Spacer(Modifier.height(6.dp))
-                            Box(Modifier.size(38.dp).background(when {
-                                active -> SlotOneColors.AccentButton
+                            Spacer(Modifier.height(4.dp))
+                            Box(Modifier.size(42.dp).circledDate(active).background(when {
+                                active -> Color.Transparent
                                 day.iso == todayIso -> SlotOneColors.AccentSoft
                                 else -> Color.Transparent
                             }, CircleShape), contentAlignment = Alignment.Center) {
                                 Text(day.dayNumber.toString(), fontSize = 17.sp, fontWeight = FontWeight.Bold,
                                     color = when {
-                                        active -> Color.White
+                                        active -> SlotOneColors.Accent
                                         day.iso == todayIso -> SlotOneColors.Accent
                                         special -> tone.fg
                                         else -> SlotOneColors.InkPrimary
@@ -375,13 +359,13 @@ fun TodayScreen(
                             Spacer(Modifier.height(4.dp))
                             Box(Modifier.height(4.dp).width((4 + day.activeClassCount * 2).dp).background(when {
                                 special -> tone.dot
-                                day.activeClassCount > 0 -> SlotOneColors.AccentButton
+                                day.activeClassCount > 0 -> SlotOneColors.HairlineStrong
                                 else -> Color.Transparent
                             }, CircleShape))
                         }
                     }
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(6.dp))
                 HorizontalDivider(color = SlotOneColors.Hairline)
             }
         }
@@ -457,12 +441,10 @@ fun TodayScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 val count = pageSummary.activeClasses
                                 val duration = formatDurationCompact(pageSummary.totalClassMinutes)
-                                Column(Modifier.weight(1f)) {
-                                    Text(if (pageIso == todayIso && allTodayClassesDone) "Day complete" else "Schedule", fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                                    val classes = if (count == 1) "1 class" else "$count classes"
-                                    Text(listOfNotNull(classes, duration, "${pageSummary.markedCount} marked").joinToString(" · "),
-                                        fontSize = 13.sp, color = SlotOneColors.InkMuted)
-                                }
+                                val classes = if (count == 1) "1 class" else "$count classes"
+                                Text(if (pageIso == todayIso && allTodayClassesDone) "Day complete"
+                                    else listOfNotNull(classes, duration).joinToString("  ·  "),
+                                    Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                                 TextButton(onClick = { onOpenExtraClass(pageIso) }) {
                                     Icon(Icons.Rounded.Add, null, Modifier.size(17.dp))
                                     Text("Extra class")
@@ -476,9 +458,9 @@ fun TodayScreen(
                             }
                             ordered.forEachIndexed { index, session ->
                                 val earlier = split > 0 && index == ordered.size - split
-                                if (earlier) Text("Earlier today", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                if (earlier) Text("Earlier today", Modifier.padding(top = 9.dp), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                                 val prev = if (earlier) null else ordered.getOrNull(index - 1)
-                                if (prev != null) {
+                                if (prev != null && !(split > 0 && index > ordered.size - split)) {
                                     val gap = when {
                                         !prev.periodId.isAfternoon && session.periodId.isAfternoon -> "Lunch"
                                         prev.state == SessionState.CANCELED || session.state == SessionState.CANCELED -> null
@@ -490,7 +472,7 @@ fun TodayScreen(
                                 ScheduleRow(
                                     session = session,
                                     live = pageIso == todayIso && session == ongoingSession,
-                                    next = pageIso == todayIso && session == nextUpSession,
+                                    next = pageIso == todayIso && ongoingSession == null && session == nextUpSession,
                                     nowMinutes = nowMinutes,
                                     onClick = { onSelectSession(session) },
                                     mark = { onQuickMarkAttendance(session, it) },
@@ -515,7 +497,7 @@ fun TodayScreen(
 
         if (selectedDayTasks.isNotEmpty()) {
             item(key = "selected_day_tasks") {
-                SelectedDayTasksCard(selectedDayTasks, subjectsById, selectedDate, todayDate, isViewingToday,
+                SelectedDayTasks(selectedDayTasks, subjectsById, todayDate,
                     clock, onToggleTask, onOpenTasksTab, Modifier.padding(horizontal = 18.dp))
             }
         }
@@ -558,236 +540,138 @@ private fun ScheduleRow(
     val end = remember(session.periodId, session.spanPeriods) {
         NitcSlots.getCoveredPeriods(session.periodId, session.spanPeriods).last()
     }
-    Row(Modifier.fillMaxWidth()) {
-        Column(Modifier.width(63.dp).padding(top = 13.dp)) {
-            Text(session.periodId.startTime, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            Text(end.endTime, fontSize = 13.sp, color = SlotOneColors.InkMuted)
-        }
-        Column(Modifier.weight(1f).clip(RoundedCornerShape(17.dp))
-            .background(if (canceled) SlotOneColors.SurfaceMuted else pal.fill)
-            .clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 13.dp)) {
-            val slot = if (session.state == SessionState.EXTRA) "Extra" else session.slotCode
-            val label = when {
-                canceled -> "Canceled"
-                live -> "Now  ·  ${formatDurationCompact(end.endMinutes - nowMinutes)} left"
-                next -> "Up next  ·  in ${formatDurationCompact(session.periodId.startMinutes - nowMinutes)}"
-                else -> null
-            }
-            Text(listOfNotNull(label, slot, session.subject.instructor.takeIf { it.isNotBlank() }).joinToString("  ·  "),
-                color = if (canceled) SlotOneColors.Danger else pal.onFill, fontSize = 13.sp,
-                maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
-            Text(session.subject.name, Modifier.padding(top = 3.dp), fontSize = 19.sp, fontWeight = FontWeight.Bold,
-                textDecoration = if (canceled) TextDecoration.LineThrough else null)
-            if (live) {
-                val elapsed = (nowMinutes - session.periodId.startMinutes).toFloat() /
-                    (end.endMinutes - session.periodId.startMinutes)
-                Box(Modifier.fillMaxWidth().padding(top = 10.dp).height(4.dp).background(pal.border, CircleShape)) {
-                    Box(Modifier.fillMaxWidth(elapsed.coerceIn(0f, 1f)).fillMaxHeight().background(pal.accent, CircleShape))
+    val slot = if (session.state == SessionState.EXTRA) "Extra" else session.slotCode
+    val details = listOfNotNull(slot, session.subject.instructor.takeIf { it.isNotBlank() }).joinToString("  ·  ")
+    val featured = live || next
+    val time = session.periodId.startTime
+    val marked = status == AttendanceStatus.PRESENT || status == AttendanceStatus.ABSENT
+    val present = status == AttendanceStatus.PRESENT
+    val ink = if (present) SlotOneColors.Safe else SlotOneColors.Danger
+    Column(if (featured) Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(pal.fill)
+        .clickable(onClick = onClick).padding(horizontal = 19.dp, vertical = 12.dp)
+        else Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 5.dp)) {
+        if (featured) {
+            val label = if (live) "Now  ·  ${formatDurationCompact(end.endMinutes - nowMinutes)} left"
+                else "Up next  ·  in ${formatDurationCompact(session.periodId.startMinutes - nowMinutes)}"
+            Row(Modifier.padding(top = 5.dp, bottom = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                    Text(label, fontSize = 14.sp, color = pal.onFill, fontWeight = FontWeight.Bold)
+                    Text(session.subject.name, Modifier.padding(vertical = 5.dp), fontSize = 26.sp,
+                        lineHeight = 29.sp, letterSpacing = (-0.9).sp, fontWeight = FontWeight.Bold)
+                    Text(details, fontSize = 14.sp, color = SlotOneColors.InkSecondary)
                 }
+                ClassClock(if (live) nowMinutes else session.periodId.startMinutes,
+                    if (live) (nowMinutes - session.periodId.startMinutes).toFloat() /
+                        (end.endMinutes - session.periodId.startMinutes) else 0f, pal.accent)
             }
-            if (canceled) {
-                TextButton(onClick = restore) { Text("Restore class") }
-            } else if (!changing && (status == AttendanceStatus.PRESENT || status == AttendanceStatus.ABSENT)) {
-                val present = status == AttendanceStatus.PRESENT
-                val ink = if (present) SlotOneColors.Safe else SlotOneColors.Danger
-                Row(Modifier.fillMaxWidth().clickable { changing = true }.padding(top = 9.dp, bottom = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Icon(if (present) Icons.Rounded.Check else Icons.Rounded.Close, null, Modifier.size(16.dp), ink)
-                    Text(if (present) "Present" else "Absent", Modifier.weight(1f).padding(start = 4.dp),
-                        fontSize = 13.sp, fontWeight = FontWeight.Bold, color = ink)
-                    Text("Change", fontSize = 13.sp, color = SlotOneColors.InkSecondary)
-                }
-            } else {
-                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (choice in listOf(AttendanceStatus.PRESENT, AttendanceStatus.ABSENT)) {
-                        val active = status == choice
-                        val present = choice == AttendanceStatus.PRESENT
-                        val ink = if (present) SlotOneColors.Safe else SlotOneColors.Danger
-                        Row(Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
-                            .background(if (active) ink else Color.White.copy(alpha = 0.8f))
-                            .semantics { selected = active }.bounceClick(haptic = true) { changing = false; mark(choice) }
-                            .padding(vertical = 10.dp), horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically) {
-                            val tint = if (active) Color.White else SlotOneColors.InkSecondary
-                            Icon(if (present) Icons.Rounded.Check else Icons.Rounded.Close, null, Modifier.size(16.dp), tint)
-                            Text(if (present) "Present" else "Absent", Modifier.padding(start = 4.dp),
-                                fontSize = 13.sp, color = tint, fontWeight = FontWeight.Medium)
-                        }
+            HorizontalDivider(color = pal.border)
+            Row(Modifier.fillMaxWidth().padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("$time – ${end.endTime}", Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                if (marked && !changing) {
+                    Row(Modifier.clickable { changing = true }.padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Icon(if (present) Icons.Rounded.Check else Icons.Rounded.Close, null, Modifier.size(17.dp), ink)
+                        Text(if (present) " Present" else " Absent", fontSize = 14.sp, color = ink, fontWeight = FontWeight.Bold)
+                        Icon(Icons.Rounded.ChevronRight, "Change attendance", Modifier.size(16.dp), tint = ink)
                     }
                 }
-                if (status == AttendanceStatus.NOT_TAKEN) Text("Not taken", fontSize = 13.sp, color = pal.onFill)
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.width(59.dp)) {
+                    Text(time, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(end.endTime, fontSize = 13.sp, color = SlotOneColors.InkMuted)
+                }
+                Box(Modifier.width(3.dp).height(34.dp).background(if (canceled) SlotOneColors.HairlineStrong else pal.accent, CircleShape))
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text(session.subject.name, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold,
+                        textDecoration = if (canceled) TextDecoration.LineThrough else null)
+                    Text(if (canceled) "Canceled" else details, fontSize = 13.sp, color = SlotOneColors.InkMuted)
+                }
+                if (canceled) {
+                    TextButton(onClick = restore) { Text("Restore") }
+                } else if (marked && !changing) {
+                    IconButton(onClick = { changing = true }) {
+                        Icon(if (present) Icons.Rounded.Check else Icons.Rounded.Close,
+                            if (present) "Present, change attendance" else "Absent, change attendance",
+                            Modifier.size(28.dp).background(ink.copy(alpha = 0.09f), CircleShape).padding(5.dp), tint = ink)
+                    }
+                }
+            }
+        }
+        if (!canceled && (changing || !marked)) {
+            if (status == AttendanceStatus.NOT_TAKEN) Text("Not taken", fontSize = 13.sp, color = pal.onFill)
+            Row(Modifier.padding(start = if (featured) 0.dp else 74.dp, top = 9.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (choice in listOf(AttendanceStatus.PRESENT, AttendanceStatus.ABSENT)) {
+                    val yes = choice == AttendanceStatus.PRESENT
+                    Row(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                        .background(if (featured) Color.White.copy(alpha = .82f) else SlotOneColors.SurfaceSubtle)
+                        .semantics { selected = status == choice }.bounceClick(haptic = true) { changing = false; mark(choice) }
+                        .padding(vertical = 12.dp), horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Icon(if (yes) Icons.Rounded.Check else Icons.Rounded.Close, null, Modifier.size(17.dp),
+                            tint = if (yes) SlotOneColors.Safe else SlotOneColors.Danger)
+                        Text(if (yes) " Present" else " Absent", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun SelectedDayTasksCard(
+private fun ClassClock(minutes: Int, progress: Float, accent: Color) {
+    Canvas(Modifier.size(75.dp)) {
+        val radius = size.minDimension / 2
+        val ink = SlotOneColors.InkPrimary
+        drawCircle(Color.White, radius * .92f)
+        drawArc(accent, -90f, 360f * progress.coerceIn(0f, 1f), false, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+        repeat(12) { index ->
+            rotate(index * 30f) {
+                drawLine(ink, Offset(radius, radius * .19f), Offset(radius, radius * (if (index % 3 == 0) .31f else .24f)),
+                    1.5.dp.toPx(), StrokeCap.Round)
+            }
+        }
+        rotate(minutes * .5f) { drawLine(ink, center, Offset(radius, radius * .62f), 3.dp.toPx(), StrokeCap.Round) }
+        rotate(minutes * 6f) { drawLine(ink, center, Offset(radius, radius * .41f), 2.dp.toPx(), StrokeCap.Round) }
+        drawCircle(accent, 3.dp.toPx())
+    }
+}
+
+@Composable
+private fun SelectedDayTasks(
     tasks: List<StudentTask>,
     subjectsById: Map<String, Subject>,
-    selectedDate: String,
     todayDate: LocalDate,
-    isViewingToday: Boolean,
     clock: LocalDateTime,
     onToggleTask: (String) -> Unit,
     onOpenPlanner: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val visibleTasks = remember(tasks) { tasks.take(2) }
-    val overflowCount = (tasks.size - visibleTasks.size).coerceAtLeast(0)
-    val overdueCount = remember(tasks, clock) {
-        tasks.count { TaskTimes.deadline(it.dueDate, it.dueTime)?.isBefore(clock) == true }
-    }
-
-    SurfaceCard(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = if (isViewingToday) {
-                            "Due Today"
-                        } else {
-                            "Due ${TimetableEngine.formatShortDate(selectedDate)}"
-                        },
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = SlotOneColors.InkPrimary,
-                    )
-                    if (overdueCount > 0) {
-                        StatusPill(
-                            text = "$overdueCount overdue",
-                            bg = SlotOneColors.DangerSoft,
-                            fg = SlotOneColors.Danger,
-                            border = SlotOneColors.DangerBorder,
-                        )
-                    } else {
-                        StatusPill(
-                            text = "${tasks.size}",
-                            bg = SlotOneColors.AccentSoft,
-                            fg = SlotOneColors.Accent,
-                            border = SlotOneColors.AccentBorder,
-                            mono = true,
-                        )
-                    }
-                }
-
-                Row(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .bounceClick(onClick = onOpenPlanner)
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    Text(
-                        text = "Planner",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = SlotOneColors.Accent,
-                    )
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                        contentDescription = "Open Planner",
-                        tint = SlotOneColors.Accent,
-                        modifier = Modifier.size(14.dp),
-                    )
-                }
-            }
-
-            visibleTasks.forEachIndexed { idx, task ->
-                val isOverdue = TaskTimes.deadline(task.dueDate, task.dueTime)?.isBefore(clock) == true
-                val dueMeta = formatTaskDueMeta(task, todayDate)
+    Column(modifier.fillMaxWidth()) {
+        HorizontalDivider(color = SlotOneColors.Hairline)
+        Row(Modifier.fillMaxWidth().clickable(onClick = onOpenPlanner).padding(vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text("Deadlines", Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text(if (tasks.size > 2) "See all ${tasks.size}" else "Planner", color = SlotOneColors.Accent,
+                fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Icon(Icons.Rounded.ChevronRight, "Open Planner", Modifier.size(17.dp), tint = SlotOneColors.Accent)
+        }
+        tasks.take(2).forEach { task ->
+            androidx.compose.runtime.key(task.id) {
+                val overdue = TaskTimes.deadline(task.dueDate, task.dueTime)?.isBefore(clock) == true
                 val subject = task.subjectId?.let { subjectsById[it] }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    TactileCheckbox(
-                        checked = task.completed,
-                        highPriority = task.priority == TaskPriority.HIGH,
-                        onToggle = { onToggleTask(task.id) },
-                    )
-
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(
-                            text = task.title,
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = SlotOneColors.InkPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Text(
-                                text = dueMeta,
-                                fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isOverdue) SlotOneColors.Danger else SlotOneColors.InkMuted,
-                                style = TextStyle(fontFeatureSettings = "tnum"),
-                                maxLines = 1,
-                            )
-                            if (subject != null) {
-                                val pal = subject.color.palette()
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(pal.fill)
-                                        .border(0.6.dp, pal.border, RoundedCornerShape(6.dp))
-                                        .padding(horizontal = 5.dp, vertical = 1.dp),
-                                ) {
-                                    Text(
-                                        text = NitcSlots.getShortSubjectLabel(subject.name),
-                                        fontSize = 9.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = pal.onFill,
-                                        maxLines = 1,
-                                    )
-                                }
-                            }
-                        }
+                Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TactileCheckbox(checked = task.completed, highPriority = task.priority == TaskPriority.HIGH,
+                        onToggle = { onToggleTask(task.id) })
+                    Column(Modifier.weight(1f).clickable(onClick = onOpenPlanner).padding(start = 9.dp)) {
+                        Text(task.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2,
+                            overflow = TextOverflow.Ellipsis)
+                        Text(listOfNotNull(formatTaskDueMeta(task, todayDate), subject?.name).joinToString("  ·  "),
+                            fontSize = 13.sp, color = if (overdue) SlotOneColors.Danger else SlotOneColors.InkMuted)
                     }
                 }
-
-                if (idx < visibleTasks.lastIndex) {
-                    HorizontalDivider(thickness = 0.6.dp, color = SlotOneColors.Hairline)
-                }
-            }
-
-            if (overflowCount > 0) {
-                Text(
-                    text = "+$overflowCount more in Planner →",
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = SlotOneColors.Accent,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .clickable(onClick = onOpenPlanner)
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                )
             }
         }
     }

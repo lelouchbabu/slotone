@@ -47,9 +47,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -588,7 +588,7 @@ private data class NavTabMeta(
 )
 
 private val NAV_TABS = listOf(
-    NavTabMeta(NavTab.TODAY, Icons.Outlined.CalendarToday, "Today"),
+    NavTabMeta(NavTab.TODAY, Icons.Outlined.WbSunny, "Today"),
     NavTabMeta(NavTab.CALENDAR, Icons.Outlined.DateRange, "Planner"),
     NavTabMeta(NavTab.TIMETABLE, Icons.Outlined.GridView, "Week"),
     NavTabMeta(NavTab.ATTENDANCE, Icons.Outlined.BarChart, "Attendance"),
@@ -613,10 +613,7 @@ fun BottomNavigation(
                         .clickable(role = Role.Tab) { onSelectTab(item.tab) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Box(Modifier.width(30.dp).height(3.dp).background(
-                        if (active) tint else Color.Transparent, RoundedCornerShape(bottomStart = 3.dp, bottomEnd = 3.dp)
-                    ))
-                    Spacer(Modifier.height(9.dp))
+                    Spacer(Modifier.height(11.dp))
                     Box {
                         Icon(item.icon, null, Modifier.size(24.dp), tint = tint)
                         if (item.tab == NavTab.CALENDAR && calendarBadgeCount > 0) {
@@ -644,25 +641,34 @@ fun SectionTabs(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier.fillMaxWidth()) {
-        HorizontalDivider(Modifier.align(Alignment.BottomCenter), color = SlotOneColors.Hairline)
-        Row {
-            items.forEachIndexed { index, label ->
-                val active = index == selectedIndex
-                Box(
-                    Modifier.weight(1f).height(46.dp).semantics { selected = active }
-                        .clickable(role = Role.Tab) { onSelect(index) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(label, color = if (active) SlotOneColors.Accent else SlotOneColors.InkMuted,
-                        fontSize = 14.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (active) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp)
-                        .background(SlotOneColors.AccentButton))
-                }
+    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(SlotOneColors.SurfaceSubtle)
+        .padding(3.dp)) {
+        items.forEachIndexed { index, label ->
+            val active = index == selectedIndex
+            Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(12.dp))
+                .background(if (active) Color.White else Color.Transparent)
+                .semantics { selected = active }.clickable(role = Role.Tab) { onSelect(index) },
+                contentAlignment = Alignment.Center) {
+                Text(label, color = if (active) SlotOneColors.InkPrimary else SlotOneColors.InkMuted,
+                    fontSize = 14.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
+}
+
+// A single pen stroke around the selected date, shared by the week and month views.
+fun Modifier.circledDate(active: Boolean): Modifier = if (!active) this else drawWithCache {
+    val w = size.width
+    val h = size.height
+    val loop = androidx.compose.ui.graphics.Path().apply {
+        moveTo(w * .68f, h * .09f)
+        cubicTo(w * .21f, -h * .02f, -w * .19f, h * .64f, w * .23f, h * .88f)
+        cubicTo(w * .58f, h * 1.07f, w * 1.12f, h * .72f, w * .89f, h * .27f)
+        cubicTo(w * .79f, h * .07f, w * .50f, h * .03f, w * .31f, h * .20f)
+    }
+    val stroke = androidx.compose.ui.graphics.drawscope.Stroke(2.2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+    onDrawBehind { drawPath(loop, SlotOneColors.AccentButton, style = stroke) }
 }
 
 /**

@@ -12,7 +12,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,12 +47,14 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -78,9 +79,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle as ComposeTextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -116,6 +115,7 @@ import com.nitc.slotone.ui.components.StatusPill
 import com.nitc.slotone.ui.components.SurfaceCard
 import com.nitc.slotone.ui.components.TactileCheckbox
 import com.nitc.slotone.ui.components.bounceClick
+import com.nitc.slotone.ui.components.circledDate
 import com.nitc.slotone.ui.components.currentMinute
 import com.nitc.slotone.ui.sheets.TaskEditorSheet
 import com.nitc.slotone.ui.sheets.formatDueTimeDisplay
@@ -361,23 +361,6 @@ fun CalendarScreen(
         contentPadding = PaddingValues(top = 8.dp, bottom = 112.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
-        item(key = "planner_header") {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp).clip(RoundedCornerShape(20.dp))) {
-                Image(painterResource(com.nitc.slotone.R.drawable.study_poster), null, Modifier.matchParentSize(),
-                    contentScale = ContentScale.FillBounds, alignment = Alignment.CenterEnd)
-                Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
-                    Text("Planner", fontSize = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.2).sp)
-                    Row(Modifier.padding(top = 8.dp).clip(CircleShape).background(SlotOneColors.Action)
-                        .clickable { openTaskEditorNew(selectedDateIso, "", false) }
-                        .padding(horizontal = 13.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Add, null, Modifier.size(17.dp), tint = Color.White)
-                        Text("Add task", Modifier.padding(start = 5.dp), fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold, color = Color.White)
-                    }
-                }
-            }
-        }
         item(key = "planner_switcher") {
             SectionTabs(
                 listOf("Calendar", if (openCount > 0) "Tasks ($openCount)" else "Tasks", "Key dates"),
@@ -408,6 +391,11 @@ fun CalendarScreen(
                     }
                     if (awayFromToday && NitcAcademicCalendar.monthIndexForDate(todayIso) != null) {
                         TextButton(onClick = { selectDateAndNavigate(todayIso, false) }) { Text("Today") }
+                    } else {
+                        TextButton(onClick = { openTaskEditorNew(selectedDateIso, "", false) }) {
+                            Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
+                            Text("Add task")
+                        }
                     }
                 }
             }
@@ -444,9 +432,10 @@ fun CalendarScreen(
                     SurfaceCard(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(20.dp),
+                        borderColor = Color.Transparent,
                     ) {
                         Column(
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
                             // Weekday Header Row
@@ -456,8 +445,8 @@ fun CalendarScreen(
                                         text = label,
                                         modifier = Modifier.weight(1f),
                                         textAlign = TextAlign.Center,
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
                                         color = if (idx >= 5) {
                                             SlotOneColors.InkSubtle
                                         } else {
@@ -1207,13 +1196,13 @@ private fun CalendarMonthCell(
     val tone = info.kind.tone(isSwap = info.isTimetableSwap)
     val shape = CircleShape
     val bg = when {
-        isSelected -> SlotOneColors.AccentButton
+        isSelected -> Color.Transparent
         isToday -> SlotOneColors.AccentSoft
         else -> Color.Transparent
     }
 
     val textColor = when {
-        isSelected -> SlotOneColors.OnAccent
+        isSelected -> SlotOneColors.Accent
         !cell.inCurrentMonth -> SlotOneColors.InkMuted.copy(alpha = 0.55f)
         isToday -> SlotOneColors.Accent
         isSpecialEvent -> tone.fg
@@ -1226,6 +1215,7 @@ private fun CalendarMonthCell(
 
     Box(
         modifier = modifier
+            .circledDate(isSelected)
             .clip(shape)
             .background(bg)
             .clickable(onClick = onClick),
@@ -1241,7 +1231,7 @@ private fun CalendarMonthCell(
                     .clip(CircleShape)
                     .background(
                         when {
-                            isSelected -> SlotOneColors.OnAccent
+                            isSelected -> SlotOneColors.Accent
                             cell.inCurrentMonth -> SlotOneColors.Accent
                             else -> SlotOneColors.Accent.copy(alpha = 0.5f)
                         },
@@ -1282,7 +1272,7 @@ private fun CalendarMonthCell(
                                 fontSize = 8.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = if (isSelected) SlotOneColors.OnAccent else SlotOneColors.Accent,
+                                color = if (isSelected) SlotOneColors.Accent else SlotOneColors.Accent,
                                 lineHeight = 8.5.sp,
                                 maxLines = 1,
                             )
@@ -1293,7 +1283,7 @@ private fun CalendarMonthCell(
                                         .rotate(45f)
                                         .background(
                                             when {
-                                                isSelected -> SlotOneColors.OnAccent
+                                                isSelected -> SlotOneColors.Accent
                                                 cell.hasOverdueTask -> SlotOneColors.Danger
                                                 else -> SlotOneColors.Accent
                                             },
@@ -1315,13 +1305,13 @@ private fun CalendarMonthCell(
                                         .size(4.5.dp)
                                         .clip(CircleShape)
                                         .background(
-                                            if (isSelected) SlotOneColors.OnAccent.copy(alpha = 0.85f) else tone.dot,
+                                            if (isSelected) SlotOneColors.Accent.copy(alpha = 0.85f) else tone.dot,
                                         ),
                                 )
                             }
                             if (cell.openTaskCount > 0) {
                                 val taskColor = when {
-                                    isSelected -> SlotOneColors.OnAccent
+                                    isSelected -> SlotOneColors.Accent
                                     cell.hasOverdueTask -> SlotOneColors.Danger
                                     else -> SlotOneColors.Accent
                                 }
@@ -1343,7 +1333,7 @@ private fun CalendarMonthCell(
                                 .clip(CircleShape)
                                 .background(
                                     if (isSelected) {
-                                        SlotOneColors.OnAccent.copy(alpha = 0.65f)
+                                        SlotOneColors.Accent.copy(alpha = 0.65f)
                                     } else {
                                         SlotOneColors.HairlineStrong.copy(alpha = 0.7f)
                                     },
@@ -1565,10 +1555,7 @@ private fun PlannerTaskGroupCard(
             )
         }
 
-        SurfaceCard(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-        ) {
+        Column(Modifier.fillMaxWidth()) {
             tasks.forEachIndexed { idx, task ->
                 PlannerTaskRow(
                     task = task,
@@ -1618,12 +1605,12 @@ private fun PlannerTaskRow(
     }
     val timeOnlyLabel = remember(task.dueTime) { formatDueTimeDisplay(task.dueTime) }
 
-    val (dueBg, dueFg, dueBorder) = when {
-        task.completed -> Triple(SlotOneColors.SurfaceMuted, SlotOneColors.InkMuted, SlotOneColors.Hairline)
-        isOverdue -> Triple(SlotOneColors.DangerSoft, SlotOneColors.Danger, SlotOneColors.DangerBorder)
-        isDueToday -> Triple(SlotOneColors.AccentSoft, SlotOneColors.Accent, SlotOneColors.AccentBorder)
-        isDueTomorrow -> Triple(SlotOneColors.WarningSoft, SlotOneColors.Warning, SlotOneColors.WarningBorder)
-        else -> Triple(SlotOneColors.SurfaceMuted, SlotOneColors.InkSecondary, SlotOneColors.Hairline)
+    val dueFg = when {
+        task.completed -> SlotOneColors.InkMuted
+        isOverdue -> SlotOneColors.Danger
+        isDueToday -> SlotOneColors.Accent
+        isDueTomorrow -> SlotOneColors.Warning
+        else -> SlotOneColors.InkSecondary
     }
 
     Row(
@@ -1680,92 +1667,34 @@ private fun PlannerTaskRow(
                 )
             }
 
-            val showQuickTomorrow = !task.completed && task.dueDate != tomorrowIso && (isOverdue || isDueToday || task.dueDate == null)
-            val showQuickAnytime = !task.completed && task.dueDate != null
 
-            val hasAnyPills = (showDateChip && !task.dueDate.isNullOrBlank()) ||
-                (!showDateChip && timeOnlyLabel != null) ||
-                (task.reminderMinutesBefore != null && !task.completed) ||
-                subject != null ||
-                task.category != TaskCategory.GENERAL ||
-                showQuickTomorrow ||
-                showQuickAnytime
-
-            if (hasAnyPills) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    if (showDateChip && !task.dueDate.isNullOrBlank()) {
-                        StatusPill(
-                            text = dueLabel,
-                            bg = dueBg,
-                            fg = dueFg,
-                            border = dueBorder,
-                            mono = true,
-                            modifier = if (onTapDate != null) {
-                                Modifier.bounceClick(haptic = true, onClick = onTapDate)
-                            } else {
-                                Modifier
-                            },
-                        )
-                    } else if (!showDateChip && timeOnlyLabel != null) {
-                        StatusPill(
-                            text = timeOnlyLabel,
-                            bg = dueBg,
-                            fg = dueFg,
-                            border = dueBorder,
-                            mono = true,
-                        )
-                    }
-
-                    if (task.reminderMinutesBefore != null && !task.completed) {
-                        StatusPill(
-                            text = if (task.reminderMinutesBefore == 0) "At deadline" else "${task.reminderMinutesBefore}m early",
-                            bg = SlotOneColors.AccentSoft,
-                            fg = SlotOneColors.Accent,
-                            border = SlotOneColors.AccentBorder,
-                        )
-                    }
-
-                    if (subject != null && pal != null) {
-                        StatusPill(
-                            text = NitcSlots.getShortSubjectLabel(subject.name),
-                            bg = pal.fill,
-                            fg = pal.onFill,
-                            border = pal.border,
-                        )
-                    }
-
-                    if (task.category != TaskCategory.GENERAL) {
-                        StatusPill(
-                            text = task.category.label,
-                            bg = SlotOneColors.SurfaceMuted,
-                            fg = SlotOneColors.InkSecondary,
-                            border = SlotOneColors.Hairline,
-                        )
-                    }
-
-                    if (showQuickTomorrow) {
-                        StatusPill(
-                            text = "Move to tomorrow",
-                            bg = Color.Transparent,
-                            fg = SlotOneColors.InkMuted,
-                            modifier = Modifier.bounceClick(haptic = true) {
-                                onReschedule(tomorrowIso)
-                            },
-                        )
-                    }
-                    if (showQuickAnytime && (isOverdue || !showQuickTomorrow)) {
-                        StatusPill(
-                            text = "Remove date",
-                            bg = Color.Transparent,
-                            fg = SlotOneColors.InkMuted,
-                            modifier = Modifier.bounceClick(haptic = true) {
-                                onReschedule(null)
-                            },
-                        )
-                    }
+            val due = if (showDateChip && task.dueDate != null) dueLabel else timeOnlyLabel
+            val meta = listOfNotNull(
+                subject?.let { NitcSlots.getShortSubjectLabel(it.name) },
+                task.category.takeIf { it != TaskCategory.GENERAL }?.label,
+                task.reminderMinutesBefore?.takeUnless { task.completed }?.let { if (it == 0) "At deadline" else "${it}m early" },
+            )
+            if (due != null || meta.isNotEmpty()) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (due != null) Text(due, if (onTapDate != null) Modifier.bounceClick(onClick = onTapDate) else Modifier,
+                        fontSize = 13.sp, fontWeight = FontWeight.Medium, color = dueFg)
+                    if (meta.isNotEmpty()) Text(meta.joinToString("  ·  "), fontSize = 13.sp,
+                        color = pal?.onFill ?: SlotOneColors.InkMuted)
+                }
+            }
+        }
+        if (!task.completed) {
+            var options by remember(task.id) { mutableStateOf(false) }
+            Box {
+                IconButton(onClick = { options = true }) {
+                    Icon(Icons.Rounded.MoreHoriz, "Task options", tint = SlotOneColors.InkMuted)
+                }
+                DropdownMenu(expanded = options, onDismissRequest = { options = false }) {
+                    DropdownMenuItem(text = { Text("Edit task") }, onClick = { options = false; onEdit() })
+                    if (task.dueDate != tomorrowIso) DropdownMenuItem(text = { Text("Move to tomorrow") },
+                        onClick = { options = false; onReschedule(tomorrowIso) })
+                    if (task.dueDate != null) DropdownMenuItem(text = { Text("Remove date") },
+                        onClick = { options = false; onReschedule(null) })
                 }
             }
         }

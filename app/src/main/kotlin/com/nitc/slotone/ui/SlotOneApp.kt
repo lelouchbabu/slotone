@@ -4,26 +4,12 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.QrCode2
-import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,9 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nitc.slotone.data.LinkStatus
@@ -48,9 +32,7 @@ import com.nitc.slotone.model.ResolvedClassSession
 import com.nitc.slotone.model.Subject
 import com.nitc.slotone.ui.components.AnimatedToastOverlay
 import com.nitc.slotone.ui.components.BottomNavigation
-import com.nitc.slotone.ui.components.BrandMark
 import com.nitc.slotone.ui.components.LiveQrScannerDialog
-import com.nitc.slotone.ui.components.bounceClick
 import com.nitc.slotone.ui.screens.AttendanceScreen
 import com.nitc.slotone.ui.screens.CalendarScreen
 import com.nitc.slotone.ui.screens.TimetableScreen
@@ -64,7 +46,6 @@ import com.nitc.slotone.ui.sheets.MyQrShareSheet
 import com.nitc.slotone.ui.sheets.SettingsSheet
 import com.nitc.slotone.ui.sheets.SubjectEditorSheet
 import com.nitc.slotone.ui.theme.SlotOneColors
-import com.nitc.slotone.viewmodel.CloudSyncStatus
 import com.nitc.slotone.viewmodel.NavTab
 import com.nitc.slotone.viewmodel.SlotOneViewModel
 import com.nitc.slotone.viewmodel.ToastTone
@@ -95,6 +76,7 @@ fun SlotOneApp(
     var extraDefaultDate by remember { mutableStateOf<String?>(null) }
     var extraDefaultPeriodId by remember { mutableStateOf<PeriodId?>(null) }
 
+    var profileOpen by remember { mutableStateOf(false) }
     var settingsSheetOpen by remember { mutableStateOf(false) }
     var editingCalendarDay by remember { mutableStateOf<AcademicDayInfo?>(null) }
 
@@ -142,50 +124,13 @@ fun SlotOneApp(
             .background(SlotOneColors.Canvas),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                Modifier.fillMaxWidth().statusBarsPadding().height(56.dp).padding(start = 20.dp, end = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(Modifier.weight(1f).bounceClick { viewModel.selectTab(NavTab.TODAY) },
-                    verticalAlignment = Alignment.CenterVertically) {
-                    BrandMark(24.dp)
-                    Text("SlotOne", Modifier.padding(start = 9.dp), fontSize = 19.sp,
-                        fontWeight = FontWeight.Bold, letterSpacing = (-0.7).sp, maxLines = 1)
-                }
-                if (uiState.availableUpdate != null && !uiState.updateBannerDismissed) {
-                    IconButton(onClick = { updateSheetOpen = true }) {
-                        Icon(Icons.Rounded.SystemUpdate, "Update available", tint = SlotOneColors.Accent)
-                    }
-                }
-                IconButton(onClick = { myQrSheetOpen = true }) {
-                    Icon(Icons.Rounded.QrCode2, "Share or scan QR", Modifier.size(23.dp))
-                }
-                IconButton(onClick = { settingsSheetOpen = true }) {
-                    Icon(Icons.Rounded.Tune, "Settings", Modifier.size(22.dp))
-                }
-                val user = uiState.cloudUser
-                if (user == null) {
-                    TextButton(onClick = triggerGoogleSignIn, enabled = !uiState.authPending) {
-                        Text(if (uiState.authPending) "Signing in" else "Sign in", fontWeight = FontWeight.Bold)
-                    }
-                } else {
-                    IconButton(onClick = { settingsSheetOpen = true }) {
-                        Box(Modifier.size(34.dp).background(SlotOneColors.AccentSoft, CircleShape),
-                            contentAlignment = Alignment.Center) {
-                            Text(user.displayName.take(1).uppercase(), color = SlotOneColors.Accent,
-                                fontWeight = FontWeight.Bold)
-                            val syncColor = when (uiState.syncStatus) {
-                                CloudSyncStatus.SAVED -> SlotOneColors.Safe
-                                CloudSyncStatus.SYNCING -> SlotOneColors.Accent
-                                CloudSyncStatus.ERROR -> SlotOneColors.Danger
-                                CloudSyncStatus.LOCAL -> SlotOneColors.InkMuted
-                            }
-                            Box(Modifier.align(Alignment.BottomEnd).size(9.dp).background(syncColor, CircleShape)
-                                .border(1.dp, SlotOneColors.Canvas, CircleShape))
-                        }
-                    }
-                }
-            }
+            PageHeader(
+                tab = uiState.activeTab,
+                date = uiState.selectedDate,
+                user = uiState.cloudUser,
+                hasUpdate = uiState.availableUpdate != null && !uiState.updateBannerDismissed,
+                onProfile = { profileOpen = true },
+            )
 
             // Instant Zero-Lag Tab Switch (no double-composition AnimatedContent)
             Box(modifier = Modifier.weight(1f)) {
@@ -426,17 +371,28 @@ fun SlotOneApp(
         )
     }
 
+    if (profileOpen) {
+        ProfileSheet(
+            user = uiState.cloudUser,
+            pending = uiState.authPending,
+            syncStatus = uiState.syncStatus,
+            error = uiState.cloudError,
+            update = uiState.availableUpdate?.versionName,
+            onSignIn = triggerGoogleSignIn,
+            onSignOut = viewModel::signOut,
+            onShare = { profileOpen = false; myQrSheetOpen = true },
+            onScan = { profileOpen = false; qrScannerOpen = true },
+            onSettings = { profileOpen = false; settingsSheetOpen = true },
+            onUpdate = { profileOpen = false; updateSheetOpen = true },
+            onDismiss = { profileOpen = false },
+        )
+    }
+
     if (settingsSheetOpen) {
         SettingsSheet(
             settings = uiState.settings,
-            cloudUser = uiState.cloudUser,
-            authPending = uiState.authPending,
-            syncStatus = uiState.syncStatus,
-            cloudError = uiState.cloudError,
             availableUpdate = uiState.availableUpdate,
             checkingUpdate = uiState.checkingUpdate,
-            onSignIn = triggerGoogleSignIn,
-            onSignOut = viewModel::signOut,
             onCheckForUpdates = { viewModel.checkForUpdates(silent = false) },
             onOpenUpdateSheet = {
                 settingsSheetOpen = false

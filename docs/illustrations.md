@@ -1,8 +1,8 @@
 # SlotOne illustrations
 
-The four original illustrations were generated with the built-in image generation tool. The campus image was the style reference for the other three. The files in `app/src/main/res/drawable-nodpi` are 1200-pixel-wide WebP exports. All dates, actions and schedule information are rendered separately by Android.
+The four original illustrations were generated with the built-in image generation tool. The campus image was the style reference for the other three. The files in `app/src/main/res/drawable-nodpi` are 1200-pixel-wide WebP exports. The campus print appears in Profile. The remaining three prints are archived artwork from the v2.6 headers.
 
-## Today · campus_poster.webp
+## Profile · campus_poster.webp
 
 Create an exceptionally stylish illustrated panoramic header asset for a college student's daily planner. Very wide horizontal 3:1 composition, edge to edge bleed, no typography or lettering whatsoever. A tropical Indian engineering college campus in Kerala, drawn like a collectible contemporary risograph travel print. Intentionally asymmetric graphic composition. All important artwork concentrated in the RIGHT 55 percent. In the right third, a bold, sharply foreshortened 3-storey modernist university lecture hall with striking cobalt blue ink shadows and warm cream sunlit slats, rows of blue windows, a long cantilever and repeating columns, with tall curved breezy coconut palms framing the right edge, a large flat orange sun behind, two or three flying birds. Teal tropical foliage, distant soft blue Western Ghats mountains, small clouds. Layered paper cut shapes, beautiful slightly imperfect ink edges, tactile speckled screenprint grain, warm highlights, saturated limited inks. LEFT 45 percent is almost entirely empty pale buttercream sky for future UI overlay (not rendered), only some low distant hills and shrubs along the very bottom edge. Keep the building and sun inside the center vertical 70% so the art tolerates cropping. A stunning and intentional graphic design piece, late afternoon sunshine. No text, no frame, no logos, no mockup or devices, no letters, numbers, labels or signs.
 

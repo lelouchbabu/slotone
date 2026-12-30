@@ -98,8 +98,6 @@ import com.nitc.slotone.ui.components.SurfaceCard
 import com.nitc.slotone.ui.components.bounceClick
 import com.nitc.slotone.ui.theme.SlotOneColors
 import com.nitc.slotone.ui.theme.palette
-import com.nitc.slotone.viewmodel.CloudSyncStatus
-import com.nitc.slotone.viewmodel.CloudUserProfile
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -1795,14 +1793,8 @@ fun CalendarDayOverrideSheet(
 @Composable
 fun SettingsSheet(
     settings: UserSettings,
-    cloudUser: CloudUserProfile?,
-    authPending: Boolean,
-    syncStatus: CloudSyncStatus,
-    cloudError: String?,
     availableUpdate: AppReleaseInfo?,
     checkingUpdate: Boolean,
-    onSignIn: () -> Unit,
-    onSignOut: () -> Unit,
     onCheckForUpdates: () -> Unit,
     onOpenUpdateSheet: () -> Unit,
     onDismiss: () -> Unit,
@@ -1834,128 +1826,6 @@ fun SettingsSheet(
                 subtitle = settings.semesterName,
                 onClose = onDismiss,
             )
-
-            // Firebase Cloud Sync
-            SurfaceCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                backgroundColor = SlotOneColors.Surface,
-                borderColor = SlotOneColors.Hairline,
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "Cloud Sync",
-                            fontSize = 14.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = SlotOneColors.InkPrimary,
-                        )
-                        val (statusLbl, statusBg, statusFg, statusBorder) = when {
-                            cloudUser == null -> SyncBadge("Local Only", SlotOneColors.SurfaceMuted, SlotOneColors.InkSecondary, SlotOneColors.Hairline)
-                            syncStatus == CloudSyncStatus.SYNCING -> SyncBadge("Syncing...", SlotOneColors.AccentSoft, SlotOneColors.Accent, SlotOneColors.AccentBorder)
-                            syncStatus == CloudSyncStatus.ERROR -> SyncBadge("Sync Error", SlotOneColors.DangerSoft, SlotOneColors.Danger, SlotOneColors.DangerBorder)
-                            else -> SyncBadge("Synced", SlotOneColors.SafeSoft, SlotOneColors.Safe, SlotOneColors.SafeBorder)
-                        }
-                        StatusPill(text = statusLbl, bg = statusBg, fg = statusFg, border = statusBorder)
-                    }
-
-                    if (!cloudError.isNullOrBlank()) {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = SlotOneColors.DangerSoft,
-                            tonalElevation = 0.dp,
-                            border = BorderStroke(0.85.dp, SlotOneColors.DangerBorder),
-                        ) {
-                            Text(
-                                text = cloudError,
-                                fontSize = 11.5.sp,
-                                color = SlotOneColors.Danger,
-                                lineHeight = 16.sp,
-                                modifier = Modifier.padding(11.dp),
-                            )
-                        }
-                    }
-
-                    if (cloudUser != null) {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = SlotOneColors.SurfaceMuted,
-                            tonalElevation = 0.dp,
-                            border = BorderStroke(0.8.dp, SlotOneColors.Hairline),
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                                    Text(
-                                        text = cloudUser.displayName,
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = SlotOneColors.InkPrimary,
-                                    )
-                                    Text(
-                                        text = cloudUser.email,
-                                        fontSize = 11.5.sp,
-                                        color = SlotOneColors.InkMuted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                Surface(
-                                    modifier = Modifier.bounceClick(haptic = true, onClick = onSignOut),
-                                    shape = CircleShape,
-                                    color = SlotOneColors.Surface,
-                                    tonalElevation = 0.dp,
-                                    border = BorderStroke(0.8.dp, SlotOneColors.HairlineStrong),
-                                ) {
-                                    Text(
-                                        text = "Sign out",
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = SlotOneColors.InkSecondary,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        Text(
-                            text = "Sign in with Google to sync your timetable, attendance, and live friend sharing across devices.",
-                            fontSize = 12.sp,
-                            color = SlotOneColors.InkSecondary,
-                            lineHeight = 17.sp,
-                        )
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .bounceClick(enabled = !authPending, haptic = true, onClick = onSignIn),
-                            shape = RoundedCornerShape(14.dp),
-                            color = SlotOneColors.AccentButton,
-                            tonalElevation = 0.dp,
-                        ) {
-                            Box(modifier = Modifier.padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = if (authPending) "Connecting to Google..." else "Sign in with Google",
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = SlotOneColors.OnAccent,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
 
             // Academic Calendar + Target Attendance
             SurfaceCard(
@@ -2173,5 +2043,3 @@ fun SettingsSheet(
         }
     }
 }
-
-private data class SyncBadge(val label: String, val background: Color, val ink: Color, val border: Color)

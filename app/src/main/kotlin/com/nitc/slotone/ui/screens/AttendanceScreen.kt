@@ -10,7 +10,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -59,7 +58,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -67,9 +65,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -196,14 +192,6 @@ fun AttendanceScreen(
         )
     }
 
-    val ringColor = when {
-        overall.percentage == null -> SlotOneColors.HairlineStrong
-        overall.percentage < globalTarget -> SlotOneColors.Danger
-        shortageCount > 0 -> SlotOneColors.Warning
-        overall.percentage < globalTarget + 5.0 -> SlotOneColors.Warning
-        else -> SlotOneColors.Safe
-    }
-
     val summary = when {
         overall.conducted == 0 -> "Mark a class on Today to start tracking."
         shortageCount > 0 -> "$shortageCount below target"
@@ -216,24 +204,31 @@ fun AttendanceScreen(
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 124.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item(key = "attendance") {
-            Text("Attendance", fontSize = 33.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.2).sp)
-        }
-        item(key = "overview") {
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))) {
-                Image(painterResource(com.nitc.slotone.R.drawable.hills_poster), null,
-                    Modifier.matchParentSize(), alignment = Alignment.BottomEnd, contentScale = ContentScale.FillBounds)
-                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 44.dp, top = 12.dp, bottom = 30.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    OpenArcAttendanceGauge(overall.percentage, gaugeAnim.value, globalTarget,
-                        ringColor, 112.dp, 9.dp, 3.dp, true)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(if (overall.conducted == 0) "No classes marked" else "${overall.present} of ${overall.conducted} attended",
-                            fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text(if (subjects.isEmpty()) "Add your first course to begin." else summary,
-                            color = SlotOneColors.InkSecondary, fontSize = 14.sp)
+        if (overall.perSubject.isNotEmpty()) item(key = "overview") {
+            Column(Modifier.padding(top = 6.dp, bottom = 9.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    val pct = overall.percentage?.let { "${it.toString().removeSuffix(".0")}%" } ?: "—"
+                    Text(pct, Modifier.weight(1f, fill = false), fontSize = 54.sp, lineHeight = 60.sp,
+                        fontWeight = FontWeight.Bold, letterSpacing = (-2.7).sp)
+                    Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                        Text("${overall.present} of ${overall.conducted} attended", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text(summary, color = SlotOneColors.InkMuted, fontSize = 14.sp)
                     }
                 }
+                Canvas(Modifier.fillMaxWidth().padding(vertical = 12.dp).height(34.dp)) {
+                    val step = size.width / 60f
+                    val count = gaugeAnim.value * .6f
+                    repeat(60) { i ->
+                        val x = step * (i + .5f)
+                        val top = if (i % 6 == 0) 0f else size.height * .22f
+                        drawLine(if (i + .5f <= count) SlotOneColors.AccentButton else SlotOneColors.HairlineStrong,
+                            Offset(x, top), Offset(x, size.height), step * .52f, StrokeCap.Round)
+                    }
+                    val x = size.width * globalTarget / 100f
+                    drawLine(SlotOneColors.InkPrimary, Offset(x, -4.dp.toPx()), Offset(x, size.height + 5.dp.toPx()),
+                        2.dp.toPx(), StrokeCap.Round)
+                }
+                Text("Target $globalTarget%", Modifier.align(Alignment.End), fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
         }
         if (overall.perSubject.isEmpty()) {
@@ -659,46 +654,37 @@ private fun SubjectAttendanceCard(
         stat.canMiss > 0 -> "Can miss ${stat.canMiss}"
         else -> "Attend next class"
     }
-    SurfaceCard(Modifier.fillMaxWidth()) {
-        Column {
-            Column(Modifier.fillMaxWidth().clickable(onClick = onToggleExpand).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(subject.name, Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Text(stat.percentage?.let { "${it.toString().removeSuffix(".0")}%" } ?: "—", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                }
-                val track = SlotOneColors.SurfaceMuted
-                Canvas(Modifier.fillMaxWidth().height(6.dp)) {
-                    val radius = androidx.compose.ui.geometry.CornerRadius(size.height / 2)
-                    drawRoundRect(track, cornerRadius = radius)
-                    val fraction = (stat.percentage ?: 0.0).toFloat() / 100f
-                    drawRoundRect(pal.accent, size = Size(size.width * fraction, size.height), cornerRadius = radius)
-                    val x = size.width * stat.target / 100f
-                    drawLine(SlotOneColors.InkPrimary, Offset(x, -2.dp.toPx()), Offset(x, size.height + 2.dp.toPx()), 2.dp.toPx())
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(margin, fontSize = 14.sp, color = healthColor(stat.health), fontWeight = FontWeight.Medium)
-                        Text("${stat.present}/${stat.conducted} attended  ·  Target ${stat.target}%",
-                            fontSize = 13.sp, color = SlotOneColors.InkMuted)
-                    }
-                    Text(if (expanded) "Close" else if (attendNext + missNext > 0) "Simulating" else "What if?",
-                        color = SlotOneColors.Accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                }
+    Column(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().clickable(onClick = onToggleExpand).padding(horizontal = 3.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(9.dp).background(pal.accent, CircleShape))
+                Text(subject.name, Modifier.weight(1f).padding(horizontal = 9.dp), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(stat.percentage?.let { "${it.toString().removeSuffix(".0")}%" } ?: "—", fontSize = 19.sp, fontWeight = FontWeight.Bold)
             }
-            AnimatedVisibility(
-                visible = expanded,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut(),
-            ) {
-                WhatIfSimulatorTray(
-                    stat = stat,
-                    attendNext = attendNext,
-                    missNext = missNext,
-                    onUpdateSim = onUpdateSim,
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(start = 18.dp)) {
+                    Text(margin, fontSize = 14.sp, color = healthColor(stat.health), fontWeight = FontWeight.Medium)
+                    Text("${stat.present}/${stat.conducted} attended  ·  Target ${stat.target}%",
+                        fontSize = 13.sp, color = SlotOneColors.InkMuted)
+                }
+                Text(if (expanded) "Close" else if (attendNext + missNext > 0) "Simulating" else "What if?",
+                    color = SlotOneColors.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             }
         }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            WhatIfSimulatorTray(
+                stat = stat,
+                attendNext = attendNext,
+                missNext = missNext,
+                onUpdateSim = onUpdateSim,
+            )
+        }
+        HorizontalDivider(Modifier.padding(top = 8.dp), color = SlotOneColors.Hairline)
     }
 }
 

@@ -7,7 +7,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,13 +14,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -55,9 +52,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -215,26 +209,6 @@ fun TimetableScreen(
         contentPadding = PaddingValues(top = 8.dp, bottom = 124.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
-        item(key = "timetable") {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp).clip(RoundedCornerShape(20.dp))) {
-                Image(painterResource(com.nitc.slotone.R.drawable.week_poster), null, Modifier.matchParentSize(),
-                    contentScale = ContentScale.FillBounds)
-                Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
-                    Text("Timetable", fontSize = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.2).sp)
-                    if (mode != TimetableTabMode.FRIENDS) {
-                        Row(Modifier.padding(top = 8.dp).clip(CircleShape).background(SlotOneColors.Action)
-                            .clickable { onOpenAddSubject(null) }.padding(horizontal = 13.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Add, null, Modifier.size(17.dp), tint = Color.White)
-                            Text("Add course", Modifier.padding(start = 5.dp), fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold, color = Color.White)
-                        }
-                    } else {
-                        Text("Shared schedules", Modifier.padding(vertical = 12.dp), fontSize = 14.sp)
-                    }
-                }
-            }
-        }
         item(key = "mode") {
             SectionTabs(TIMETABLE_MODE_LABELS, mode.ordinal,
                 { mode = TimetableTabMode.entries[it] }, Modifier.padding(horizontal = 18.dp))
@@ -356,7 +330,15 @@ fun TimetableScreen(
                         (subjects.isNotEmpty() || weeklyLoad.tasksDueThisWeek > 0)) {
                         WeeklyLoadInsightsStrip(weeklyLoad)
                     }
-                    if (subjects.isNotEmpty()) Text("Courses", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    if (subjects.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Courses", Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            androidx.compose.material3.TextButton(onClick = { onOpenAddSubject(null) }) {
+                                Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
+                                Text("Add course")
+                            }
+                        }
+                    }
                     if (subjects.isEmpty()) {
                         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically) {
@@ -369,10 +351,7 @@ fun TimetableScreen(
                             }
                         }
                     } else {
-                        SurfaceCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(20.dp),
-                        ) {
+                        Column(Modifier.fillMaxWidth()) {
                             subjects.forEachIndexed { idx, sub ->
                                 val pal = sub.color.palette()
                                 val isConfirming = confirmDeleteId == sub.id
@@ -445,79 +424,24 @@ fun TimetableScreen(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .clickable { onEditSubject(sub) }
-                                                .padding(start = 14.dp, end = 6.dp, top = 13.dp, bottom = 13.dp),
+                                                .padding(start = 3.dp, end = 0.dp, top = 13.dp, bottom = 13.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                                         ) {
-                                            // Crisp vertical color accent bar
-                                            Box(
-                                                modifier = Modifier
-                                                    .width(4.dp)
-                                                    .height(40.dp)
-                                                    .clip(CircleShape)
-                                                    .background(pal.accent),
-                                            )
-
-                                            Column(
-                                                modifier = Modifier.weight(1f),
-                                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                                            ) {
-                                                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                                    Text(
-                                                        text = sub.name,
-                                                        fontSize = 14.5.sp,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        letterSpacing = (-0.15).sp,
-                                                        color = SlotOneColors.InkPrimary,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                    )
-                                                    if (sub.instructor.isNotBlank()) {
-                                                        Text(
-                                                            text = sub.instructor,
-                                                            fontSize = 11.5.sp,
-                                                            color = SlotOneColors.InkMuted,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis,
-                                                        )
-                                                    }
-                                                }
-
-                                                FlowRow(
-                                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                                ) {
-                                                    sub.slots.forEach { slotCode ->
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .clip(RoundedCornerShape(7.dp))
-                                                                .background(pal.fill)
-                                                                .border(0.75.dp, pal.border, RoundedCornerShape(7.dp))
-                                                                .padding(horizontal = 7.dp, vertical = 2.5.dp),
-                                                        ) {
-                                                            Text(
-                                                                text = slotCode,
-                                                                fontSize = 10.5.sp,
-                                                                fontFamily = FontFamily.Monospace,
-                                                                fontWeight = FontWeight.Bold,
-                                                                color = pal.onFill,
-                                                            )
-                                                        }
-                                                    }
-                                                }
+                                            Box(Modifier.size(42.dp).background(pal.fill, RoundedCornerShape(12.dp)),
+                                                contentAlignment = Alignment.Center) {
+                                                val initials = remember(sub.name) { NitcSlots.getShortSubjectLabel(sub.name).take(3) }
+                                                Text(initials, fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Bold, color = pal.onFill, maxLines = 1)
                                             }
-
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                            ) {
-                                                StatusPill(
-                                                    text = "${sub.targetAttendance}%",
-                                                    bg = SlotOneColors.SurfaceMuted,
-                                                    fg = SlotOneColors.InkSecondary,
-                                                    border = SlotOneColors.Hairline,
-                                                    mono = true,
-                                                )
+                                            Column(Modifier.weight(1f)) {
+                                                Text(sub.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                                Text(listOf(sub.slots.joinToString(", "), sub.instructor, "${sub.targetAttendance}% target")
+                                                    .filter { it.isNotBlank() }.joinToString("  ·  "),
+                                                    fontSize = 13.sp, color = SlotOneColors.InkMuted)
+                                            }
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
                                                 IconButton(
                                                     onClick = { confirmDeleteId = sub.id },
                                                     modifier = Modifier.size(36.dp),
@@ -565,8 +489,8 @@ private fun WeeklyLoadInsightsStrip(
 
     val labels = listOfNotNull(
         hoursLabel,
-        if (insights.labSessionCount > 0) "Labs ${insights.labSessionCount}" else null,
-        if (insights.tasksDueThisWeek > 0) "Tasks due ${insights.tasksDueThisWeek}" else null,
+        if (insights.labSessionCount > 0) "${insights.labSessionCount} " + if (insights.labSessionCount == 1) "lab" else "labs" else null,
+        if (insights.tasksDueThisWeek > 0) "${insights.tasksDueThisWeek} due" else null,
         insights.busiestDayLabel?.let { "Busiest $it (${insights.busiestDayCount})" },
     )
     Text(labels.joinToString("  ·  "), color = SlotOneColors.InkMuted, fontSize = 13.sp)
