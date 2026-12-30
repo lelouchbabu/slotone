@@ -12,6 +12,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nitc.slotone.background.HomeWidgets
 import com.nitc.slotone.engine.TimetableEngine
 import com.nitc.slotone.model.ThemeMode
 import com.nitc.slotone.ui.SlotOneApp
@@ -56,8 +57,9 @@ class MainActivity : ComponentActivity() {
 
     private fun handleShortcut(intent: Intent) {
         when (intent.action) {
-            OPEN_TASKS -> model.selectTab(NavTab.TASKS)
+            OPEN_TASKS -> model.selectTab(NavTab.CALENDAR)
             OPEN_TODAY -> model.jumpToDate(TimetableEngine.todayIso(), switchToToday = true)
+            HomeWidgets.ACTION_OPEN_ATTENDANCE -> model.selectTab(NavTab.ATTENDANCE)
         }
     }
 

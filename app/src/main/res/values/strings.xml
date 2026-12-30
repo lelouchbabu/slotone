@@ -1,3 +1,9 @@
 <resources>
     <string name="app_name">SlotOne</string>
+    <string name="widget_today_label">SlotOne · Today</string>
+    <string name="widget_today_desc">Live NITC Slot 1 schedule, academic day badge, and tasks due today</string>
+    <string name="widget_tasks_label">SlotOne · Planner</string>
+    <string name="widget_tasks_desc">Upcoming deadlines, overdue alerts, and tasks from your SlotOne planner</string>
+    <string name="widget_attendance_label">SlotOne · Attendance</string>
+    <string name="widget_attendance_desc">Overall attendance health bar with safe bunk and recovery margins</string>
 </resources>

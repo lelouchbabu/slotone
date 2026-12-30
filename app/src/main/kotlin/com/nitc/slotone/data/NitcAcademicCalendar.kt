@@ -237,6 +237,16 @@ object NitcAcademicCalendar {
     }
 
     /**
+     * Returns the 0-based index into [CALENDAR_MONTHS] if [dateIso] falls inside the
+     * Winter 2026–27 calendar range (Dec 2026 .. Jul 2027), or null otherwise.
+     */
+    fun monthIndexForDate(dateIso: String): Int? {
+        val date = runCatching { LocalDate.parse(dateIso) }.getOrNull() ?: return null
+        val idx = CALENDAR_MONTHS.indexOf(YearMonth.from(date))
+        return if (idx >= 0) idx else null
+    }
+
+    /**
      * Resolve complete NITC Academic Calendar metadata for any YYYY-MM-DD date,
      * honoring custom user overrides (e.g., moon-sighting shifts or sudden rain holidays).
      */

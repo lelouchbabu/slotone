@@ -49,9 +49,8 @@ import java.util.UUID
 
 enum class NavTab(val label: String) {
     TODAY("Today"),
-    TASKS("Tasks"),
-    TIMETABLE("Timetable"),
     CALENDAR("Calendar"),
+    TIMETABLE("Week"),
     ATTENDANCE("Stats"),
 }
 
@@ -826,17 +825,81 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
     // Tasks & Deadlines (Supports both Dated Deadlines and Undated Anytime Tasks)
     // -----------------------------------------------------------------------
 
-    fun quickAddTask(title: String) {
+    fun quickAddTask(
+        title: String,
+        dueDate: String? = null,
+        subjectId: String? = null,
+        category: TaskCategory = TaskCategory.GENERAL,
+        priority: TaskPriority = TaskPriority.NORMAL,
+    ) {
         val clean = title.trim().take(120)
         if (clean.isEmpty()) return
+        val cleanedDate = dueDate?.takeIf { it.isNotBlank() }
         val task = StudentTask(
             id = "task_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(4)}",
             title = clean,
+            dueDate = cleanedDate,
+            subjectId = subjectId?.takeIf { it.isNotBlank() },
+            category = category,
+            priority = priority,
             createdAt = Instant.now().toString(),
         )
         _uiState.update { state -> state.copy(tasks = listOf(task) + state.tasks) }
         persistCurrent()
-        showToast("Task added", clean, ToastTone.SUCCESS) { deleteTask(task.id) }
+        val body = if (cleanedDate != null) {
+            "$clean · ${TimetableEngine.formatShortDate(cleanedDate)}"
+        } else {
+            clean
+        }
+        showToast("Task added", body, ToastTone.SUCCESS) { deleteTask(task.id) }
+    }
+
+    fun rescheduleTask(taskId: String, newDueDate: String?) {
+        val existing = _uiState.value.tasks.find { it.id == taskId } ?: return
+        val cleanedDate = newDueDate?.takeIf { it.isNotBlank() }
+        if (existing.dueDate == cleanedDate) return
+        val previousDate = existing.dueDate
+        val previousTime = existing.dueTime
+        val previousReminder = existing.reminderMinutesBefore
+        _uiState.update { state ->
+            state.copy(
+                tasks = state.tasks.map { t ->
+                    if (t.id == taskId) {
+                        t.copy(
+                            dueDate = cleanedDate,
+                            dueTime = if (cleanedDate == null) null else t.dueTime,
+                            reminderMinutesBefore = if (cleanedDate == null) null else t.reminderMinutesBefore,
+                        )
+                    } else {
+                        t
+                    }
+                },
+            )
+        }
+        persistCurrent()
+        val destinationLabel = cleanedDate?.let { TimetableEngine.formatShortDate(it) } ?: "Anytime"
+        showToast(
+            title = "Moved to $destinationLabel",
+            body = existing.title,
+            tone = ToastTone.EXTRA,
+        ) {
+            _uiState.update { state ->
+                state.copy(
+                    tasks = state.tasks.map { t ->
+                        if (t.id == taskId) {
+                            t.copy(
+                                dueDate = previousDate,
+                                dueTime = previousTime,
+                                reminderMinutesBefore = previousReminder,
+                            )
+                        } else {
+                            t
+                        }
+                    },
+                )
+            }
+            persistCurrent()
+        }
     }
 
     fun saveTask(

@@ -4,6 +4,7 @@ import com.nitc.slotone.data.AppUpdater
 import com.nitc.slotone.data.FriendQrCodec
 import com.nitc.slotone.data.NitcAcademicCalendar
 import com.nitc.slotone.data.NitcSlots
+import com.nitc.slotone.engine.TaskTimes
 import com.nitc.slotone.engine.TimetableEngine
 import com.nitc.slotone.model.AcademicCalendarOverride
 import com.nitc.slotone.model.AcademicDayKind
@@ -17,6 +18,7 @@ import com.nitc.slotone.model.ScheduleOverride
 import com.nitc.slotone.model.SessionState
 import com.nitc.slotone.model.StudentTask
 import com.nitc.slotone.model.Subject
+import com.nitc.slotone.model.SubjectAttendanceStats
 import com.nitc.slotone.model.SubjectColorId
 import com.nitc.slotone.model.TaskCategory
 import com.nitc.slotone.model.TaskPriority
@@ -27,8 +29,12 @@ import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.YearMonth
 
 class TimetableEngineTest {
 
@@ -444,5 +450,263 @@ class TimetableEngineTest {
         assertEquals(TaskPriority.HIGH, decoded.tasks[0].priority)
         assertEquals(null, decoded.tasks[1].dueDate)
         assertEquals(TaskCategory.GENERAL, decoded.tasks[1].category)
+    }
+
+    @Test
+    fun nitcAcademicCalendar_monthIndexForDateAndOutOfRangeDaysWorkCleanly() {
+        assertEquals(0, NitcAcademicCalendar.monthIndexForDate("2026-12-01"))
+        assertEquals(0, NitcAcademicCalendar.monthIndexForDate("2026-12-31"))
+        assertEquals(3, NitcAcademicCalendar.monthIndexForDate("2027-03-29"))
+        assertEquals(7, NitcAcademicCalendar.monthIndexForDate("2027-07-19"))
+        assertNull(NitcAcademicCalendar.monthIndexForDate("2026-11-30"))
+        assertNull(NitcAcademicCalendar.monthIndexForDate("2027-08-01"))
+        assertNull(NitcAcademicCalendar.monthIndexForDate("invalid"))
+
+        // Leading Nov 2026 and trailing Aug 2027 grid dates resolve without throwing
+        val nov30 = NitcAcademicCalendar.resolveDay("2026-11-30")
+        assertEquals(AcademicDayKind.BREAK, nov30.kind)
+        assertFalse(nov30.hasRegularClasses)
+
+        val aug01 = NitcAcademicCalendar.resolveDay("2027-08-01")
+        assertEquals(AcademicDayKind.WEEKEND, aug01.kind)
+        assertFalse(aug01.hasRegularClasses)
+
+        val aug02 = NitcAcademicCalendar.resolveDay("2027-08-02")
+        assertEquals(AcademicDayKind.BREAK, aug02.kind)
+        assertFalse(aug02.hasRegularClasses)
+    }
+
+    @Test
+    fun taskTimes_bucketTasksAndTasksByDateMapPartitionAccurately() {
+        val now = LocalDateTime.of(2027, 1, 10, 14, 0)
+        val tasks = listOf(
+            StudentTask("past", "Past due report", dueDate = "2027-01-08", priority = TaskPriority.HIGH),
+            StudentTask("past_today_time", "Morning quiz", dueDate = "2027-01-10", dueTime = "09:00"),
+            StudentTask("today_untimed", "Read notes", dueDate = "2027-01-10"),
+            StudentTask("today_later", "Submit lab", dueDate = "2027-01-10", dueTime = "18:00", priority = TaskPriority.HIGH),
+            StudentTask("upcoming_1", "DBMS project", dueDate = "2027-01-15"),
+            StudentTask("anytime_1", "Buy notebook", priority = TaskPriority.NORMAL),
+            StudentTask("anytime_hi", "Email advisor", priority = TaskPriority.HIGH),
+            StudentTask("done_1", "Finished task", dueDate = "2027-01-08", completed = true, completedAt = "2027-01-09T10:00:00Z"),
+        )
+
+        val buckets = TaskTimes.bucketTasks(tasks, now)
+        assertEquals(listOf("past", "past_today_time"), buckets.overdue.map { it.id })
+        assertEquals(listOf("today_later", "today_untimed"), buckets.today.map { it.id })
+        assertEquals(listOf("upcoming_1"), buckets.upcoming.map { it.id })
+        assertEquals(listOf("anytime_hi", "anytime_1"), buckets.anytime.map { it.id })
+        assertEquals(listOf("done_1"), buckets.completed.map { it.id })
+
+        val byDate = TaskTimes.tasksByDateMap(tasks)
+        assertEquals(2, byDate["2027-01-08"]!!.size)
+        // Incomplete task sorted before completed task on the same date
+        assertEquals("past", byDate["2027-01-08"]!![0].id)
+        assertEquals(3, byDate["2027-01-10"]!!.size)
+        assertNull(byDate["2027-01-20"])
+    }
+
+    @Test
+    fun buildMonthGridCells_alwaysReturns42CellsWithAdjacentMonthDatesAndIndicators() {
+        // December 2026 starts on Tuesday -> 1 leading day (2026-11-30 Mon), 31 Dec days, 10 trailing Jan 2027 days = 42
+        val decTasks = listOf(
+            StudentTask("t_lead", "Prep syllabus", dueDate = "2026-11-30", priority = TaskPriority.HIGH),
+            StudentTask("t_done", "Already done", dueDate = "2026-12-29", completed = true),
+            StudentTask("t_dec29", "Day 1 checklist", dueDate = "2026-12-29", priority = TaskPriority.NORMAL),
+            StudentTask("t_trail", "Jan assignment", dueDate = "2027-01-04", priority = TaskPriority.HIGH),
+        )
+        val cancelOnJan4 = ScheduleOverride(
+            id = "ov_c",
+            type = OverrideType.CANCEL,
+            subjectId = "sub_os",
+            originalDate = "2027-01-04",
+            originalPeriodId = PeriodId.P2,
+            originalSlotCode = "A1",
+        )
+        val extraOnChristmas = ScheduleOverride(
+            id = "ov_x",
+            type = OverrideType.EXTRA,
+            subjectId = "sub_dbms",
+            newDate = "2026-12-25",
+            newPeriodId = PeriodId.P3,
+        )
+
+        val cells = TimetableEngine.buildMonthGridCells(
+            yearMonth = YearMonth.of(2026, 12),
+            tasks = decTasks,
+            subjects = sampleSubjects,
+            overrides = listOf(cancelOnJan4, extraOnChristmas),
+            calendarOverrides = emptyList(),
+            respectAcademicCalendar = true,
+            today = LocalDate.of(2026, 12, 30),
+        )
+
+        assertEquals(42, cells.size)
+        // First cell is Mon 2026-11-30 (leading prev-month, overdue relative to Dec 30)
+        assertEquals("2026-11-30", cells.first().dateIso)
+        assertEquals(30, cells.first().dayOfMonth)
+        assertFalse(cells.first().inCurrentMonth)
+        assertEquals(1, cells.first().openTaskCount)
+        assertTrue(cells.first().hasHighPriorityTask)
+        assertTrue(cells.first().hasOverdueTask)
+        assertEquals(0, cells.first().classCount)
+
+        // Christmas holiday (Dec 25): 0 regular classes, 1 extra class
+        val dec25 = cells.first { it.dateIso == "2026-12-25" }
+        assertTrue(dec25.inCurrentMonth)
+        assertEquals(AcademicDayKind.HOLIDAY, dec25.academicDay.kind)
+        assertEquals(1, dec25.classCount)
+
+        // Dec 29 (Tue, Day 1): 1 open task (completed task ignored), overdue relative to Dec 30, 2 regular classes (A1? No Tue has B1, check exact)
+        val dec29 = cells.first { it.dateIso == "2026-12-29" }
+        assertEquals(1, dec29.openTaskCount)
+        assertFalse(dec29.hasHighPriorityTask)
+        assertTrue(dec29.hasOverdueTask)
+        val expectedDec29Classes = TimetableEngine.resolveSessionsForDate("2026-12-29", sampleSubjects, listOf(cancelOnJan4, extraOnChristmas), emptyList())
+            .count { it.state != SessionState.CANCELED }
+        assertEquals(expectedDec29Classes, dec29.classCount)
+
+        // Trailing Jan 4 (Mon): inCurrentMonth=false, 1 high-priority non-overdue task, regular classes minus 1 cancel
+        val jan4 = cells.first { it.dateIso == "2027-01-04" }
+        assertFalse(jan4.inCurrentMonth)
+        assertEquals(1, jan4.openTaskCount)
+        assertTrue(jan4.hasHighPriorityTask)
+        assertFalse(jan4.hasOverdueTask)
+        val expectedJan4Classes = TimetableEngine.resolveSessionsForDate("2027-01-04", sampleSubjects, listOf(cancelOnJan4, extraOnChristmas), emptyList())
+            .count { it.state != SessionState.CANCELED }
+        assertEquals(expectedJan4Classes, jan4.classCount)
+
+        // Also check a month starting on Monday (Feb 2027) still returns 42 cells
+        val febCells = TimetableEngine.buildMonthGridCells(
+            yearMonth = YearMonth.of(2027, 2),
+            tasks = emptyList(),
+            subjects = sampleSubjects,
+            overrides = emptyList(),
+            today = LocalDate.of(2027, 2, 10),
+        )
+        assertEquals(42, febCells.size)
+        assertEquals("2027-02-01", febCells.first().dateIso)
+        assertTrue(febCells.first().inCurrentMonth)
+        assertEquals("2027-03-14", febCells.last().dateIso)
+        assertFalse(febCells.last().inCurrentMonth)
+    }
+
+    @Test
+    fun simulateAttendanceWhatIf_computesProjectionsMarginsAndClampsNegatives() {
+        val current = SubjectAttendanceStats(
+            subjectId = "sub_os",
+            present = 8,
+            absent = 2,
+            notTaken = 0,
+            canceled = 0,
+            conducted = 10,
+            percentage = 80.0,
+            target = 80,
+            health = AttendanceHealth.BORDERLINE,
+            canMiss = 0,
+            mustAttend = 0,
+        )
+
+        // Miss next 1 -> 8/11 = 72.7%, delta = -7.3, shortage, mustAttend = 4
+        val miss1 = TimetableEngine.simulateAttendanceWhatIf(current, attendNext = 0, missNext = 1)
+        assertEquals(8, miss1.simulatedPresent)
+        assertEquals(3, miss1.simulatedAbsent)
+        assertEquals(11, miss1.simulatedConducted)
+        assertEquals(72.7, miss1.simulatedPercentage!!, 0.01)
+        assertEquals(-7.3, miss1.deltaPercentage, 0.01)
+        assertEquals(AttendanceHealth.SHORTAGE, miss1.health)
+        assertEquals(0, miss1.canMiss)
+        assertEquals(4, miss1.mustAttend)
+
+        // Attend next 5 -> 13/15 = 86.7%, delta = +6.7, safe, canMiss = 1
+        val attend5 = TimetableEngine.simulateAttendanceWhatIf(current, attendNext = 5, missNext = 0)
+        assertEquals(86.7, attend5.simulatedPercentage!!, 0.01)
+        assertEquals(6.7, attend5.deltaPercentage, 0.01)
+        assertEquals(AttendanceHealth.SAFE, attend5.health)
+        assertEquals(1, attend5.canMiss)
+        assertEquals(0, attend5.mustAttend)
+
+        // Negative inputs clamped to 0
+        val clamped = TimetableEngine.simulateAttendanceWhatIf(current, attendNext = -3, missNext = -2)
+        assertEquals(10, clamped.simulatedConducted)
+        assertEquals(80.0, clamped.simulatedPercentage!!, 0.01)
+        assertEquals(0.0, clamped.deltaPercentage, 0.01)
+
+        // Starting from NO_DATA
+        val emptyStats = SubjectAttendanceStats("sub_new", 0, 0, 0, 0, 0, null, 80, AttendanceHealth.NO_DATA, 0, 0)
+        val stillEmpty = TimetableEngine.simulateAttendanceWhatIf(emptyStats, 0, 0)
+        assertNull(stillEmpty.simulatedPercentage)
+        assertEquals(AttendanceHealth.NO_DATA, stillEmpty.health)
+
+        val firstAttend = TimetableEngine.simulateAttendanceWhatIf(emptyStats, 1, 0)
+        assertEquals(100.0, firstAttend.simulatedPercentage!!, 0.01)
+        assertEquals(100.0, firstAttend.deltaPercentage, 0.01)
+        assertEquals(AttendanceHealth.SAFE, firstAttend.health)
+    }
+
+    @Test
+    fun computeDaySummaryAndWeeklyLoad_aggregateSessionsLabsAndTasks() {
+        val monday = "2027-01-04" // Mon: A1 (50m), B1 (50m), P1 lab (150m)
+        val cancelDbms = ScheduleOverride(
+            id = "ov_c_dbms",
+            type = OverrideType.CANCEL,
+            subjectId = "sub_dbms",
+            originalDate = monday,
+            originalPeriodId = PeriodId.P3,
+            originalSlotCode = "B1",
+        )
+        val extraTue = ScheduleOverride(
+            id = "ov_e_tue",
+            type = OverrideType.EXTRA,
+            subjectId = "sub_os",
+            newDate = "2027-01-05",
+            newPeriodId = PeriodId.P4,
+        )
+        val attMonOs = AttendanceRecord(
+            id = TimetableEngine.buildAttendanceRecordId(monday, PeriodId.P2, "sub_os"),
+            subjectId = "sub_os",
+            date = monday,
+            periodId = PeriodId.P2,
+            slotCode = "A1",
+            status = AttendanceStatus.PRESENT,
+        )
+        val tasks = listOf(
+            StudentTask("t1", "Lab sheet", dueDate = monday, priority = TaskPriority.HIGH),
+            StudentTask("t2", "Quiz prep", dueDate = monday, priority = TaskPriority.NORMAL),
+            StudentTask("t3", "Done item", dueDate = monday, completed = true),
+            StudentTask("t4", "Fri deadline", dueDate = "2027-01-08"),
+            StudentTask("t5", "Next week", dueDate = "2027-01-12"),
+        )
+
+        val overrides = listOf(cancelDbms, extraTue)
+        val monSessions = TimetableEngine.resolveSessionsForDate(monday, sampleSubjects, overrides, listOf(attMonOs))
+        val daySummary = TimetableEngine.computeDaySummary(monday, monSessions, tasks)
+
+        assertEquals(monday, daySummary.date)
+        assertEquals(3, daySummary.totalClasses)
+        assertEquals(2, daySummary.activeClasses)
+        assertEquals(1, daySummary.canceledClasses)
+        assertEquals(0, daySummary.extraClasses)
+        assertEquals(1, daySummary.markedCount)
+        assertEquals(2, daySummary.openTasksDue)
+        assertEquals(1, daySummary.highPriorityTasksDue)
+        assertEquals(200, daySummary.totalClassMinutes) // A1 (50) + P1 lab (150)
+
+        val weekBundle = TimetableEngine.resolveWeekSessions(monday, sampleSubjects, overrides, listOf(attMonOs))
+        val weekMap = weekBundle.days.associate { it.date to it.sessions }
+        val load = TimetableEngine.computeWeeklyLoad(monday, weekMap, tasks)
+
+        assertEquals(monday, load.mondayIso)
+        assertEquals(1, load.labSessionCount)
+        assertEquals(1, load.canceledCount)
+        assertEquals(1, load.extraCount)
+        assertEquals(3, load.tasksDueThisWeek) // t1, t2, t4 (excludes completed t3 & next-week t5)
+        assertNotNull(load.busiestDayLabel)
+        assertTrue(load.totalActiveSessions >= 6)
+        assertTrue(load.totalClassMinutes >= 400)
+
+        val emptyLoad = TimetableEngine.computeWeeklyLoad(monday, emptyMap(), emptyList())
+        assertEquals(0, emptyLoad.totalActiveSessions)
+        assertNull(emptyLoad.busiestDayLabel)
+        assertEquals(0, emptyLoad.busiestDayCount)
     }
 }

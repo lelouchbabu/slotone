@@ -381,3 +381,57 @@ data class WeekScheduleBundle(
     val includeSunday: Boolean,
     val days: List<DayScheduleBundle>,
 )
+
+data class TaskBuckets(
+    val overdue: List<StudentTask>,
+    val today: List<StudentTask>,
+    val upcoming: List<StudentTask>,
+    val anytime: List<StudentTask>,
+    val completed: List<StudentTask>,
+)
+
+data class CalendarGridCell(
+    val dateIso: String,
+    val dayOfMonth: Int,
+    val inCurrentMonth: Boolean,
+    val academicDay: AcademicDayInfo,
+    val openTaskCount: Int,
+    val hasHighPriorityTask: Boolean,
+    val hasOverdueTask: Boolean,
+    val classCount: Int,
+)
+
+data class AttendanceWhatIfResult(
+    val simulatedPresent: Int,
+    val simulatedAbsent: Int,
+    val simulatedConducted: Int,
+    val simulatedPercentage: Double?,
+    val health: AttendanceHealth,
+    val canMiss: Int,
+    val mustAttend: Int,
+    val deltaPercentage: Double,
+)
+
+data class DaySummaryStats(
+    val date: String,
+    val totalClasses: Int,
+    val activeClasses: Int,
+    val canceledClasses: Int,
+    val extraClasses: Int,
+    val markedCount: Int,
+    val openTasksDue: Int,
+    val highPriorityTasksDue: Int,
+    val totalClassMinutes: Int,
+)
+
+data class WeeklyLoadInsights(
+    val mondayIso: String,
+    val totalActiveSessions: Int,
+    val totalClassMinutes: Int,
+    val labSessionCount: Int,
+    val busiestDayLabel: String?,
+    val busiestDayCount: Int,
+    val tasksDueThisWeek: Int,
+    val canceledCount: Int,
+    val extraCount: Int,
+)

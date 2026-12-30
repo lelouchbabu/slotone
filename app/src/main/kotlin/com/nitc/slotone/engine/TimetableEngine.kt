@@ -6,8 +6,11 @@ import com.nitc.slotone.model.AcademicCalendarOverride
 import com.nitc.slotone.model.AttendanceHealth
 import com.nitc.slotone.model.AttendanceRecord
 import com.nitc.slotone.model.AttendanceStatus
+import com.nitc.slotone.model.AttendanceWhatIfResult
+import com.nitc.slotone.model.CalendarGridCell
 import com.nitc.slotone.model.DayKey
 import com.nitc.slotone.model.DayScheduleBundle
+import com.nitc.slotone.model.DaySummaryStats
 import com.nitc.slotone.model.ExtraClassOverlapCheck
 import com.nitc.slotone.model.MatchingExtraTransition
 import com.nitc.slotone.model.OverallAttendanceStats
@@ -16,15 +19,20 @@ import com.nitc.slotone.model.PeriodId
 import com.nitc.slotone.model.ResolvedClassSession
 import com.nitc.slotone.model.ScheduleOverride
 import com.nitc.slotone.model.SessionState
+import com.nitc.slotone.model.SlotCategory
 import com.nitc.slotone.model.SlotConflict
 import com.nitc.slotone.model.StandardTimetableCell
+import com.nitc.slotone.model.StudentTask
 import com.nitc.slotone.model.Subject
 import com.nitc.slotone.model.SubjectAttendanceStats
 import com.nitc.slotone.model.SubjectColorId
+import com.nitc.slotone.model.TaskPriority
 import com.nitc.slotone.model.WeekScheduleBundle
 import com.nitc.slotone.model.WeekdayKey
+import com.nitc.slotone.model.WeeklyLoadInsights
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
@@ -685,6 +693,218 @@ object TimetableEngine {
             percentage = percentage,
             shortageCount = shortageCount,
             perSubject = perSubject,
+        )
+    }
+
+    /**
+     * Builds a fixed 42-cell (6 rows x 7 columns, Mon..Sun) month grid including leading
+     * previous-month days and trailing next-month days. Pre-indexes tasks, standard cells,
+     * and schedule overrides once so cell rendering is O(1) with zero per-cell scans.
+     */
+    fun buildMonthGridCells(
+        yearMonth: YearMonth,
+        tasks: List<StudentTask>,
+        subjects: List<Subject>,
+        overrides: List<ScheduleOverride>,
+        calendarOverrides: List<AcademicCalendarOverride> = emptyList(),
+        respectAcademicCalendar: Boolean = true,
+        today: LocalDate = LocalDate.now(),
+    ): List<CalendarGridCell> {
+        val firstOfMonth = yearMonth.atDay(1)
+        val leadingDays = (firstOfMonth.dayOfWeek.value - DayOfWeek.MONDAY.value).toLong()
+        val gridStart = firstOfMonth.minusDays(leadingDays)
+
+        val tasksByDate = TaskTimes.tasksByDateMap(tasks)
+        val subjectIds = subjects.map { it.id }.toSet()
+        val standardByDay = buildStandardTimetable(subjects).groupBy { it.day }
+
+        val cancelsByDate = overrides
+            .filter { it.type == OverrideType.CANCEL && it.originalDate.isNotBlank() && it.originalPeriodId != null }
+            .groupBy { it.originalDate }
+        val extrasByDate = overrides
+            .filter {
+                it.type == OverrideType.EXTRA &&
+                    it.newDate.isNotBlank() &&
+                    it.newPeriodId != null &&
+                    it.subjectId in subjectIds
+            }
+            .groupBy { it.newDate }
+
+        return List(42) { offset ->
+            val date = gridStart.plusDays(offset.toLong())
+            val dateIso = date.toString()
+            val inCurrentMonth = date.year == yearMonth.year && date.month == yearMonth.month
+            val academicDay = NitcAcademicCalendar.resolveDay(
+                dateStr = dateIso,
+                customOverrides = calendarOverrides,
+                respectAcademicCalendar = respectAcademicCalendar,
+            )
+
+            val openTasks = tasksByDate[dateIso].orEmpty().filter { !it.completed }
+            val hasHigh = openTasks.any { it.priority == TaskPriority.HIGH }
+            val hasOverdue = openTasks.isNotEmpty() && date.isBefore(today)
+
+            val dayExtras = extrasByDate[dateIso].orEmpty()
+                .map { "${it.subjectId}_${it.newPeriodId!!.name}" }
+                .toSet()
+            val dayCancels = cancelsByDate[dateIso].orEmpty()
+                .map { "${it.subjectId}_${it.originalPeriodId!!.name}" }
+                .toSet()
+
+            val effectiveWeekday = if (academicDay.hasRegularClasses) academicDay.followsWeekday else null
+            val regularActiveCount = if (effectiveWeekday != null) {
+                standardByDay[effectiveWeekday].orEmpty().count { cell ->
+                    val key = "${cell.subject.id}_${cell.periodId.name}"
+                    isSlotActiveOnDate(cell.subject, cell.slotCode, dateIso) &&
+                        key !in dayCancels &&
+                        key !in dayExtras
+                }
+            } else {
+                0
+            }
+
+            CalendarGridCell(
+                dateIso = dateIso,
+                dayOfMonth = date.dayOfMonth,
+                inCurrentMonth = inCurrentMonth,
+                academicDay = academicDay,
+                openTaskCount = openTasks.size,
+                hasHighPriorityTask = hasHigh,
+                hasOverdueTask = hasOverdue,
+                classCount = regularActiveCount + dayExtras.size,
+            )
+        }
+    }
+
+    /**
+     * Simulates attending [attendNext] and missing [missNext] future classes on top of [current],
+     * returning projected attendance percentage, health, bunk/recovery margins, and delta.
+     */
+    fun simulateAttendanceWhatIf(
+        current: SubjectAttendanceStats,
+        attendNext: Int,
+        missNext: Int,
+    ): AttendanceWhatIfResult {
+        val addAttend = attendNext.coerceAtLeast(0)
+        val addMiss = missNext.coerceAtLeast(0)
+        val simPresent = current.present + addAttend
+        val simAbsent = current.absent + addMiss
+        val simConducted = simPresent + simAbsent
+        val target = current.target.coerceIn(1, 100)
+        val targetRatio = target / 100.0
+
+        if (simConducted == 0) {
+            return AttendanceWhatIfResult(
+                simulatedPresent = 0,
+                simulatedAbsent = 0,
+                simulatedConducted = 0,
+                simulatedPercentage = null,
+                health = AttendanceHealth.NO_DATA,
+                canMiss = 0,
+                mustAttend = 0,
+                deltaPercentage = 0.0,
+            )
+        }
+
+        val rawPct = (simPresent.toDouble() / simConducted.toDouble()) * 100.0
+        val simPercentage = (rawPct * 10.0).roundToInt() / 10.0
+        val canMiss: Int
+        val mustAttend: Int
+        val health: AttendanceHealth
+
+        if (simPresent.toDouble() / simConducted.toDouble() >= targetRatio) {
+            canMiss = maxOf(0, floor(simPresent / targetRatio - simConducted + 1e-9).toInt())
+            mustAttend = 0
+            health = if (simPercentage < target + 5.0) AttendanceHealth.BORDERLINE else AttendanceHealth.SAFE
+        } else {
+            canMiss = 0
+            mustAttend = if (targetRatio >= 1.0) {
+                999
+            } else {
+                maxOf(1, ceil((targetRatio * simConducted - simPresent) / (1.0 - targetRatio) - 1e-9).toInt())
+            }
+            health = AttendanceHealth.SHORTAGE
+        }
+
+        val basePercentage = current.percentage ?: 0.0
+        val deltaPercentage = ((simPercentage - basePercentage) * 10.0).roundToInt() / 10.0
+
+        return AttendanceWhatIfResult(
+            simulatedPresent = simPresent,
+            simulatedAbsent = simAbsent,
+            simulatedConducted = simConducted,
+            simulatedPercentage = simPercentage,
+            health = health,
+            canMiss = canMiss,
+            mustAttend = mustAttend,
+            deltaPercentage = deltaPercentage,
+        )
+    }
+
+    private fun sessionDurationMinutes(session: ResolvedClassSession): Int =
+        NitcSlots.getCoveredPeriods(session.periodId, session.spanPeriods)
+            .sumOf { it.endMinutes - it.startMinutes }
+
+    fun computeDaySummary(
+        dateStr: String,
+        sessions: List<ResolvedClassSession>,
+        tasks: List<StudentTask>,
+    ): DaySummaryStats {
+        val active = sessions.filter { it.state != SessionState.CANCELED }
+        val canceledCount = sessions.size - active.size
+        val extraCount = sessions.count { it.state == SessionState.EXTRA }
+        val markedCount = active.count {
+            it.attendance != null && it.attendance.status != AttendanceStatus.CANCELED
+        }
+        val openDueToday = tasks.filter { !it.completed && it.dueDate == dateStr }
+        return DaySummaryStats(
+            date = dateStr,
+            totalClasses = sessions.size,
+            activeClasses = active.size,
+            canceledClasses = canceledCount,
+            extraClasses = extraCount,
+            markedCount = markedCount,
+            openTasksDue = openDueToday.size,
+            highPriorityTasksDue = openDueToday.count { it.priority == TaskPriority.HIGH },
+            totalClassMinutes = active.sumOf { sessionDurationMinutes(it) },
+        )
+    }
+
+    fun computeWeeklyLoad(
+        mondayIso: String,
+        weekSessions: Map<String, List<ResolvedClassSession>>,
+        tasks: List<StudentTask>,
+    ): WeeklyLoadInsights {
+        val weekDates = (0L..6L).map { addDaysIso(mondayIso, it) }.toSet()
+        val allSessions = weekSessions.values.flatten()
+        val activeSessions = allSessions.filter { it.state != SessionState.CANCELED }
+
+        val labCount = activeSessions.count { session ->
+            session.spanPeriods > 1 || NitcSlots.SLOT_MAP[session.slotCode]?.category == SlotCategory.LAB
+        }
+
+        var busiestLabel: String? = null
+        var busiestCount = 0
+        for ((dateIso, dayList) in weekSessions.entries.sortedBy { it.key }) {
+            val activeCount = dayList.count { it.state != SessionState.CANCELED }
+            if (activeCount > busiestCount) {
+                busiestCount = activeCount
+                busiestLabel = runCatching { getDayKeyFromDate(dateIso).shortLabel }.getOrNull()
+            }
+        }
+
+        val tasksDue = tasks.count { !it.completed && it.dueDate != null && it.dueDate in weekDates }
+
+        return WeeklyLoadInsights(
+            mondayIso = mondayIso,
+            totalActiveSessions = activeSessions.size,
+            totalClassMinutes = activeSessions.sumOf { sessionDurationMinutes(it) },
+            labSessionCount = labCount,
+            busiestDayLabel = busiestLabel,
+            busiestDayCount = busiestCount,
+            tasksDueThisWeek = tasksDue,
+            canceledCount = allSessions.count { it.state == SessionState.CANCELED },
+            extraCount = allSessions.count { it.state == SessionState.EXTRA },
         )
     }
 }

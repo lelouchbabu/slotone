@@ -52,18 +52,25 @@
             </intent-filter>
         </receiver>
 
-        <receiver android:name=".background.TodayWidget" android:exported="false" android:label="SlotOne · Today">
+        <receiver android:name=".background.TodayWidget" android:exported="false" android:label="@string/widget_today_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_today" />
         </receiver>
 
-        <receiver android:name=".background.TasksWidget" android:exported="false" android:label="SlotOne · Tasks">
+        <receiver android:name=".background.TasksWidget" android:exported="false" android:label="@string/widget_tasks_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_tasks" />
+        </receiver>
+
+        <receiver android:name=".background.AttendanceWidget" android:exported="false" android:label="@string/widget_attendance_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_attendance" />
         </receiver>
 
         <activity

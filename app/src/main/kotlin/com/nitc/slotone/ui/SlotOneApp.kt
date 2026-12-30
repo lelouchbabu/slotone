@@ -2,6 +2,7 @@ package com.nitc.slotone.ui
 
 import android.app.Activity
 import com.nitc.slotone.data.LinkStatus
+import com.nitc.slotone.data.NitcAcademicCalendar
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.BorderStroke
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.nitc.slotone.engine.TaskTimes
 import com.nitc.slotone.model.AcademicDayInfo
 import com.nitc.slotone.model.FriendProfile
 import com.nitc.slotone.model.PeriodId
@@ -55,7 +57,6 @@ import com.nitc.slotone.ui.components.LiveQrScannerDialog
 import com.nitc.slotone.ui.components.bounceClick
 import com.nitc.slotone.ui.screens.AttendanceScreen
 import com.nitc.slotone.ui.screens.CalendarScreen
-import com.nitc.slotone.ui.screens.TasksScreen
 import com.nitc.slotone.ui.screens.TimetableScreen
 import com.nitc.slotone.ui.screens.TodayScreen
 import com.nitc.slotone.ui.sheets.AppUpdateSheet
@@ -344,17 +345,7 @@ fun SlotOneApp(
                         onOpenAddSubject = { openAddSubject(null) },
                         onOpenAcademicDayDetail = { editingCalendarDay = it },
                         onToggleTask = viewModel::toggleTaskCompleted,
-                        onOpenTasksTab = { viewModel.selectTab(NavTab.TASKS) },
-                    )
-
-                    NavTab.TASKS -> TasksScreen(
-                        tasks = uiState.tasks,
-                        subjects = uiState.subjects,
-                        onQuickAddTask = viewModel::quickAddTask,
-                        onSaveTask = viewModel::saveTask,
-                        onToggleTask = viewModel::toggleTaskCompleted,
-                        onDeleteTask = viewModel::deleteTask,
-                        onClearCompleted = viewModel::clearCompletedTasks,
+                        onOpenTasksTab = { viewModel.selectTab(NavTab.CALENDAR) },
                     )
 
                     NavTab.TIMETABLE -> TimetableScreen(
@@ -381,6 +372,7 @@ fun SlotOneApp(
                         onOpenScanFriendQr = { qrScannerOpen = true },
                         onOpenMyQr = { myQrSheetOpen = true },
                         onSelectFriend = { selectedFriend = it },
+                        tasks = uiState.tasks,
                     )
 
                     NavTab.CALENDAR -> CalendarScreen(
@@ -391,7 +383,34 @@ fun SlotOneApp(
                         tasks = uiState.tasks,
                         respectAcademicCalendar = uiState.settings.respectAcademicCalendar,
                         onJumpToDate = { dateIso -> viewModel.jumpToDate(dateIso, switchToToday = true) },
-                        onEditCalendarDay = { editingCalendarDay = it },
+                        onEditCalendarDay = { dateIso ->
+                            editingCalendarDay = NitcAcademicCalendar.resolveDay(
+                                dateStr = dateIso,
+                                customOverrides = uiState.calendarOverrides,
+                                respectAcademicCalendar = uiState.settings.respectAcademicCalendar,
+                            )
+                        },
+                        onSelectSession = { selectedSession = it },
+                        onQuickAddTask = { title, dueDate ->
+                            viewModel.quickAddTask(title = title, dueDate = dueDate)
+                        },
+                        onSaveTask = { id, title, notes, dueDate, dueTime, reminderMinutesBefore, subjectId, category, priority ->
+                            viewModel.saveTask(
+                                id = id,
+                                title = title,
+                                notes = notes,
+                                dueDate = dueDate,
+                                dueTime = dueTime,
+                                subjectId = subjectId,
+                                category = category,
+                                priority = priority,
+                                reminderMinutesBefore = reminderMinutesBefore,
+                            )
+                        },
+                        onToggleTask = viewModel::toggleTaskCompleted,
+                        onRescheduleTask = viewModel::rescheduleTask,
+                        onDeleteTask = viewModel::deleteTask,
+                        onClearCompleted = viewModel::clearCompletedTasks,
                     )
 
                     NavTab.ATTENDANCE -> AttendanceScreen(
@@ -416,9 +435,14 @@ fun SlotOneApp(
                 .padding(bottom = 90.dp),
         )
 
+        val calendarBadgeCount = remember(uiState.tasks) {
+            val buckets = TaskTimes.bucketTasks(uiState.tasks)
+            buckets.overdue.size + buckets.today.size
+        }
         FloatingBottomDock(
             activeTab = uiState.activeTab,
             onSelectTab = viewModel::selectTab,
+            calendarBadgeCount = calendarBadgeCount,
             modifier = Modifier.align(Alignment.BottomCenter),
         )
     }

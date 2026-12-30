@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -41,14 +42,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.FactCheck
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,6 +61,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -72,8 +73,10 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -87,17 +90,25 @@ import com.nitc.slotone.viewmodel.ToastMessage
 import com.nitc.slotone.viewmodel.ToastTone
 
 /**
- * Lightweight zero-jank click modifier (replaces heavy per-item spring allocations).
+ * Lightweight zero-jank click modifier with optional crisp haptic tap
+ * (avoids per-item `composed { animateFloatAsState }` overhead).
  */
+@Composable
 fun Modifier.bounceClick(
     enabled: Boolean = true,
     pressedScale: Float = 0.96f,
     haptic: Boolean = false,
     onClick: () -> Unit,
-): Modifier = this.clickable(
-    enabled = enabled,
-    onClick = onClick,
-)
+): Modifier {
+    if (!haptic) {
+        return this.clickable(enabled = enabled, onClick = onClick)
+    }
+    val feedback = LocalHapticFeedback.current
+    return this.clickable(enabled = enabled) {
+        feedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        onClick()
+    }
+}
 
 /**
  * Exact 1:1 match of the native Android adaptive app icon (`ic_launcher_foreground.xml`),
@@ -171,15 +182,25 @@ fun SurfaceCard(
     shape: Shape = RoundedCornerShape(20.dp),
     backgroundColor: Color = SlotOneColors.Surface,
     borderColor: Color = SlotOneColors.Hairline,
-    elevation: Dp = 0.dp,
+    elevation: Dp = if (SlotOneColors.dark) 0.dp else 1.5.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val shadowMod = if (elevation > 0.dp && !SlotOneColors.dark) {
+        Modifier.shadow(
+            elevation = elevation,
+            shape = shape,
+            ambientColor = SlotOneColors.CardShadow.copy(alpha = 0.06f),
+            spotColor = SlotOneColors.CardShadow.copy(alpha = 0.10f),
+        )
+    } else {
+        Modifier
+    }
     Surface(
-        modifier = modifier,
+        modifier = modifier.then(shadowMod),
         shape = shape,
         color = backgroundColor,
         border = BorderStroke(0.75.dp, borderColor),
-        shadowElevation = elevation,
+        shadowElevation = 0.dp,
     ) {
         Column(content = content)
     }
@@ -277,19 +298,20 @@ private data class NavTabMeta(
 
 private val NAV_TABS = listOf(
     NavTabMeta(NavTab.TODAY, Icons.Rounded.Today, "Today"),
-    NavTabMeta(NavTab.TASKS, Icons.Rounded.TaskAlt, "Tasks"),
-    NavTabMeta(NavTab.TIMETABLE, Icons.Rounded.GridView, "Week"),
     NavTabMeta(NavTab.CALENDAR, Icons.Rounded.CalendarMonth, "Calendar"),
+    NavTabMeta(NavTab.TIMETABLE, Icons.Rounded.GridView, "Week"),
     NavTabMeta(NavTab.ATTENDANCE, Icons.AutoMirrored.Rounded.FactCheck, "Stats"),
 )
 
 /**
- * Clean, balanced 5-tab floating pill navigation dock with smooth spring indicator.
+ * Spacious 4-tab floating pill navigation dock with smooth spring-sliding indicator
+ * and optional badge count on the unified Calendar tab.
  */
 @Composable
 fun FloatingBottomDock(
     activeTab: NavTab,
     onSelectTab: (NavTab) -> Unit,
+    calendarBadgeCount: Int = 0,
     modifier: Modifier = Modifier,
 ) {
     val activeIndex = NAV_TABS.indexOfFirst { it.tab == activeTab }.coerceAtLeast(0)
@@ -309,7 +331,7 @@ fun FloatingBottomDock(
                 ),
             )
             .navigationBarsPadding()
-            .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 12.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp),
     ) {
         Surface(
             modifier = Modifier
@@ -318,8 +340,8 @@ fun FloatingBottomDock(
                 .shadow(
                     elevation = if (SlotOneColors.dark) 0.dp else 10.dp,
                     shape = RoundedCornerShape(25.dp),
-                    ambientColor = Color(0xFF0F172A).copy(alpha = 0.08f),
-                    spotColor = Color(0xFF0F172A).copy(alpha = 0.12f),
+                    ambientColor = SlotOneColors.CardShadow.copy(alpha = 0.08f),
+                    spotColor = SlotOneColors.CardShadow.copy(alpha = 0.12f),
                 ),
             shape = RoundedCornerShape(25.dp),
             color = SlotOneColors.Surface,
@@ -383,22 +405,332 @@ fun FloatingBottomDock(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            Icon(
-                                imageVector = item.icon,
-                                contentDescription = null,
-                                tint = tint,
-                                modifier = Modifier.size(22.dp),
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = item.icon,
+                                    contentDescription = null,
+                                    tint = tint,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                                if (item.tab == NavTab.CALENDAR && calendarBadgeCount > 0) {
+                                    val badgeText = if (calendarBadgeCount > 9) "9+" else calendarBadgeCount.toString()
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .offset(x = 8.dp, y = (-4).dp)
+                                            .defaultMinSize(minWidth = 15.dp, minHeight = 15.dp)
+                                            .clip(CircleShape)
+                                            .background(SlotOneColors.Danger)
+                                            .border(1.25.dp, SlotOneColors.Surface, CircleShape)
+                                            .padding(horizontal = 3.5.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = badgeText,
+                                            color = Color.White,
+                                            fontSize = 8.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            lineHeight = 10.sp,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                            }
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = item.label,
                                 color = tint,
-                                fontSize = 11.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                 maxLines = 1,
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Smooth spring-gliding segmented pill control inside a muted track with haptic feedback.
+ */
+@Composable
+fun SegmentedPillBar(
+    items: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (items.isEmpty()) return
+    val safeIndex = selectedIndex.coerceIn(0, items.lastIndex)
+    val haptic = LocalHapticFeedback.current
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(42.dp)
+            .clip(RoundedCornerShape(15.dp))
+            .background(SlotOneColors.SurfaceMuted)
+            .border(0.75.dp, SlotOneColors.Hairline, RoundedCornerShape(15.dp))
+            .padding(3.dp),
+    ) {
+        val segmentWidth = maxWidth / items.size
+        val pillOffset by animateDpAsState(
+            targetValue = segmentWidth * safeIndex,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMedium,
+            ),
+            label = "segmentedPillOffset",
+        )
+
+        Box(
+            modifier = Modifier
+                .offset(x = pillOffset)
+                .width(segmentWidth)
+                .fillMaxHeight()
+                .then(
+                    if (!SlotOneColors.dark) {
+                        Modifier.shadow(
+                            elevation = 2.dp,
+                            shape = RoundedCornerShape(12.dp),
+                            ambientColor = SlotOneColors.CardShadow.copy(alpha = 0.08f),
+                            spotColor = SlotOneColors.CardShadow.copy(alpha = 0.12f),
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (SlotOneColors.dark) SlotOneColors.Selection else SlotOneColors.Surface),
+        )
+
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            items.forEachIndexed { index, label ->
+                val isSelected = index == safeIndex
+                val textColor by animateColorAsState(
+                    targetValue = if (isSelected) SlotOneColors.InkPrimary else SlotOneColors.InkMuted,
+                    label = "segmentedLabelColor",
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(12.dp))
+                        .semantics { this.selected = isSelected }
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            if (!isSelected) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelect(index)
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        color = textColor,
+                        fontSize = 12.5.sp,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Things-3-inspired tactile circular checkbox with spring pop fill, crisp check icon,
+ * and subtle haptic confirmation.
+ */
+@Composable
+fun TactileCheckbox(
+    checked: Boolean,
+    highPriority: Boolean = false,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptic = LocalHapticFeedback.current
+    val fill by animateColorAsState(
+        targetValue = when {
+            checked -> SlotOneColors.Safe
+            highPriority -> SlotOneColors.DangerSoft
+            else -> Color.Transparent
+        },
+        label = "checkboxFill",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = when {
+            checked -> SlotOneColors.Safe
+            highPriority -> SlotOneColors.Danger
+            else -> SlotOneColors.HairlineStrong
+        },
+        label = "checkboxBorder",
+    )
+    val checkScale by animateFloatAsState(
+        targetValue = if (checked) 1f else 0.01f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "checkboxScale",
+    )
+
+    Box(
+        modifier = modifier
+            .size(32.dp)
+            .clip(CircleShape)
+            .clickable(
+                role = Role.Checkbox,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onToggle()
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(fill)
+                .border(if (checked) 0.dp else 1.75.dp, borderColor, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (checked) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = "Completed",
+                    tint = Color.White,
+                    modifier = Modifier
+                        .size(14.dp)
+                        .scale(checkScale),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Editorial section eyebrow header with uppercase tracked kicker, crisp title, and optional trailing action.
+ */
+@Composable
+fun SectionEyebrow(
+    kicker: String,
+    title: String,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = kicker.uppercase(),
+                color = SlotOneColors.InkMuted,
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.8.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = title,
+                color = SlotOneColors.InkPrimary,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.3).sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (trailing != null) {
+            Spacer(modifier = Modifier.width(12.dp))
+            trailing()
+        }
+    }
+}
+
+/**
+ * Calm gallery-light empty state card with soft circular icon badge, title, subtitle, and optional CTA pill.
+ */
+@Composable
+fun EmptyStatePlate(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    ctaLabel: String? = null,
+    onCta: (() -> Unit)? = null,
+) {
+    SurfaceCard(modifier = modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(SlotOneColors.AccentSoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = SlotOneColors.Accent,
+                    modifier = Modifier.size(23.dp),
+                )
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+            Text(
+                text = title,
+                color = SlotOneColors.InkPrimary,
+                fontSize = 15.5.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                letterSpacing = (-0.2).sp,
+            )
+            Spacer(modifier = Modifier.height(5.dp))
+            Text(
+                text = subtitle,
+                color = SlotOneColors.InkSecondary,
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                textAlign = TextAlign.Center,
+            )
+            if (!ctaLabel.isNullOrBlank() && onCta != null) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(SlotOneColors.Action)
+                        .bounceClick(haptic = true, onClick = onCta)
+                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = ctaLabel,
+                        color = SlotOneColors.OnAction,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             }
         }
