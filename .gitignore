@@ -19,4 +19,6 @@ app/build/
 .cxx/
 *.apk
 SlotOneAndroid/
+mcp-server/node_modules/
+mcp-server/dist/
 

@@ -1,0 +1,29 @@
+{
+  "name": "slotone-mcp-server",
+  "version": "1.0.0",
+  "description": "MCP Server for SlotOne (NIT Calicut Slot System 1 Timetable, Academic Calendar, Attendance, Tasks & Friends) with live Firebase Cloud Sync for OpenBot and MCP clients.",
+  "type": "module",
+  "main": "dist/src/index.js",
+  "bin": {
+    "slotone-mcp": "dist/src/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/src/index.js",
+    "start:stdio": "node dist/src/index.js --stdio",
+    "dev": "tsx src/index.ts",
+    "test": "npm run build && node --test dist/test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.14.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
+  }
+}
