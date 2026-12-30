@@ -618,7 +618,7 @@ private fun FriendsHubSection(
                 icon = Icons.Rounded.QrCodeScanner,
                 title = "Share your schedule",
                 subtitle = "Scan a friend’s QR code to see when you’re both free.",
-                artwork = com.nitc.slotone.R.drawable.glider,
+                artwork = if (SlotOneColors.dark) com.nitc.slotone.R.drawable.glider_dark else com.nitc.slotone.R.drawable.glider,
             )
         } else {
             Row(

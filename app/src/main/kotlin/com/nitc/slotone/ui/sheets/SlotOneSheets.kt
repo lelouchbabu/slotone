@@ -1811,11 +1811,12 @@ fun SettingsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = SlotOneColors.SurfaceElevated,
+        containerColor = SlotOneColors.Surface,
         scrimColor = SlotOneColors.SheetScrim,
         dragHandle = { SheetDragHandle() },
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
+        val cardSurface = if (SlotOneColors.dark) SlotOneColors.SurfaceElevated else SlotOneColors.Surface
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1845,7 +1846,7 @@ fun SettingsSheet(
             SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
-                backgroundColor = SlotOneColors.Surface,
+                backgroundColor = cardSurface,
                 borderColor = SlotOneColors.Hairline,
             ) {
                 Column(
@@ -1955,7 +1956,7 @@ fun SettingsSheet(
             SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
-                backgroundColor = SlotOneColors.Surface,
+                backgroundColor = cardSurface,
                 borderColor = SlotOneColors.Hairline,
             ) {
                 Column(

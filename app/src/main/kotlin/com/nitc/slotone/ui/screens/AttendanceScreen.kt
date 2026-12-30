@@ -236,7 +236,7 @@ fun AttendanceScreen(
             item(key = "att_no_subjects") {
                 EmptyStatePlate(
                     icon = Icons.AutoMirrored.Rounded.FactCheck,
-                    artwork = com.nitc.slotone.R.drawable.notebook,
+                    artwork = if (SlotOneColors.dark) com.nitc.slotone.R.drawable.notebook_dark else com.nitc.slotone.R.drawable.notebook,
                     title = "Plan your attendance",
                     subtitle = "See how many classes you can miss and still meet your $globalTarget% target.",
                     ctaLabel = "Add first course",

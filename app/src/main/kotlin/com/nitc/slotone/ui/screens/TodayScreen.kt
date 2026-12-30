@@ -507,7 +507,11 @@ fun TodayScreen(
 @Composable
 private fun CourseWelcome(addCourse: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Image(painterResource(R.drawable.glider), null, Modifier.fillMaxWidth().height(92.dp))
+        Image(
+            painterResource(if (SlotOneColors.dark) R.drawable.glider_dark else R.drawable.glider),
+            null,
+            Modifier.fillMaxWidth().height(92.dp),
+        )
         Spacer(Modifier.height(22.dp))
         Text("Build your timetable", fontWeight = FontWeight.Bold, fontSize = 25.sp, letterSpacing = (-0.8).sp)
         Spacer(Modifier.height(7.dp))

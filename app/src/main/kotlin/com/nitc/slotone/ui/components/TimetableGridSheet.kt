@@ -187,8 +187,8 @@ private fun LiveSheetMatrix(
 
     BoxWithConstraints(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 6.dp, vertical = 6.dp),
+            .then(if (compact) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
+            .padding(horizontal = 6.dp, vertical = if (compact) 4.dp else 6.dp),
     ) {
         val availableWidth = maxWidth
         val availableHeight = maxHeight
@@ -196,10 +196,18 @@ private fun LiveSheetMatrix(
         val lunchColWidth = (availableWidth * 0.032f).coerceIn(10.dp, 24.dp)
         val periodColWidth = (availableWidth - dayColWidth - lunchColWidth) / 9f
 
-        val headerHeight = if (compact) 32.dp else 30.dp
+        val headerHeight = if (compact) 28.dp else 30.dp
+        val spacerHeight = 4.dp
+        val dividerThickness = 0.75.dp
         val rowCount = days.size.coerceAtLeast(1)
-        val rowHeight = if (compact && availableHeight != Dp.Unspecified && availableHeight > 220.dp) {
-            ((availableHeight - headerHeight - 8.dp) / rowCount.toFloat()).coerceIn(52.dp, 78.dp)
+        val rowHeight = if (compact && availableHeight != Dp.Unspecified && availableHeight > 120.dp) {
+            computeLandscapeRowHeight(
+                availableHeight = availableHeight,
+                headerHeight = headerHeight,
+                spacerHeight = spacerHeight,
+                dividerThickness = dividerThickness,
+                rowCount = rowCount,
+            )
         } else {
             58.dp
         }
@@ -486,8 +494,8 @@ private fun StandardSheetMatrix(
 
     BoxWithConstraints(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 6.dp, vertical = 6.dp),
+            .then(if (compact) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
+            .padding(horizontal = 6.dp, vertical = if (compact) 4.dp else 6.dp),
     ) {
         val availableWidth = maxWidth
         val availableHeight = maxHeight
@@ -495,9 +503,15 @@ private fun StandardSheetMatrix(
         val lunchColWidth = (availableWidth * 0.032f).coerceIn(10.dp, 24.dp)
         val periodColWidth = (availableWidth - dayColWidth - lunchColWidth) / 9f
 
-        val headerHeight = if (compact) 32.dp else 30.dp
-        val rowHeight = if (compact && availableHeight != Dp.Unspecified && availableHeight > 220.dp) {
-            ((availableHeight - headerHeight - 8.dp) / 5f).coerceIn(52.dp, 78.dp)
+        val headerHeight = if (compact) 28.dp else 30.dp
+        val rowHeight = if (compact && availableHeight != Dp.Unspecified && availableHeight > 120.dp) {
+            computeLandscapeRowHeight(
+                availableHeight = availableHeight,
+                headerHeight = headerHeight,
+                spacerHeight = 4.dp,
+                dividerThickness = 0.75.dp,
+                rowCount = 5,
+            )
         } else {
             58.dp
         }
@@ -672,14 +686,21 @@ private fun PeriodHeaderText(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
+        val compactTight = compact && width < 72.dp
         Text(
             text = if (compact) period.shortTime else period.shortTime.substringBefore("-"),
-            fontSize = if (compact) 10.sp else 9.sp,
+            fontSize = when {
+                !compact -> 9.sp
+                compactTight -> 8.2.sp
+                else -> 9.5.sp
+            },
+            letterSpacing = if (compactTight) (-0.3).sp else 0.sp,
             fontFamily = FontFamily.Monospace,
             fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
             color = if (isActive) SlotOneColors.Accent else SlotOneColors.InkMuted,
             style = TextStyle(fontFeatureSettings = "tnum"),
             maxLines = 1,
+            softWrap = false,
             textAlign = TextAlign.Center,
         )
         if (isActive) {
@@ -713,11 +734,13 @@ private fun LiveTileCell(
         if (sessions.isEmpty()) {
             val emptyBg = when {
                 isActivePeriod -> SlotOneColors.AccentSoft.copy(alpha = 0.65f)
-                isActiveColumn -> SlotOneColors.SurfaceMuted.copy(alpha = 0.55f)
+                isActiveColumn -> SlotOneColors.SurfaceMuted.copy(alpha = 0.45f)
+                SlotOneColors.dark -> SlotOneColors.SurfaceSubtle
                 else -> SlotOneColors.Canvas
             }
             val emptyBorder = when {
                 isActivePeriod -> SlotOneColors.AccentBorder
+                SlotOneColors.dark -> SlotOneColors.GridLine.copy(alpha = 0.72f)
                 else -> SlotOneColors.GridLine
             }
             Box(
@@ -744,6 +767,7 @@ private fun LiveTileCell(
                     val tileBorder = when {
                         isCanceled -> SlotOneColors.DangerBorder
                         isActivePeriod -> SlotOneColors.Accent
+                        SlotOneColors.dark -> pal.border
                         else -> Color.Transparent
                     }
                     val borderWidth = if (isActivePeriod && !isCanceled) 1.5.dp else 0.85.dp
@@ -854,8 +878,12 @@ private fun StandardTileCell(
                     .clipToBounds()
                     .background(pal.fill)
                     .border(
-                        width = if (isActivePeriod) 1.5.dp else 0.85.dp,
-                        color = if (isActivePeriod) SlotOneColors.Accent else Color.Transparent,
+                        width = if (isActivePeriod) 1.5.dp else 0.75.dp,
+                        color = when {
+                            isActivePeriod -> SlotOneColors.Accent
+                            SlotOneColors.dark -> pal.border
+                            else -> Color.Transparent
+                        },
                         shape = tileShape,
                     )
                     .clickable { onEdit(assigned) },
@@ -894,8 +922,22 @@ private fun StandardTileCell(
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(RoundedCornerShape(8.dp))
-                    .background(if (isActivePeriod) SlotOneColors.AccentSoft.copy(alpha = 0.5f) else SlotOneColors.Canvas)
-                    .border(0.7.dp, if (isActivePeriod) SlotOneColors.AccentBorder else SlotOneColors.GridLine, RoundedCornerShape(8.dp))
+                    .background(
+                        when {
+                            isActivePeriod -> SlotOneColors.AccentSoft.copy(alpha = 0.5f)
+                            SlotOneColors.dark -> SlotOneColors.SurfaceSubtle
+                            else -> SlotOneColors.Canvas
+                        },
+                    )
+                    .border(
+                        0.7.dp,
+                        when {
+                            isActivePeriod -> SlotOneColors.AccentBorder
+                            SlotOneColors.dark -> SlotOneColors.GridLine.copy(alpha = 0.72f)
+                            else -> SlotOneColors.GridLine
+                        },
+                        RoundedCornerShape(8.dp),
+                    )
                     .clickable { onAssign(primarySlot) },
                 contentAlignment = Alignment.Center,
             ) {
@@ -914,6 +956,19 @@ private fun StandardTileCell(
     }
 }
 
+internal fun computeLandscapeRowHeight(
+    availableHeight: Dp,
+    headerHeight: Dp,
+    spacerHeight: Dp,
+    dividerThickness: Dp,
+    rowCount: Int,
+): Dp {
+    val safeRows = rowCount.coerceAtLeast(1)
+    val totalDividers = dividerThickness * (safeRows - 1)
+    val exact = (availableHeight - headerHeight - spacerHeight - totalDividers) / safeRows.toFloat()
+    return exact.coerceAtMost(78.dp).coerceAtLeast(24.dp)
+}
+
 @Composable
 private fun LandscapeFullscreenSheetDialog(
     title: String,
@@ -923,7 +978,10 @@ private fun LandscapeFullscreenSheetDialog(
 ) {
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
     ) {
         Box(
             modifier = Modifier
@@ -952,8 +1010,8 @@ private fun LandscapeFullscreenSheetDialog(
                     }
                     .rotate(90f)
                     .fillMaxSize()
-                    .padding(horizontal = 24.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -967,7 +1025,7 @@ private fun LandscapeFullscreenSheetDialog(
                     ) {
                         Text(
                             text = title,
-                            fontSize = 15.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.2).sp,
                             color = SlotOneColors.InkPrimary,
@@ -994,7 +1052,7 @@ private fun LandscapeFullscreenSheetDialog(
                         border = BorderStroke(0.85.dp, SlotOneColors.HairlineStrong),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -1002,11 +1060,11 @@ private fun LandscapeFullscreenSheetDialog(
                                 imageVector = Icons.Rounded.CloseFullscreen,
                                 contentDescription = "Close",
                                 tint = SlotOneColors.InkSecondary,
-                                modifier = Modifier.size(14.dp),
+                                modifier = Modifier.size(13.dp),
                             )
                             Text(
                                 text = "Close",
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = SlotOneColors.InkPrimary,
                             )
@@ -1018,7 +1076,7 @@ private fun LandscapeFullscreenSheetDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(18.dp),
                     elevated = true,
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {

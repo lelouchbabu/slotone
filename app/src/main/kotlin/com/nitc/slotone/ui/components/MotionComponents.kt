@@ -643,18 +643,24 @@ fun SectionTabs(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(SlotOneColors.SurfaceSubtle)
-        .padding(3.dp)) {
+    val trackShape = RoundedCornerShape(15.dp)
+    val tabShape = RoundedCornerShape(12.dp)
+    Row(
+        modifier.fillMaxWidth()
+            .clip(trackShape)
+            .background(SlotOneColors.SurfaceSubtle)
+            .then(if (SlotOneColors.dark) Modifier.border(1.dp, SlotOneColors.Hairline, trackShape) else Modifier)
+            .padding(3.dp),
+    ) {
         items.forEachIndexed { index, label ->
             val active = index == selectedIndex
-            Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(12.dp))
-                .background(when {
-                    !active -> Color.Transparent
-                    SlotOneColors.dark -> SlotOneColors.HairlineStrong
-                    else -> SlotOneColors.SurfaceElevated
-                })
-                .semantics { selected = active }.clickable(role = Role.Tab) { onSelect(index) },
-                contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.weight(1f).height(40.dp).clip(tabShape)
+                    .background(if (active) SlotOneColors.SurfaceElevated else Color.Transparent)
+                    .then(if (active && SlotOneColors.dark) Modifier.border(1.dp, SlotOneColors.HairlineStrong, tabShape) else Modifier)
+                    .semantics { selected = active }.clickable(role = Role.Tab) { onSelect(index) },
+                contentAlignment = Alignment.Center,
+            ) {
                 Text(label, color = if (active) SlotOneColors.InkPrimary else SlotOneColors.InkMuted,
                     fontSize = 14.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)

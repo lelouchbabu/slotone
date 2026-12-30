@@ -219,7 +219,8 @@ private fun ToolSelector(selected: CampusToolTab, onSelect: (CampusToolTab) -> U
                 val active = selected == tool
                 val label = tool.label
                 val line = c.Accent
-                Box(Modifier.selectable(active, role = Role.Tab) { onSelect(tool) }
+                Box(Modifier.clip(RoundedCornerShape(10.dp))
+                    .selectable(active, role = Role.Tab) { onSelect(tool) }
                     .drawBehind {
                         if (active) drawLine(line, Offset(0f, size.height), Offset(size.width, size.height),
                             5.dp.toPx(), StrokeCap.Round)
@@ -337,7 +338,11 @@ private fun BusToolsContent(
                     else -> "Leaves ${CampusToolsEngine.formatCountdown(next.minutesFromNow)}"
                 }
                 val c = SlotOneColors
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.AccentSoft)) {
+                val cardShape = RoundedCornerShape(24.dp)
+                Column(
+                    Modifier.fillMaxWidth().clip(cardShape).background(c.AccentSoft)
+                        .then(if (c.dark) Modifier.border(1.dp, c.AccentBorder.copy(alpha = 0.6f), cardShape) else Modifier),
+                ) {
                     Column(Modifier.padding(start = 20.dp, top = 18.dp, end = 20.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(whenLabel, Modifier.weight(1f), color = c.Accent, fontWeight = FontWeight.Bold)
@@ -517,7 +522,9 @@ private fun MessToolsContent(
                 }
             }
             if (tomorrowBreakfast != null) item {
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.WarningSoft)
+                val peekShape = RoundedCornerShape(18.dp)
+                Row(Modifier.fillMaxWidth().clip(peekShape).background(c.WarningSoft)
+                    .then(if (c.dark) Modifier.border(1.dp, c.WarningBorder.copy(alpha = 0.65f), peekShape) else Modifier)
                     .clickable { selectedDate = today.plusDays(1) }.padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f)) {
@@ -554,8 +561,11 @@ private fun MenuCourse(resolved: ResolvedMessMeal, featured: Boolean, pureVeg: B
         else -> ""
     }
     val foreground = if (past) c.InkMuted else c.InkPrimary
-    val paper = if (featured) Modifier.clip(RoundedCornerShape(22.dp))
-        .background(c.WarningSoft).padding(horizontal = 18.dp) else Modifier
+    val featuredShape = RoundedCornerShape(22.dp)
+    val paper = if (featured) Modifier.clip(featuredShape)
+        .background(c.WarningSoft)
+        .then(if (c.dark) Modifier.border(1.dp, c.WarningBorder.copy(alpha = 0.65f), featuredShape) else Modifier)
+        .padding(horizontal = 18.dp) else Modifier
     Column(Modifier.fillMaxWidth().then(paper).padding(vertical = 17.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(meal.meal, Modifier.weight(1f), fontFamily = FontFamily.Serif, fontSize = if (featured) 29.sp else 23.sp,
@@ -739,9 +749,16 @@ private fun LaundryToolsContent(
                         val selected = kind == kindFilter
                         val accent = if (kind == "washer") c.Buffer else c.Fest
                         val tint = if (kind == "washer") c.BufferSoft else c.FestSoft
+                        val subtleBorder = if (kind == "washer") c.BufferBorder else c.FestBorder
                         val shape = RoundedCornerShape(20.dp)
                         Column(Modifier.weight(1f).clip(shape).background(tint)
-                            .then(if (selected) Modifier.border(1.5.dp, accent, shape) else Modifier)
+                            .then(
+                                when {
+                                    selected -> Modifier.border(1.5.dp, accent, shape)
+                                    c.dark -> Modifier.border(1.dp, subtleBorder.copy(alpha = 0.65f), shape)
+                                    else -> Modifier
+                                },
+                            )
                             .toggleable(selected) { kindFilter = if (it) kind else "all" }.padding(16.dp)) {
                             Text(title, color = accent, fontWeight = FontWeight.Bold)
                             Row {
@@ -822,8 +839,11 @@ private fun LaundryTimer(
     }
 
     val c = SlotOneColors
-    Column(Modifier.fillMaxWidth().padding(top = 20.dp).clip(RoundedCornerShape(18.dp))
-        .background(c.Surface).padding(horizontal = 14.dp, vertical = 10.dp)) {
+    val timerShape = RoundedCornerShape(18.dp)
+    Column(Modifier.fillMaxWidth().padding(top = 20.dp).clip(timerShape)
+        .background(c.Surface)
+        .border(1.dp, c.Hairline, timerShape)
+        .padding(horizontal = 14.dp, vertical = 10.dp)) {
         if (timer == null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Timer, null, tint = c.InkSecondary, modifier = Modifier.size(18.dp))
@@ -1061,11 +1081,17 @@ private fun ProductRow(product: CraveboxItem) {
     val soldOut = left <= 0
 
     val c = SlotOneColors
+    val thumbShape = RoundedCornerShape(14.dp)
+    val thumbBg = if (c.dark && image != null) androidx.compose.ui.graphics.Color(0xFFE9EEF5) else c.Surface
     Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)).background(c.Surface),
-            contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(64.dp).clip(thumbShape).background(thumbBg)
+                .then(if (c.dark) Modifier.border(1.dp, c.Hairline, thumbShape) else Modifier)
+                .padding(if (c.dark && image != null) 3.dp else 0.dp),
+            contentAlignment = Alignment.Center,
+        ) {
             val photo = image
-            if (photo != null) Image(photo, null, Modifier.fillMaxSize().alpha(if (soldOut) .6f else 1f))
+            if (photo != null) Image(photo, null, Modifier.fillMaxSize().alpha(if (soldOut) .55f else if (c.dark) .94f else 1f))
             else Icon(Icons.Rounded.LocalMall, null, tint = c.InkMuted)
         }
         Column(Modifier.weight(1f).padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

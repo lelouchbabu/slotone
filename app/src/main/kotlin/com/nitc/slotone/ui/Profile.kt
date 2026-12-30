@@ -2,6 +2,7 @@ package com.nitc.slotone.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -21,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -91,12 +93,31 @@ internal fun ProfileSheet(
     ) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()
             .padding(horizontal = 21.dp).padding(bottom = 16.dp)) {
-            Box(Modifier.fillMaxWidth().height(116.dp).clip(RoundedCornerShape(18.dp))) {
+            val dark = SlotOneColors.dark
+            val posterShape = RoundedCornerShape(18.dp)
+            Box(
+                Modifier.fillMaxWidth().height(116.dp).clip(posterShape)
+                    .then(if (dark) Modifier.border(1.dp, SlotOneColors.Hairline, posterShape) else Modifier),
+            ) {
                 Image(painterResource(R.drawable.campus_poster), null, Modifier.matchParentSize(),
                     contentScale = ContentScale.Crop)
+                if (dark) {
+                    Box(
+                        Modifier.matchParentSize().background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(0xC40B0E14),
+                                    Color(0x88131E33),
+                                    Color(0xCC0B0E14),
+                                ),
+                            ),
+                        ),
+                    )
+                }
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     BrandMark(22.dp)
-                    Text("SlotOne", Modifier.padding(start = 7.dp), color = Color(0xFF0F172A),
+                    Text("SlotOne", Modifier.padding(start = 7.dp),
+                        color = if (dark) Color.White else Color(0xFF0F172A),
                         fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 }
             }
