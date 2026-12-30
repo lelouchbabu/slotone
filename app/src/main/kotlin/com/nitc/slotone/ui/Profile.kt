@@ -52,6 +52,7 @@ internal fun PageHeader(
             NavTab.CALENDAR -> "Planner"
             NavTab.TIMETABLE -> "Timetable"
             NavTab.ATTENDANCE -> "Attendance"
+            NavTab.TOOLS -> "Tools"
         }
     }
     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 21.dp, end = 14.dp, top = 12.dp, bottom = 4.dp),

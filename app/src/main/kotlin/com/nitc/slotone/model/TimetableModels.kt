@@ -220,6 +220,11 @@ data class UserSettings(
     val notificationsEnabled: Boolean = false,
     val respectAcademicCalendar: Boolean = true,
     val semesterName: String = "Winter Semester 2026–27 · NITC",
+    val campusApiBaseUrl: String = "",
+    val preferredBusStop: String = "Mega Boys Hostel",
+    val preferredMessCode: String = "MBH2-1",
+    val preferredCraveboxId: String = "mbh2",
+    val preferredLaundryLocation: String = "all",
 )
 
 @Serializable

@@ -23,6 +23,12 @@
 -keep,includedescriptorclasses class com.nitc.slotone.data.AppUpdater$** { *; }
 -keep,includedescriptorclasses class com.nitc.slotone.data.FriendQrCodec$** { *; }
 
+# Keep WebView JS bridge used for Vendekin token capture
+-keep class com.nitc.slotone.ui.sheets.VendekinTokenBridge { *; }
+-keepclassmembers class com.nitc.slotone.ui.sheets.VendekinTokenBridge {
+    @android.webkit.JavascriptInterface <methods>;
+}
+
 # Keep AndroidX Credentials / Google ID / Firebase reflection hooks
 -keep class androidx.credentials.** { *; }
 -keep class com.google.android.libraries.identity.googleid.** { *; }

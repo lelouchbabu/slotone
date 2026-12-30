@@ -26,6 +26,7 @@ import com.nitc.slotone.data.LinkStatus
 import com.nitc.slotone.data.NitcAcademicCalendar
 import com.nitc.slotone.engine.TaskTimes
 import com.nitc.slotone.model.AcademicDayInfo
+import com.nitc.slotone.model.CraveboxMachine
 import com.nitc.slotone.model.FriendProfile
 import com.nitc.slotone.model.PeriodId
 import com.nitc.slotone.model.ResolvedClassSession
@@ -37,15 +38,19 @@ import com.nitc.slotone.ui.screens.AttendanceScreen
 import com.nitc.slotone.ui.screens.CalendarScreen
 import com.nitc.slotone.ui.screens.TimetableScreen
 import com.nitc.slotone.ui.screens.TodayScreen
+import com.nitc.slotone.ui.screens.ToolsScreen
 import com.nitc.slotone.ui.sheets.AppUpdateSheet
 import com.nitc.slotone.ui.sheets.CalendarDayOverrideSheet
 import com.nitc.slotone.ui.sheets.ClassActionSheet
 import com.nitc.slotone.ui.sheets.ExtraClassSheet
 import com.nitc.slotone.ui.sheets.FriendTimetableSheet
+import com.nitc.slotone.ui.sheets.MessPickerSheet
 import com.nitc.slotone.ui.sheets.MyQrShareSheet
+import com.nitc.slotone.ui.sheets.OfficialVendekinDialog
 import com.nitc.slotone.ui.sheets.SettingsSheet
 import com.nitc.slotone.ui.sheets.SubjectEditorSheet
 import com.nitc.slotone.ui.theme.SlotOneColors
+import com.nitc.slotone.viewmodel.CampusToolsViewModel
 import com.nitc.slotone.viewmodel.NavTab
 import com.nitc.slotone.viewmodel.SlotOneViewModel
 import com.nitc.slotone.viewmodel.ToastTone
@@ -62,7 +67,9 @@ fun SlotOneApp(
     plannerAction: String? = null,
     onPlannerActionHandled: () -> Unit = {},
 ) {
+    val toolsViewModel: CampusToolsViewModel = viewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val toolsState by toolsViewModel.state.collectAsStateWithLifecycle()
     var showTasks by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
@@ -80,11 +87,22 @@ fun SlotOneApp(
     var settingsSheetOpen by remember { mutableStateOf(false) }
     var editingCalendarDay by remember { mutableStateOf<AcademicDayInfo?>(null) }
 
-    // Friends QR & Auto-Updater UI State
+    // Friends QR, Tools & Auto-Updater UI State
     var qrScannerOpen by remember { mutableStateOf(false) }
     var myQrSheetOpen by remember { mutableStateOf(false) }
     var selectedFriend by remember { mutableStateOf<FriendProfile?>(null) }
     var updateSheetOpen by remember { mutableStateOf(false) }
+    var messPickerOpen by remember { mutableStateOf(false) }
+    var vendekinMachine by remember { mutableStateOf<CraveboxMachine?>(null) }
+
+    LaunchedEffect(uiState.loaded, uiState.settings.campusApiBaseUrl, uiState.settings.preferredCraveboxId) {
+        if (uiState.loaded) {
+            toolsViewModel.onApiBaseUrlChanged(
+                baseUrl = uiState.settings.campusApiBaseUrl,
+                selectedCraveboxId = uiState.settings.preferredCraveboxId,
+            )
+        }
+    }
 
     val triggerGoogleSignIn: () -> Unit = {
         if (activity != null) {
@@ -237,6 +255,49 @@ fun SlotOneApp(
                         globalTarget = uiState.settings.targetAttendance,
                         onClearAttendance = viewModel::clearAttendance,
                         onAddCourse = { openAddSubject(null) },
+                    )
+
+                    NavTab.TOOLS -> ToolsScreen(
+                        state = toolsState,
+                        preferredBusStop = uiState.settings.preferredBusStop,
+                        preferredMessCode = uiState.settings.preferredMessCode,
+                        preferredCraveboxId = uiState.settings.preferredCraveboxId,
+                        preferredLaundryLocation = uiState.settings.preferredLaundryLocation,
+                        onSelectTool = toolsViewModel::selectTool,
+                        onSelectBusStop = { stop ->
+                            viewModel.updateSettings { it.copy(preferredBusStop = stop) }
+                        },
+                        onOpenMessPicker = { messPickerOpen = true },
+                        onSelectCraveboxMachine = { machineId ->
+                            viewModel.updateSettings { it.copy(preferredCraveboxId = machineId) }
+                            toolsViewModel.refreshCraveboxInventory(
+                                baseUrl = uiState.settings.campusApiBaseUrl,
+                                machineId = machineId,
+                                fresh = false,
+                            )
+                        },
+                        onSelectLaundryLocation = { loc ->
+                            viewModel.updateSettings { it.copy(preferredLaundryLocation = loc) }
+                        },
+                        onRefreshLaundry = {
+                            toolsViewModel.refreshLaundry(uiState.settings.campusApiBaseUrl, fresh = true)
+                        },
+                        onRefreshCravebox = { machineId ->
+                            toolsViewModel.refreshCraveboxInventory(
+                                baseUrl = uiState.settings.campusApiBaseUrl,
+                                machineId = machineId,
+                                fresh = true,
+                            )
+                        },
+                        onStartLaundryTimer = { label, mins ->
+                            toolsViewModel.startLaundryTimer(label, mins)
+                            viewModel.showToast("Timer started", "$label · ${mins}m countdown active.", ToastTone.SUCCESS)
+                        },
+                        onClearLaundryTimer = toolsViewModel::clearLaundryTimer,
+                        onOpenVendekin = { vendekinMachine = it },
+                        onCopiedVpin = { vpin ->
+                            viewModel.showToast("V-Pin Copied", "Machine code $vpin copied to clipboard.", ToastTone.SUCCESS)
+                        },
                     )
                 }
             }
@@ -401,6 +462,31 @@ fun SlotOneApp(
             onDismiss = { settingsSheetOpen = false },
             onUpdateSettings = viewModel::updateSettings,
             onClearAllData = viewModel::clearAllSubjectsAndData,
+        )
+    }
+
+    if (messPickerOpen) {
+        MessPickerSheet(
+            messCodes = toolsState.messDataset.messCodes,
+            selectedCode = uiState.settings.preferredMessCode,
+            caterers = toolsState.messCaterers,
+            onSelect = { code ->
+                viewModel.updateSettings { it.copy(preferredMessCode = code) }
+            },
+            onDismiss = { messPickerOpen = false },
+        )
+    }
+
+    vendekinMachine?.let { machine ->
+        OfficialVendekinDialog(
+            machine = machine,
+            onCopiedVpin = { vpin ->
+                viewModel.showToast("V-Pin Copied", "Machine code $vpin copied to clipboard.", ToastTone.SUCCESS)
+            },
+            onTokensCaptured = { idToken, appCheckToken ->
+                toolsViewModel.onCraveboxTokensCaptured(idToken, appCheckToken)
+            },
+            onDismiss = { vendekinMachine = null },
         )
     }
 }

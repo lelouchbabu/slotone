@@ -1,0 +1,648 @@
+openapi: 3.1.0
+info:
+  title: SlotOne Campus API
+  version: 1.0.0
+  description: |
+    Normalized, standalone HTTP API for NITC campus services used by SlotOne:
+    NITC campus shuttle timings, mess menu/caterers/alternatives/flags/ratings,
+    campus laundry machine status, and Cravebox vending-machine live stock.
+
+    Data sources:
+    - Bus schedule and mess menu cycle: static snapshots recovered from the
+      RecVerse Android app (com.nitc.recverse) on 2026-12-30.
+    - Mess caterers/alternatives/flags/ratings and laundry status: live proxy of
+      RecVerse Supabase/Edge Functions.
+    - Cravebox live stock: Vendekin Firestore REST using Firebase Auth ID token
+      and Firebase App Check token supplied via `POST /api/cravebox/tokens` or
+      per-request headers (`Authorization: Bearer ...` + `X-Firebase-AppCheck`).
+  license:
+    name: MIT
+servers:
+  - url: http://localhost:8787
+    description: Local development
+  - url: https://your-deployment.example.com
+    description: Your deployed base URL
+tags:
+  - name: meta
+    description: Service metadata and health
+  - name: bus
+    description: NITC campus shuttle schedule (weekday)
+  - name: mess
+    description: Mess menu and live mess metadata
+  - name: laundry
+    description: Live campus laundry machine status
+  - name: cravebox
+    description: Cravebox vending machine list and live stock
+paths:
+  /health:
+    get:
+      tags: [meta]
+      summary: Service health
+      responses:
+        "200":
+          description: Service is up
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, const: ok }
+                  service: { type: string }
+                  version: { type: string }
+                  time: { type: string, format: date-time }
+                  uptimeSeconds: { type: integer }
+                  upstreams: { type: object }
+                  datasets: { type: object }
+  /api:
+    get:
+      tags: [meta]
+      summary: Endpoint index
+      responses:
+        "200":
+          description: Links and endpoint list
+          content:
+            application/json:
+              schema: { type: object }
+  /api/bus/stops:
+    get:
+      tags: [bus]
+      summary: List departure points
+      responses:
+        "200":
+          description: Departure points, aliases, trip counts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dayType: { type: string, example: weekday }
+                  stops:
+                    type: array
+                    items: { type: string }
+                  aliases:
+                    type: object
+                    additionalProperties: { type: string }
+                  tripCounts:
+                    type: object
+                    additionalProperties: { type: integer }
+                  totalTrips: { type: integer }
+                  source: { type: string }
+  /api/bus/timings:
+    get:
+      tags: [bus]
+      summary: Bus timetable (optionally filtered by departure point and time)
+      parameters:
+        - $ref: "#/components/parameters/BusFrom"
+        - name: after
+          in: query
+          description: Only trips departing at or after this time. Accepts `HH:MM` (24h), `h:mm AM/PM`, or ISO-8601 timestamp (converted to IST).
+          schema: { type: string }
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Matching trips
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusTimingsResponse"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/bus/next:
+    get:
+      tags: [bus]
+      summary: Next upcoming buses from a departure point
+      parameters:
+        - $ref: "#/components/parameters/BusFrom"
+        - name: at
+          in: query
+          description: Reference time. Defaults to current IST time. Same formats as `after`.
+          schema: { type: string }
+        - name: limit
+          in: query
+          description: Maximum trips to return. Defaults to 5.
+          schema: { type: integer, minimum: 1, maximum: 500, default: 5 }
+      responses:
+        "200":
+          description: Next trips; `next` is the first trip or null
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/BusTimingsResponse"
+                  - type: object
+                    properties:
+                      at: { type: string, example: "17:00" }
+                      next:
+                        oneOf:
+                          - $ref: "#/components/schemas/BusTrip"
+                          - type: "null"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/mess/menu:
+    get:
+      tags: [mess]
+      summary: Mess menu for a date or the full 7-day cycle
+      parameters:
+        - name: date
+          in: query
+          description: Date in `YYYY-MM-DD` (IST). Defaults to today in IST. Ignored when `all=true`.
+          schema: { type: string, format: date, example: "2026-12-30" }
+        - name: mess
+          in: query
+          description: Mess code (see `GET /api/mess/caterers`) to include live caterer info.
+          schema: { type: string, example: MBH2-1 }
+        - name: all
+          in: query
+          description: Return all 7 cycle days instead of one date.
+          schema: { type: boolean, default: false }
+      responses:
+        "200":
+          description: Menu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessMenuResponse"
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /api/mess/meta:
+    get:
+      tags: [mess]
+      summary: Static mess dataset metadata
+      responses:
+        "200":
+          description: Mess codes, cycle day numbers, source
+          content:
+            application/json:
+              schema: { type: object }
+  /api/mess/caterers:
+    get:
+      tags: [mess]
+      summary: Live mess caterers (RecVerse Supabase `mess_caterers`)
+      responses:
+        "200":
+          description: Caterer list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  messes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        messCode: { type: string }
+                        catererName: { type: string }
+                        approvedAt: { type: string, format: date-time }
+                  stale: { type: boolean }
+        "502": { $ref: "#/components/responses/UpstreamError" }
+  /api/mess/alternatives:
+    get:
+      tags: [mess]
+      summary: Alternative food options (live)
+      parameters:
+        - name: includeInactive
+          in: query
+          description: Include inactive entries (default hides them).
+          schema: { type: boolean, default: false }
+      responses:
+        "200":
+          description: Alternatives
+          content:
+            application/json:
+              schema: { type: object }
+        "502": { $ref: "#/components/responses/UpstreamError" }
+  /api/mess/flags:
+    get:
+      tags: [mess]
+      summary: Mess food flags (live)
+      responses:
+        "200":
+          description: Flags
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  flags:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        cycleDay: { type: integer, minimum: 1, maximum: 7 }
+                        meal: { type: string }
+                        note: { type: ["string", "null"] }
+                  stale: { type: boolean }
+        "502": { $ref: "#/components/responses/UpstreamError" }
+  /api/mess/ratings:
+    get:
+      tags: [mess]
+      summary: Mess ratings (live, optional filters)
+      parameters:
+        - name: messCode
+          in: query
+          schema: { type: string }
+        - name: cycleDay
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 7 }
+      responses:
+        "200":
+          description: Ratings
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ratings:
+                    type: array
+                    items: { type: object }
+                  stale: { type: boolean }
+        "502": { $ref: "#/components/responses/UpstreamError" }
+  /api/laundry/status:
+    get:
+      tags: [laundry]
+      summary: Live campus laundry status
+      parameters:
+        - name: kind
+          in: query
+          schema: { type: string, enum: [washer, dryer] }
+        - name: state
+          in: query
+          schema: { type: string, example: available }
+        - name: location
+          in: query
+          schema: { type: string, example: mbh }
+        - name: fresh
+          in: query
+          description: Bypass in-process TTL cache.
+          schema: { type: boolean, default: false }
+      responses:
+        "200":
+          description: Normalized laundry status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LaundryStatusResponse"
+        "502": { $ref: "#/components/responses/UpstreamError" }
+  /api/cravebox/machines:
+    get:
+      tags: [cravebox]
+      summary: List known Cravebox machines and V-Pin availability
+      responses:
+        "200":
+          description: Machines
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  machines:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, example: mbh2 }
+                        name: { type: string, example: MBH2 }
+                        label: { type: string, example: MBH2 }
+                        location: { type: ["string", "null"] }
+                        hasVpin: { type: boolean }
+                  meta: { type: object }
+  /api/cravebox/status:
+    get:
+      tags: [cravebox]
+      summary: Token configuration status
+      responses:
+        "200":
+          description: Token status without calling upstream
+          content:
+            application/json:
+              schema: { type: object }
+  /api/cravebox/tokens:
+    post:
+      tags: [cravebox]
+      summary: Store Vendekin Firebase ID token and App Check token
+      description: |
+        Accepts JSON body and/or headers. Either provide `idToken` +
+        `appCheckToken` in the JSON body, or send `Authorization: Bearer <idToken>`
+        + `X-Firebase-AppCheck: <appCheckToken>` headers. Optional `refreshToken`
+        enables automatic ID-token refresh via Google securetoken.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                idToken: { type: string }
+                appCheckToken: { type: string }
+                refreshToken: { type: string }
+                source: { type: string }
+      responses:
+        "200":
+          description: Tokens stored
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tokens:
+                    $ref: "#/components/schemas/CraveboxTokenStatus"
+        "400": { $ref: "#/components/responses/BadRequest" }
+    delete:
+      tags: [cravebox]
+      summary: Clear stored tokens and cache
+      responses:
+        "200":
+          description: Tokens cleared
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tokens:
+                    $ref: "#/components/schemas/CraveboxTokenStatus"
+  /api/cravebox/machines/{id}/inventory:
+    get:
+      tags: [cravebox]
+      summary: Live Cravebox stock for a machine
+      description: |
+        Requires Vendekin tokens stored via `POST /api/cravebox/tokens` or passed
+        per request as `Authorization: Bearer <idToken>` and
+        `X-Firebase-AppCheck: <appCheckToken>`. Returns 503
+        `CRAVEBOX_AUTH_REQUIRED` when no tokens are available.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Machine id, name, or V-Pin (e.g. `mbh2`, `MBH2`, `124071`).
+          schema: { type: string }
+        - name: fresh
+          in: query
+          schema: { type: boolean, default: false }
+        - name: inStock
+          in: query
+          description: Return only items with stock remaining.
+          schema: { type: boolean, default: false }
+      responses:
+        "200":
+          description: Inventory snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CraveboxInventoryResponse"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "502": { $ref: "#/components/responses/UpstreamError" }
+        "503":
+          description: Tokens or machine V-Pin missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/cravebox/inventory:
+    get:
+      tags: [cravebox]
+      summary: Live Cravebox stock (query-param variant)
+      parameters:
+        - name: machine
+          in: query
+          required: true
+          schema: { type: string }
+        - name: fresh
+          in: query
+          schema: { type: boolean, default: false }
+        - name: inStock
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        "200":
+          description: Inventory snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CraveboxInventoryResponse"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503":
+          description: Tokens missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+components:
+  parameters:
+    BusFrom:
+      name: from
+      in: query
+      description: Departure point. Accepts full names or aliases (`MBH`, `East`, `LH`, `South`, `Arch`).
+      schema: { type: string, example: MBH }
+    Limit:
+      name: limit
+      in: query
+      description: Maximum trips to return (max 500).
+      schema: { type: integer, minimum: 1, maximum: 500 }
+  responses:
+    BadRequest:
+      description: Invalid query/body input
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Unauthorized:
+      description: Vendekin rejected the tokens
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: Vendekin denied access (expired/throttled tokens or wrong machine)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: Unknown stop, machine, or route
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    UpstreamError:
+      description: Upstream service failed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string, example: CRAVEBOX_AUTH_REQUIRED }
+            message: { type: string }
+            details: {}
+    BusTrip:
+      type: object
+      properties:
+        from: { type: string, example: Mega Boys Hostel }
+        departAt: { type: string, example: "17:50" }
+        departAt12h: { type: string, example: "5:50 PM" }
+        bus: { type: string, example: "Bus 1" }
+        destination: { type: string, example: East Campus }
+        route:
+          type: array
+          items: { type: string }
+        stopsText: { type: string }
+        minutesFromNow: { type: integer }
+        status: { type: string, enum: [departed, boarding, scheduled] }
+    BusTimingsResponse:
+      type: object
+      properties:
+        dayType: { type: string, example: weekday }
+        timezone: { type: string, example: Asia/Kolkata }
+        from: { type: ["string", "null"] }
+        after: { type: ["string", "null"] }
+        stops:
+          type: array
+          items: { type: string }
+        count: { type: integer }
+        trips:
+          type: array
+          items:
+            $ref: "#/components/schemas/BusTrip"
+        source: { type: string }
+    MessMeal:
+      type: object
+      properties:
+        meal: { type: string, example: Breakfast }
+        timeWindow: { type: string, example: "7:00 AM - 9:00 AM" }
+        items:
+          type: array
+          items: { type: string }
+        extras:
+          type: array
+          items: { type: string }
+        flagged: { type: boolean }
+        notes:
+          type: array
+          items: { type: string }
+    MessMenuResponse:
+      type: object
+      description: |
+        Date mode returns `date`, `weekday`, `cycleDay`, `messCode`, `mess`,
+        `meals`, `extras`, `flagsStale`, `source`. `all=true` returns `cycleDays`
+        (array of `{ cycleDay, meals }`), `extras`, `flagsStale`, `source`.
+      properties:
+        date: { type: string, format: date }
+        weekday: { type: string }
+        cycleDay: { type: integer, minimum: 1, maximum: 7 }
+        messCode: { type: ["string", "null"] }
+        mess: { type: ["object", "null"] }
+        meals:
+          type: array
+          items:
+            $ref: "#/components/schemas/MessMeal"
+        cycleDays:
+          type: array
+          items:
+            type: object
+            properties:
+              cycleDay: { type: integer }
+              meals:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MessMeal"
+        extras:
+          type: array
+          items: { type: string }
+        flagsStale: { type: boolean }
+        source: { type: string }
+    LaundryStatusResponse:
+      type: object
+      properties:
+        fetchedAt: { type: string, format: date-time }
+        store:
+          type: object
+          properties:
+            id: { type: ["string", "null"] }
+            name: { type: string }
+        summary:
+          type: object
+          properties:
+            washersFree: { type: integer }
+            washersTotal: { type: integer }
+            dryersFree: { type: integer }
+            dryersTotal: { type: integer }
+            washersBusy: { type: integer }
+            dryersBusy: { type: integer }
+            washersBusyness: { type: string, enum: [low, medium, high, full, unknown] }
+            dryersBusyness: { type: string, enum: [low, medium, high, full, unknown] }
+        machines:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              name: { type: string }
+              kind: { type: string, enum: [washer, dryer] }
+              state: { type: string }
+              location: { type: string }
+              locationLabel: { type: string }
+              remainingMin: { type: integer }
+              doorOpen: { type: boolean }
+              model: { type: ["string", "null"] }
+        locations:
+          type: array
+          items: { type: string }
+        cached: { type: boolean }
+        stale: { type: boolean }
+    CraveboxTokenStatus:
+      type: object
+      properties:
+        configured: { type: boolean }
+        hasIdToken: { type: boolean }
+        hasAppCheckToken: { type: boolean }
+        hasRefreshToken: { type: boolean }
+        updatedAt: { type: ["string", "null"], format: date-time }
+        idTokenExpiresAt: { type: ["string", "null"], format: date-time }
+        appCheckExpiresAt: { type: ["string", "null"], format: date-time }
+        source: { type: ["string", "null"] }
+        tokenFile: { type: string }
+    CraveboxInventoryResponse:
+      type: object
+      properties:
+        machine:
+          type: object
+          properties:
+            id: { type: string }
+            name: { type: string }
+            label: { type: string }
+            location: { type: ["string", "null"] }
+            vpin: { type: string }
+        fetchedAt: { type: string, format: date-time }
+        totalItems: { type: integer }
+        inStockCount: { type: integer }
+        categories:
+          type: array
+          items: { type: string }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              name: { type: string }
+              category: { type: string }
+              price: { type: number }
+              left: { type: ["integer", "null"] }
+              inStock: { type: boolean }
+              imageUrl: { type: ["string", "null"] }
+              productCode: { type: ["string", "null"] }
+        diagnostics: { type: object }
+        cached: { type: boolean }
+        stale: { type: boolean }

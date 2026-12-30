@@ -1,0 +1,549 @@
+{
+ "source": "RecVerse app (com.nitc.recverse) mess menu for Mess MBH2-1, captured from the Mess menu screen on 2026-12-30. Day cycle follows ISO weekday (Mon=1 .. Sun=7).",
+ "messCodes": [
+  "F",
+  "PG2",
+  "MLH1",
+  "MBH2-1",
+  "MBH1-1",
+  "A",
+  "MLH2",
+  "LH1",
+  "D",
+  "MBH2-2",
+  "C",
+  "E",
+  "MBH2-3",
+  "MBA",
+  "B",
+  "MBH1-2",
+  "PG1"
+ ],
+ "cycle": {
+  "4": [
+   {
+    "meal": "Breakfast",
+    "timeWindow": "7:00 AM - 9:00 AM",
+    "items": [
+     "Poori/Bhaji",
+     "Vellappam/Veg Stew",
+     "Oothappam",
+     "Chutney/Sambar"
+    ],
+    "extras": [
+     "Tea",
+     "Coffee",
+     "Milk",
+     "Cornflakes/Chocos",
+     "Seasonal Fruit",
+     "Bread & Jam",
+     "Butter/Cheese",
+     "Sprouts"
+    ]
+   },
+   {
+    "meal": "Lunch",
+    "timeWindow": "11:45 AM - 2:00 PM",
+    "items": [
+     "Chicken Biriyani/Veg Biriyani",
+     "Gobi Manchurian/Podi Paneer",
+     "Raita"
+    ],
+    "extras": [
+     "Rice",
+     "Sambar",
+     "Buttermilk",
+     "Pickle",
+     "Roti",
+     "Dal",
+     "Pappad/Fryums",
+     "Salad"
+    ]
+   },
+   {
+    "meal": "Snacks",
+    "timeWindow": "4:00 PM - 5:30 PM",
+    "items": [
+     "Snacks (Daily Rotation)"
+    ],
+    "extras": [
+     "Tea",
+     "Coffee",
+     "Milk",
+     "Lime Juice"
+    ]
+   },
+   {
+    "meal": "Dinner",
+    "timeWindow": "7:00 PM - 9:00 PM",
+    "items": [
+     "Pulao",
+     "Mix Veg Sabji/Soya Fry",
+     "Dal Tadka",
+     "Puttu",
+     "Kadala Curry",
+     "Sweets/Fruits"
+    ],
+    "extras": [
+     "Rice",
+     "Sambar",
+     "Dal",
+     "Roti",
+     "Buttermilk/Curd",
+     "Pappad",
+     "Salad"
+    ]
+   }
+  ],
+  "5": [
+   {
+    "meal": "Breakfast",
+    "timeWindow": "7:00 AM - 9:00 AM",
+    "items": [
+     "Rava Dosa",
+     "Chutney/Sambar",
+     "Pathiri",
+     "Green Peas Curry"
+    ],
+    "extras": [
+     "Tea",
+     "Coffee",
+     "Milk",
+     "Cornflakes/Chocos",
+     "Seasonal Fruit",
+     "Bread & Jam",
+     "Butter/Cheese",
+     "Sprouts"
+    ]
+   },
+   {
+    "meal": "Lunch",
+    "timeWindow": "11:45 AM - 2:00 PM",
+    "items": [
+     "Chicken Dry Fry/Fish Fry",
+     "Ladies Finger Dry Sabji/Aloo Gobi",
+     "Kootu Curry",
+     "Sweets/Fruits"
+    ],
+    "extras": [
+     "Rice",
+     "Sambar",
+     "Buttermilk",
+     "Pickle",
+     "Roti",
+     "Dal",
+     "Pappad/Fryums",
+     "Salad"
+    ]
+   },
+   {
+    "meal": "Snacks",
+    "timeWindow": "4:00 PM - 5:30 PM",
+    "items": [
+     "Snacks (Daily Rotation)"
+    ],
+    "extras": [
+     "Tea",
+     "Coffee",
+     "Milk",
+     "Lime Juice"
+    ]
+   },
+   {
+    "meal": "Dinner",
+    "timeWindow": "7:00 PM - 9:00 PM",
+    "items": [
+     "Egg Masala/Egg Burjee",
+     "Mutter Paneer/Mix Veg",
+     "Vellappam/Sabji"
+    ],
+    "extras": [
+     "Rice",
+     "Sambar",
+     "Dal",
+     "Roti",
+     "Buttermilk/Curd",
+     "Pappad",
+     "Salad"
+    ]
+   }
+  ],
+  "6": [
+   {
+    "meal": "Breakfast",
+    "timeWindow": "7:00 AM - 9:00 AM",
+    "items": [
+     "Idli/Vada",
+     "Chutney/Sambar",
+     "Noolputtu",
+     "Kadala Curry",
+     "Aloo Paratha/Curd"
+    ],
+    "extras": [
+     "Tea",
+     "Coffee",
+     "Milk",
+     "Cornflakes/Chocos",
+     "Seasonal Fruit",
+     "Bread & Jam",
+     "Butter/Cheese",
+     "Sprouts"
+    ]
+   },
+   {
+    "meal": "Lunch",
+    "timeWindow": "11:45 AM - 2:00 PM",
+    "items": [
+     "Chicken Dry Fry/Fish Fry",
+     "Aloo Soybean",
+     "Kovakka Fry",
+     "Sweets/Fruits"
+    ],
+    "extras": [
+     "Rice",
+     "Sambar",
+     "Buttermilk",
+     "Pickle",
+     "Roti",
+     "Dal",
+     "Pappad/Fryums",
+     "Salad"
+    ]
+   },
+   {
+    "meal": "Snacks",
+    "timeWindow": "4:00 PM - 5:30 PM",
+    "items": [
+     "Snacks (Daily Rotation)"
+    ],
+    "extras": [
+     "Tea",
+     "Coffee",
+     "Milk",
+     "Lime Juice"
+    ]
+   },
+   {
+    "meal": "Dinner",
+    "timeWindow": "7:00 PM - 9:00 PM",
+    "items": [
+     "Veg Fried Rice",
+     "Veg Manchurian",
+     "Aloo Mutter Sabji",
+     "Sweets/Fruits"
+    ],
+    "extras": [
+     "Rice",
+     "Sambar",
+     "Dal",
+     "Roti",
+     "Buttermilk/Curd",
+     "Pappad",
+     "Salad"
+    ]
+   }
+  ],
+  "7": [
+   {
+    "meal": "Breakfast",
+    "timeWindow": "7:00 AM - 9:00 AM",
+    "items": [
+     "Paav Bhaji",
+     "Vellappam/Veg Stew",
+     "Millet Upma/Rava Upma"
+    ],
+    "extras": [
+     "Tea",
+     "Coffee",
+     "Milk",
+     "Cornflakes/Chocos",
+     "Seasonal Fruit",
+     "Bread & Jam",
+     "Butter/Cheese",
+     "Sprouts"
+    ]
+   },
+   {
+    "meal": "Lunch",
+    "timeWindow": "11:45 AM - 2:00 PM",
+    "items": [
+     "Mandi-Alfam (Peri Peri)/Veg Mandi",
+     "Kadai Veg",
+     "Veg Mayonnaise",
+     "Gulab Jamun/Fruits"
+    ],
+    "extras": [
+     "Rice",
+     "Sambar",
+     "Buttermilk",
+     "Pickle",
+     "Roti",
+     "Dal",
+     "Pappad/Fryums",
+     "Salad"
+    ]
+   },
+   {
+    "meal": "Snacks",
+    "timeWindow": "4:00 PM - 5:30 PM",
+    "items": [
+     "Snacks (Daily Rotation)"
+    ],
+    "extras": [
+     "Tea",
+     "Coffee",
+     "Milk",
+     "Lime Juice"
+    ]
+   },
+   {
+    "meal": "Dinner",
+    "timeWindow": "7:00 PM - 9:00 PM",
+    "items": [
+     "Chilly Chicken",
+     "Paneer Burjee/Capsicum Corn",
+     "Nice Pathiri",
+     "Sliced Fruits"
+    ],
+    "extras": [
+     "Rice",
+     "Sambar",
+     "Dal",
+     "Roti",
+     "Buttermilk/Curd",
+     "Pappad",
+     "Salad"
+    ]
+   }
+  ],
+  "1": [
+   {
+    "meal": "Breakfast",
+    "timeWindow": "7:00 AM - 9:00 AM",
+    "items": [
+     "Poori-Bhaji",
+     "Poha & Namkeen",
+     "Puttu/Kadala Curry"
+    ],
+    "extras": [
+     "Tea",
+     "Coffee",
+     "Milk",
+     "Cornflakes/Chocos",
+     "Seasonal Fruit",
+     "Bread & Jam",
+     "Butter/Cheese",
+     "Sprouts"
+    ]
+   },
+   {
+    "meal": "Lunch",
+    "timeWindow": "11:45 AM - 2:00 PM",
+    "items": [
+     "Mini Meals",
+     "Bisibele Bath/Boondi",
+     "Tomato Rice",
+     "Chhana Masala",
+     "Thoran",
+     "Pappadam/Sweet"
+    ],
+    "extras": [
+     "Rice",
+     "Sambar",
+     "Buttermilk",
+     "Pickle",
+     "Roti",
+     "Dal",
+     "Pappad/Fryums",
+     "Salad"
+    ]
+   },
+   {
+    "meal": "Snacks",
+    "timeWindow": "4:00 PM - 5:30 PM",
+    "items": [
+     "Snacks (Daily Rotation)"
+    ],
+    "extras": [
+     "Tea",
+     "Coffee",
+     "Milk",
+     "Lime Juice"
+    ]
+   },
+   {
+    "meal": "Dinner",
+    "timeWindow": "7:00 PM - 9:00 PM",
+    "items": [
+     "Ghee Rice",
+     "Kadai Chicken/Chhole Bhatura",
+     "Kadai Paneer",
+     "Kheer"
+    ],
+    "extras": [
+     "Rice",
+     "Sambar",
+     "Dal",
+     "Roti",
+     "Buttermilk/Curd",
+     "Pappad",
+     "Salad"
+    ]
+   }
+  ],
+  "2": [
+   {
+    "meal": "Breakfast",
+    "timeWindow": "7:00 AM - 9:00 AM",
+    "items": [
+     "Aloo Paratha/Mix Veg Paratha",
+     "Curd",
+     "Pongal",
+     "Nool Puttu/Kadala Curry"
+    ],
+    "extras": [
+     "Tea",
+     "Coffee",
+     "Milk",
+     "Cornflakes/Chocos",
+     "Seasonal Fruit",
+     "Bread & Jam",
+     "Butter/Cheese",
+     "Sprouts"
+    ]
+   },
+   {
+    "meal": "Lunch",
+    "timeWindow": "11:45 AM - 2:00 PM",
+    "items": [
+     "Chicken Biriyani/Egg Biriyani",
+     "Paneer Butter Masala",
+     "Pickle/Raita"
+    ],
+    "extras": [
+     "Rice",
+     "Sambar",
+     "Buttermilk",
+     "Pickle",
+     "Roti",
+     "Dal",
+     "Pappad/Fryums",
+     "Salad"
+    ]
+   },
+   {
+    "meal": "Snacks",
+    "timeWindow": "4:00 PM - 5:30 PM",
+    "items": [
+     "Snacks (Daily Rotation)"
+    ],
+    "extras": [
+     "Tea",
+     "Coffee",
+     "Milk",
+     "Lime Juice"
+    ]
+   },
+   {
+    "meal": "Dinner",
+    "timeWindow": "7:00 PM - 9:00 PM",
+    "items": [
+     "Veg Pulao/Jeera Rice",
+     "Chilly Gobi",
+     "Thattu Dosa",
+     "Chutney/Sambar",
+     "Veg Soup"
+    ],
+    "extras": [
+     "Rice",
+     "Sambar",
+     "Dal",
+     "Roti",
+     "Buttermilk/Curd",
+     "Pappad",
+     "Salad"
+    ]
+   }
+  ],
+  "3": [
+   {
+    "meal": "Breakfast",
+    "timeWindow": "7:00 AM - 9:00 AM",
+    "items": [
+     "Masala Dosa",
+     "Idly/Vada",
+     "Poha",
+     "Chutney/Sambar"
+    ],
+    "extras": [
+     "Tea",
+     "Coffee",
+     "Milk",
+     "Cornflakes/Chocos",
+     "Seasonal Fruit",
+     "Bread & Jam",
+     "Butter/Cheese",
+     "Sprouts"
+    ]
+   },
+   {
+    "meal": "Lunch",
+    "timeWindow": "11:45 AM - 2:00 PM",
+    "items": [
+     "Chicken Dry Fry/Fish Fry",
+     "Rajma Masala",
+     "Aloo Fry",
+     "Pachhadi",
+     "Sweets/Sliced Fruits"
+    ],
+    "extras": [
+     "Rice",
+     "Sambar",
+     "Buttermilk",
+     "Pickle",
+     "Roti",
+     "Dal",
+     "Pappad/Fryums",
+     "Salad"
+    ]
+   },
+   {
+    "meal": "Snacks",
+    "timeWindow": "4:00 PM - 5:30 PM",
+    "items": [
+     "Snacks (Daily Rotation)"
+    ],
+    "extras": [
+     "Tea",
+     "Coffee",
+     "Milk",
+     "Lime Juice"
+    ]
+   },
+   {
+    "meal": "Dinner",
+    "timeWindow": "7:00 PM - 9:00 PM",
+    "items": [
+     "Chicken Curry/Aloo Gobi Dry",
+     "Green Peas Kuruma",
+     "Porotta",
+     "Pathiri",
+     "Gulab Jamun/Fruits"
+    ],
+    "extras": [
+     "Rice",
+     "Sambar",
+     "Dal",
+     "Roti",
+     "Buttermilk/Curd",
+     "Pappad",
+     "Salad"
+    ]
+   }
+  ]
+ },
+ "extras": [
+  "Mess-specific caterers, food flags, alternatives and ratings are fetched live from the RecVerse Supabase REST API.",
+  "Menu items are common across messes; use GET /api/mess/menu?mess=MBH2-1 to include the live caterer."
+ ]
+}

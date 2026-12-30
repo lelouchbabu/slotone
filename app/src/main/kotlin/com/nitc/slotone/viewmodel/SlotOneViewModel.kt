@@ -52,6 +52,7 @@ enum class NavTab(val label: String) {
     CALENDAR("Calendar"),
     TIMETABLE("Week"),
     ATTENDANCE("Stats"),
+    TOOLS("Tools"),
 }
 
 enum class ToastTone {

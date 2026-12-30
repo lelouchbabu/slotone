@@ -11,8 +11,8 @@ android {
     applicationId = "com.nitc.slotone"
     minSdk = 26
     targetSdk = 36
-    versionCode = 9
-    versionName = "2.7.0"
+    versionCode = 10
+    versionName = "2.8.0"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
@@ -56,6 +56,7 @@ dependencies {
 
   // Core Android dependencies
   implementation(libs.androidx.core.ktx)
+  implementation(libs.androidx.webkit)
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.activity.compose)
 

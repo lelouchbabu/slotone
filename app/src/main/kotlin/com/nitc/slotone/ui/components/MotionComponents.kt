@@ -48,6 +48,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.rounded.CalendarMonth
@@ -591,7 +592,8 @@ private val NAV_TABS = listOf(
     NavTabMeta(NavTab.TODAY, Icons.Outlined.WbSunny, "Today"),
     NavTabMeta(NavTab.CALENDAR, Icons.Outlined.DateRange, "Planner"),
     NavTabMeta(NavTab.TIMETABLE, Icons.Outlined.GridView, "Week"),
-    NavTabMeta(NavTab.ATTENDANCE, Icons.Outlined.BarChart, "Attendance"),
+    NavTabMeta(NavTab.ATTENDANCE, Icons.Outlined.BarChart, "Stats"),
+    NavTabMeta(NavTab.TOOLS, Icons.Outlined.Explore, "Tools"),
 )
 
 @Composable
@@ -626,7 +628,7 @@ fun BottomNavigation(
                         }
                     }
                     Spacer(Modifier.height(3.dp))
-                    Text(item.label, color = tint, fontSize = 12.sp, maxLines = 1,
+                    Text(item.label, color = tint, fontSize = 11.5.sp, maxLines = 1,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
                 }
             }

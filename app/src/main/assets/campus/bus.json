@@ -1,0 +1,2793 @@
+{
+ "source": "RecVerse app (com.nitc.recverse) bus_data.dart timings, captured from the Buses screen on 2026-12-30",
+ "dayType": "weekday",
+ "timezone": "Asia/Kolkata",
+ "notes": [
+  "Campus shuttle operates on weekdays during the semester.",
+  "All departure times are in IST (24-hour HH:MM).",
+  "Route stops are listed in travel order. The destination column mirrors the label shown by RecVerse (MBH, LH, or East Campus)."
+ ],
+ "stops": [
+  "Mega Boys Hostel",
+  "East Campus",
+  "Ladies Hostel",
+  "South Campus",
+  "Architecture"
+ ],
+ "trips": [
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "07:20",
+   "departAt12h": "7:20 AM",
+   "bus": "Bus 1",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "07:30",
+   "departAt12h": "7:30 AM",
+   "bus": "Bus 2",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "07:40",
+   "departAt12h": "7:40 AM",
+   "bus": "Bus 1",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "07:50",
+   "departAt12h": "7:50 AM",
+   "bus": "Bus 2",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "08:00",
+   "departAt12h": "8:00 AM",
+   "bus": "Bus 1",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "08:10",
+   "departAt12h": "8:10 AM",
+   "bus": "Bus 2",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "08:30",
+   "departAt12h": "8:30 AM",
+   "bus": "Bus 1",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "08:40",
+   "departAt12h": "8:40 AM",
+   "bus": "Bus 2",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "08:50",
+   "departAt12h": "8:50 AM",
+   "bus": "Bus 1",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "08:55",
+   "departAt12h": "8:55 AM",
+   "bus": "A/C Bus",
+   "destination": "Architecture",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "09:00",
+   "departAt12h": "9:00 AM",
+   "bus": "Bus 2",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "09:10",
+   "departAt12h": "9:10 AM",
+   "bus": "Bus 1",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "09:30",
+   "departAt12h": "9:30 AM",
+   "bus": "A/C Bus",
+   "destination": "Architecture",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "09:35",
+   "departAt12h": "9:35 AM",
+   "bus": "Bus 2",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "09:40",
+   "departAt12h": "9:40 AM",
+   "bus": "Bus 1",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "09:50",
+   "departAt12h": "9:50 AM",
+   "bus": "A/C Bus",
+   "destination": "Architecture",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "09:55",
+   "departAt12h": "9:55 AM",
+   "bus": "Bus 2",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "10:00",
+   "departAt12h": "10:00 AM",
+   "bus": "Bus 1",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "10:05",
+   "departAt12h": "10:05 AM",
+   "bus": "Bus 2",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "10:50",
+   "departAt12h": "10:50 AM",
+   "bus": "Bus 1",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "10:55",
+   "departAt12h": "10:55 AM",
+   "bus": "Bus 2",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "11:50",
+   "departAt12h": "11:50 AM",
+   "bus": "Bus 1",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "12:10",
+   "departAt12h": "12:10 PM",
+   "bus": "Bus 2",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "12:20",
+   "departAt12h": "12:20 PM",
+   "bus": "Bus 1",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "12:30",
+   "departAt12h": "12:30 PM",
+   "bus": "Bus 2",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "12:35",
+   "departAt12h": "12:35 PM",
+   "bus": "A/C Bus",
+   "destination": "Architecture",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "12:40",
+   "departAt12h": "12:40 PM",
+   "bus": "Bus 1",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "12:50",
+   "departAt12h": "12:50 PM",
+   "bus": "Bus 2",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "12:55",
+   "departAt12h": "12:55 PM",
+   "bus": "A/C Bus",
+   "destination": "Architecture",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "13:00",
+   "departAt12h": "1:00 PM",
+   "bus": "Bus 1",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "13:10",
+   "departAt12h": "1:10 PM",
+   "bus": "Bus 2",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "13:20",
+   "departAt12h": "1:20 PM",
+   "bus": "Bus 1",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "13:35",
+   "departAt12h": "1:35 PM",
+   "bus": "A/C Bus",
+   "destination": "Architecture",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "13:40",
+   "departAt12h": "1:40 PM",
+   "bus": "Bus 2",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "13:50",
+   "departAt12h": "1:50 PM",
+   "bus": "Bus 1",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "13:55",
+   "departAt12h": "1:55 PM",
+   "bus": "A/C Bus",
+   "destination": "Architecture",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "14:00",
+   "departAt12h": "2:00 PM",
+   "bus": "Bus 2",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "14:05",
+   "departAt12h": "2:05 PM",
+   "bus": "Bus 1",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "14:55",
+   "departAt12h": "2:55 PM",
+   "bus": "Bus 2",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "15:00",
+   "departAt12h": "3:00 PM",
+   "bus": "Bus 1",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "15:55",
+   "departAt12h": "3:55 PM",
+   "bus": "A/C Bus",
+   "destination": "Architecture",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "16:10",
+   "departAt12h": "4:10 PM",
+   "bus": "Bus 2",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "16:20",
+   "departAt12h": "4:20 PM",
+   "bus": "Bus 1",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "16:35",
+   "departAt12h": "4:35 PM",
+   "bus": "A/C Bus",
+   "destination": "Architecture",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "16:40",
+   "departAt12h": "4:40 PM",
+   "bus": "Bus 2",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "16:50",
+   "departAt12h": "4:50 PM",
+   "bus": "Bus 1",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "16:55",
+   "departAt12h": "4:55 PM",
+   "bus": "A/C Bus",
+   "destination": "Architecture",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "17:00",
+   "departAt12h": "5:00 PM",
+   "bus": "Bus 2",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "17:10",
+   "departAt12h": "5:10 PM",
+   "bus": "Bus 1",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "17:20",
+   "departAt12h": "5:20 PM",
+   "bus": "Bus 2",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "17:30",
+   "departAt12h": "5:30 PM",
+   "bus": "Bus 1",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "17:40",
+   "departAt12h": "5:40 PM",
+   "bus": "Bus 2",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "17:50",
+   "departAt12h": "5:50 PM",
+   "bus": "Bus 1",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Mega Boys Hostel",
+   "depart": "18:00",
+   "departAt12h": "6:00 PM",
+   "bus": "Bus 2",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "07:20",
+   "departAt12h": "7:20 AM",
+   "bus": "Bus 2",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "07:20",
+   "departAt12h": "7:20 AM",
+   "bus": "Bus 3",
+   "destination": "LH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "07:20",
+   "departAt12h": "7:20 AM",
+   "bus": "Bus 4",
+   "destination": "LH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "07:30",
+   "departAt12h": "7:30 AM",
+   "bus": "Bus 1",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "07:35",
+   "departAt12h": "7:35 AM",
+   "bus": "Bus 3",
+   "destination": "LH (via SOMS)",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "07:40",
+   "departAt12h": "7:40 AM",
+   "bus": "Bus 2",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "07:48",
+   "departAt12h": "7:48 AM",
+   "bus": "Bus 4",
+   "destination": "LH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "07:50",
+   "departAt12h": "7:50 AM",
+   "bus": "Bus 1",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "08:00",
+   "departAt12h": "8:00 AM",
+   "bus": "Bus 2",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "08:02",
+   "departAt12h": "8:02 AM",
+   "bus": "Bus 3",
+   "destination": "LH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "08:20",
+   "departAt12h": "8:20 AM",
+   "bus": "Bus 1",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "08:22",
+   "departAt12h": "8:22 AM",
+   "bus": "Bus 4",
+   "destination": "LH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "08:30",
+   "departAt12h": "8:30 AM",
+   "bus": "Bus 2",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "08:30",
+   "departAt12h": "8:30 AM",
+   "bus": "Bus 3",
+   "destination": "LH (via SOMS)",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "08:40",
+   "departAt12h": "8:40 AM",
+   "bus": "Bus 1",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "08:45",
+   "departAt12h": "8:45 AM",
+   "bus": "Bus 4",
+   "destination": "LH (via SOMS)",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "08:50",
+   "departAt12h": "8:50 AM",
+   "bus": "Bus 2",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "09:00",
+   "departAt12h": "9:00 AM",
+   "bus": "Bus 1",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "09:02",
+   "departAt12h": "9:02 AM",
+   "bus": "Bus 3",
+   "destination": "LH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "09:17",
+   "departAt12h": "9:17 AM",
+   "bus": "Bus 4",
+   "destination": "LH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "09:25",
+   "departAt12h": "9:25 AM",
+   "bus": "Bus 2",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "09:27",
+   "departAt12h": "9:27 AM",
+   "bus": "Bus 3",
+   "destination": "LH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "09:30",
+   "departAt12h": "9:30 AM",
+   "bus": "Bus 1",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "09:30",
+   "departAt12h": "9:30 AM",
+   "bus": "Bus 4",
+   "destination": "LH (via SOMS)",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "09:40",
+   "departAt12h": "9:40 AM",
+   "bus": "Bus 2",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "09:50",
+   "departAt12h": "9:50 AM",
+   "bus": "Bus 1",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "09:55",
+   "departAt12h": "9:55 AM",
+   "bus": "Bus 2",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "10:05",
+   "departAt12h": "10:05 AM",
+   "bus": "Bus 4",
+   "destination": "LH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "10:40",
+   "departAt12h": "10:40 AM",
+   "bus": "Bus 1",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "10:40",
+   "departAt12h": "10:40 AM",
+   "bus": "Bus 3",
+   "destination": "LH (via SOMS)",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "10:45",
+   "departAt12h": "10:45 AM",
+   "bus": "Bus 2",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "10:45",
+   "departAt12h": "10:45 AM",
+   "bus": "Bus 4",
+   "destination": "LH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "11:35",
+   "departAt12h": "11:35 AM",
+   "bus": "Bus 3",
+   "destination": "LH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "11:40",
+   "departAt12h": "11:40 AM",
+   "bus": "Bus 1",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "11:55",
+   "departAt12h": "11:55 AM",
+   "bus": "Bus 3",
+   "destination": "LH (via SOMS)",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "11:55",
+   "departAt12h": "11:55 AM",
+   "bus": "Bus 4",
+   "destination": "LH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "12:00",
+   "departAt12h": "12:00 PM",
+   "bus": "Bus 2",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "12:10",
+   "departAt12h": "12:10 PM",
+   "bus": "Bus 1",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "12:20",
+   "departAt12h": "12:20 PM",
+   "bus": "Bus 1",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "12:20",
+   "departAt12h": "12:20 PM",
+   "bus": "Bus 2",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "12:25",
+   "departAt12h": "12:25 PM",
+   "bus": "Bus 4",
+   "destination": "LH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "12:30",
+   "departAt12h": "12:30 PM",
+   "bus": "Bus 3",
+   "destination": "LH (via SOMS)",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "12:40",
+   "departAt12h": "12:40 PM",
+   "bus": "Bus 2",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "12:40",
+   "departAt12h": "12:40 PM",
+   "bus": "Bus 4",
+   "destination": "LH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "12:50",
+   "departAt12h": "12:50 PM",
+   "bus": "Bus 1",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "13:00",
+   "departAt12h": "1:00 PM",
+   "bus": "Bus 2",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "13:00",
+   "departAt12h": "1:00 PM",
+   "bus": "Bus 3",
+   "destination": "LH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "13:00",
+   "departAt12h": "1:00 PM",
+   "bus": "Bus 4",
+   "destination": "LH (via SOMS)",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "13:10",
+   "departAt12h": "1:10 PM",
+   "bus": "Bus 1",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "13:25",
+   "departAt12h": "1:25 PM",
+   "bus": "Bus 3",
+   "destination": "LH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "13:25",
+   "departAt12h": "1:25 PM",
+   "bus": "Bus 4",
+   "destination": "LH (via SOMS)",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "13:30",
+   "departAt12h": "1:30 PM",
+   "bus": "Bus 2",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "13:40",
+   "departAt12h": "1:40 PM",
+   "bus": "Bus 1",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "13:40",
+   "departAt12h": "1:40 PM",
+   "bus": "Bus 3",
+   "destination": "LH (via SOMS)",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "13:50",
+   "departAt12h": "1:50 PM",
+   "bus": "Bus 2",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "13:52",
+   "departAt12h": "1:52 PM",
+   "bus": "Bus 4",
+   "destination": "LH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "13:55",
+   "departAt12h": "1:55 PM",
+   "bus": "Bus 1",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "14:45",
+   "departAt12h": "2:45 PM",
+   "bus": "Bus 2",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "14:50",
+   "departAt12h": "2:50 PM",
+   "bus": "Bus 1",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "15:15",
+   "departAt12h": "3:15 PM",
+   "bus": "Bus 3",
+   "destination": "LH (via SOMS)",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "15:42",
+   "departAt12h": "3:42 PM",
+   "bus": "Bus 4",
+   "destination": "LH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "15:52",
+   "departAt12h": "3:52 PM",
+   "bus": "Bus 3",
+   "destination": "LH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "16:00",
+   "departAt12h": "4:00 PM",
+   "bus": "Bus 2",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "16:10",
+   "departAt12h": "4:10 PM",
+   "bus": "Bus 1",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "16:10",
+   "departAt12h": "4:10 PM",
+   "bus": "Bus 4",
+   "destination": "LH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "16:15",
+   "departAt12h": "4:15 PM",
+   "bus": "Bus 3",
+   "destination": "LH (via SOMS)",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "16:30",
+   "departAt12h": "4:30 PM",
+   "bus": "Bus 2",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "16:30",
+   "departAt12h": "4:30 PM",
+   "bus": "Bus 4",
+   "destination": "LH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "16:40",
+   "departAt12h": "4:40 PM",
+   "bus": "Bus 1",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "16:50",
+   "departAt12h": "4:50 PM",
+   "bus": "Bus 2",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "16:50",
+   "departAt12h": "4:50 PM",
+   "bus": "Bus 3",
+   "destination": "LH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "16:50",
+   "departAt12h": "4:50 PM",
+   "bus": "Bus 4",
+   "destination": "LH (via SOMS)",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "17:00",
+   "departAt12h": "5:00 PM",
+   "bus": "Bus 1",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "17:10",
+   "departAt12h": "5:10 PM",
+   "bus": "Bus 2",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "17:15",
+   "departAt12h": "5:15 PM",
+   "bus": "Bus 3",
+   "destination": "LH (via SOMS)",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "17:20",
+   "departAt12h": "5:20 PM",
+   "bus": "Bus 1",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "17:30",
+   "departAt12h": "5:30 PM",
+   "bus": "Bus 2",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "17:30",
+   "departAt12h": "5:30 PM",
+   "bus": "Bus 4",
+   "destination": "LH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "17:40",
+   "departAt12h": "5:40 PM",
+   "bus": "Bus 1",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "17:50",
+   "departAt12h": "5:50 PM",
+   "bus": "Bus 2",
+   "destination": "MBH",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "East Campus",
+   "depart": "17:55",
+   "departAt12h": "5:55 PM",
+   "bus": "Bus 4",
+   "destination": "LH (via SOMS)",
+   "route": [
+    "Architecture",
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "07:30",
+   "departAt12h": "7:30 AM",
+   "bus": "Bus 3",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "07:40",
+   "departAt12h": "7:40 AM",
+   "bus": "Bus 4",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "07:55",
+   "departAt12h": "7:55 AM",
+   "bus": "Bus 4",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "08:10",
+   "departAt12h": "8:10 AM",
+   "bus": "Bus 3",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "08:30",
+   "departAt12h": "8:30 AM",
+   "bus": "Bus 4",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "08:50",
+   "departAt12h": "8:50 AM",
+   "bus": "Bus 3",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "08:55",
+   "departAt12h": "8:55 AM",
+   "bus": "A/C Bus",
+   "destination": "Architecture",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "09:05",
+   "departAt12h": "9:05 AM",
+   "bus": "Bus 4",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "09:10",
+   "departAt12h": "9:10 AM",
+   "bus": "Bus 3",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "09:25",
+   "departAt12h": "9:25 AM",
+   "bus": "Bus 4",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "09:30",
+   "departAt12h": "9:30 AM",
+   "bus": "A/C Bus",
+   "destination": "Architecture",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "09:35",
+   "departAt12h": "9:35 AM",
+   "bus": "Bus 3",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "09:55",
+   "departAt12h": "9:55 AM",
+   "bus": "A/C Bus",
+   "destination": "Architecture",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "09:55",
+   "departAt12h": "9:55 AM",
+   "bus": "Bus 4",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "10:15",
+   "departAt12h": "10:15 AM",
+   "bus": "Bus 4",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "10:55",
+   "departAt12h": "10:55 AM",
+   "bus": "Bus 3",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "10:55",
+   "departAt12h": "10:55 AM",
+   "bus": "Bus 4",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "11:45",
+   "departAt12h": "11:45 AM",
+   "bus": "Bus 3",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "12:05",
+   "departAt12h": "12:05 PM",
+   "bus": "Bus 4",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "12:15",
+   "departAt12h": "12:15 PM",
+   "bus": "Bus 3",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "12:30",
+   "departAt12h": "12:30 PM",
+   "bus": "A/C Bus",
+   "destination": "Architecture",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "12:35",
+   "departAt12h": "12:35 PM",
+   "bus": "Bus 4",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "12:50",
+   "departAt12h": "12:50 PM",
+   "bus": "Bus 3",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "12:50",
+   "departAt12h": "12:50 PM",
+   "bus": "Bus 4",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "12:55",
+   "departAt12h": "12:55 PM",
+   "bus": "A/C Bus",
+   "destination": "Architecture",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "13:10",
+   "departAt12h": "1:10 PM",
+   "bus": "Bus 3",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "13:20",
+   "departAt12h": "1:20 PM",
+   "bus": "Bus 4",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "13:30",
+   "departAt12h": "1:30 PM",
+   "bus": "A/C Bus",
+   "destination": "Architecture",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "13:35",
+   "departAt12h": "1:35 PM",
+   "bus": "Bus 3",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "13:45",
+   "departAt12h": "1:45 PM",
+   "bus": "Bus 4",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "13:50",
+   "departAt12h": "1:50 PM",
+   "bus": "A/C Bus",
+   "destination": "Architecture",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "14:00",
+   "departAt12h": "2:00 PM",
+   "bus": "Bus 4",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "14:50",
+   "departAt12h": "2:50 PM",
+   "bus": "Bus 3",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "15:35",
+   "departAt12h": "3:35 PM",
+   "bus": "Bus 3",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "15:50",
+   "departAt12h": "3:50 PM",
+   "bus": "Bus 4",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "16:00",
+   "departAt12h": "4:00 PM",
+   "bus": "Bus 3",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "16:20",
+   "departAt12h": "4:20 PM",
+   "bus": "Bus 4",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "16:30",
+   "departAt12h": "4:30 PM",
+   "bus": "A/C Bus",
+   "destination": "Architecture",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "16:35",
+   "departAt12h": "4:35 PM",
+   "bus": "Bus 3",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "16:40",
+   "departAt12h": "4:40 PM",
+   "bus": "Bus 4",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "16:50",
+   "departAt12h": "4:50 PM",
+   "bus": "A/C Bus",
+   "destination": "Architecture",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "17:00",
+   "departAt12h": "5:00 PM",
+   "bus": "Bus 3",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "17:15",
+   "departAt12h": "5:15 PM",
+   "bus": "Bus 4",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "17:40",
+   "departAt12h": "5:40 PM",
+   "bus": "Bus 3",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "17:40",
+   "departAt12h": "5:40 PM",
+   "bus": "Bus 4",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Ladies Hostel",
+   "depart": "18:15",
+   "departAt12h": "6:15 PM",
+   "bus": "Bus 4",
+   "destination": "East Campus",
+   "route": [
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "South Campus",
+   "depart": "07:35",
+   "departAt12h": "7:35 AM",
+   "bus": "Bus 4",
+   "destination": "East Campus",
+   "route": [
+    "LH",
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "South Campus",
+   "depart": "07:50",
+   "departAt12h": "7:50 AM",
+   "bus": "Bus 3",
+   "destination": "East Campus",
+   "route": [
+    "LH",
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "South Campus",
+   "depart": "08:45",
+   "departAt12h": "8:45 AM",
+   "bus": "Bus 3",
+   "destination": "East Campus",
+   "route": [
+    "LH",
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "South Campus",
+   "depart": "09:00",
+   "departAt12h": "9:00 AM",
+   "bus": "Bus 4",
+   "destination": "East Campus",
+   "route": [
+    "LH",
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "South Campus",
+   "depart": "09:50",
+   "departAt12h": "9:50 AM",
+   "bus": "Bus 4",
+   "destination": "East Campus",
+   "route": [
+    "LH",
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "South Campus",
+   "depart": "10:50",
+   "departAt12h": "10:50 AM",
+   "bus": "Bus 3",
+   "destination": "East Campus",
+   "route": [
+    "LH",
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "South Campus",
+   "depart": "12:10",
+   "departAt12h": "12:10 PM",
+   "bus": "Bus 3",
+   "destination": "East Campus",
+   "route": [
+    "LH",
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "South Campus",
+   "depart": "12:45",
+   "departAt12h": "12:45 PM",
+   "bus": "Bus 3",
+   "destination": "East Campus",
+   "route": [
+    "LH",
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "South Campus",
+   "depart": "13:15",
+   "departAt12h": "1:15 PM",
+   "bus": "Bus 4",
+   "destination": "East Campus",
+   "route": [
+    "LH",
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "South Campus",
+   "depart": "13:40",
+   "departAt12h": "1:40 PM",
+   "bus": "Bus 4",
+   "destination": "East Campus",
+   "route": [
+    "LH",
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "South Campus",
+   "depart": "13:50",
+   "departAt12h": "1:50 PM",
+   "bus": "Bus 3",
+   "destination": "East Campus",
+   "route": [
+    "LH",
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "South Campus",
+   "depart": "15:30",
+   "departAt12h": "3:30 PM",
+   "bus": "Bus 3",
+   "destination": "East Campus",
+   "route": [
+    "LH",
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "South Campus",
+   "depart": "16:30",
+   "departAt12h": "4:30 PM",
+   "bus": "Bus 3",
+   "destination": "East Campus",
+   "route": [
+    "LH",
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "South Campus",
+   "depart": "17:10",
+   "departAt12h": "5:10 PM",
+   "bus": "Bus 4",
+   "destination": "East Campus",
+   "route": [
+    "LH",
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "South Campus",
+   "depart": "17:35",
+   "departAt12h": "5:35 PM",
+   "bus": "Bus 3",
+   "destination": "East Campus",
+   "route": [
+    "LH",
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "South Campus",
+   "depart": "18:10",
+   "departAt12h": "6:10 PM",
+   "bus": "Bus 4",
+   "destination": "East Campus",
+   "route": [
+    "LH",
+    "Main Gate",
+    "Centre Circle",
+    "Architecture",
+    "East Campus"
+   ]
+  },
+  {
+   "from": "Architecture",
+   "depart": "08:50",
+   "departAt12h": "8:50 AM",
+   "bus": "A/C Bus",
+   "destination": "LH",
+   "route": [
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "Architecture",
+   "depart": "09:10",
+   "departAt12h": "9:10 AM",
+   "bus": "A/C Bus",
+   "destination": "MBH",
+   "route": [
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "Architecture",
+   "depart": "09:20",
+   "departAt12h": "9:20 AM",
+   "bus": "A/C Bus",
+   "destination": "LH",
+   "route": [
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "Architecture",
+   "depart": "09:35",
+   "departAt12h": "9:35 AM",
+   "bus": "A/C Bus",
+   "destination": "MBH",
+   "route": [
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "Architecture",
+   "depart": "09:45",
+   "departAt12h": "9:45 AM",
+   "bus": "A/C Bus",
+   "destination": "LH",
+   "route": [
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "Architecture",
+   "depart": "12:00",
+   "departAt12h": "12:00 PM",
+   "bus": "A/C Bus",
+   "destination": "MBH",
+   "route": [
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "Architecture",
+   "depart": "12:20",
+   "departAt12h": "12:20 PM",
+   "bus": "A/C Bus",
+   "destination": "LH",
+   "route": [
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "Architecture",
+   "depart": "12:40",
+   "departAt12h": "12:40 PM",
+   "bus": "A/C Bus",
+   "destination": "MBH",
+   "route": [
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "Architecture",
+   "depart": "12:45",
+   "departAt12h": "12:45 PM",
+   "bus": "A/C Bus",
+   "destination": "LH",
+   "route": [
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "Architecture",
+   "depart": "13:20",
+   "departAt12h": "1:20 PM",
+   "bus": "A/C Bus",
+   "destination": "LH",
+   "route": [
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "Architecture",
+   "depart": "13:20",
+   "departAt12h": "1:20 PM",
+   "bus": "A/C Bus",
+   "destination": "MBH",
+   "route": [
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "Architecture",
+   "depart": "13:40",
+   "departAt12h": "1:40 PM",
+   "bus": "A/C Bus",
+   "destination": "LH",
+   "route": [
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "Architecture",
+   "depart": "13:40",
+   "departAt12h": "1:40 PM",
+   "bus": "A/C Bus",
+   "destination": "MBH",
+   "route": [
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "Architecture",
+   "depart": "15:40",
+   "departAt12h": "3:40 PM",
+   "bus": "A/C Bus",
+   "destination": "MBH",
+   "route": [
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "Architecture",
+   "depart": "16:20",
+   "departAt12h": "4:20 PM",
+   "bus": "A/C Bus",
+   "destination": "LH",
+   "route": [
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "Architecture",
+   "depart": "16:20",
+   "departAt12h": "4:20 PM",
+   "bus": "A/C Bus",
+   "destination": "MBH",
+   "route": [
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  },
+  {
+   "from": "Architecture",
+   "depart": "16:40",
+   "departAt12h": "4:40 PM",
+   "bus": "A/C Bus",
+   "destination": "LH",
+   "route": [
+    "Centre Circle",
+    "Main Gate",
+    "LH"
+   ]
+  },
+  {
+   "from": "Architecture",
+   "depart": "16:40",
+   "departAt12h": "4:40 PM",
+   "bus": "A/C Bus",
+   "destination": "MBH",
+   "route": [
+    "Centre Circle",
+    "Main Gate",
+    "MBH"
+   ]
+  }
+ ]
+}
