@@ -10,6 +10,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import com.nitc.slotone.data.CampusToolPreferences
 import com.nitc.slotone.data.CampusToolsRepository
 import com.nitc.slotone.model.BusDataset
 import com.nitc.slotone.model.CampusHealthResponse
@@ -38,6 +39,10 @@ enum class CampusToolTab(val label: String) {
 data class CampusToolsUiState(
     val assetsLoaded: Boolean = false,
     val activeTool: CampusToolTab = CampusToolTab.BUS,
+    val selectedBusStop: String = CampusToolPreferences.DEFAULT_BUS_STOP,
+    val selectedMessCode: String = CampusToolPreferences.DEFAULT_MESS_CODE,
+    val selectedCraveboxId: String = CampusToolPreferences.DEFAULT_CRAVEBOX_ID,
+    val selectedLaundryLocation: String = CampusToolPreferences.DEFAULT_LAUNDRY_LOCATION,
     val busDataset: BusDataset = BusDataset(),
     val messDataset: MessMenuDataset = MessMenuDataset(),
     val messCaterers: Map<String, MessCaterer> = emptyMap(),
@@ -62,12 +67,25 @@ class CampusToolsViewModel(application: Application) : AndroidViewModel(applicat
 
     private val repo = CampusToolsRepository(application.applicationContext)
 
-    private val _state = MutableStateFlow(CampusToolsUiState())
+    private val initialPrefs = repo.loadPreferences()
+    private val initialTab = CampusToolTab.entries.firstOrNull { it.name == initialPrefs.activeTool }
+        ?: CampusToolTab.BUS
+
+    private val _state = MutableStateFlow(
+        CampusToolsUiState(
+            activeTool = initialTab,
+            selectedBusStop = initialPrefs.busStop,
+            selectedMessCode = initialPrefs.messCode,
+            selectedCraveboxId = initialPrefs.craveboxId,
+            selectedLaundryLocation = initialPrefs.laundryLocation,
+        ),
+    )
     val state: StateFlow<CampusToolsUiState> = _state.asStateFlow()
 
     private var activeBaseUrl: String = ""
     private var stockRequested = false
     private var hasSyncedBase: Boolean = false
+    private var hasMigratedLegacyPrefs: Boolean = false
 
     init {
         viewModelScope.launch {
@@ -86,7 +104,61 @@ class CampusToolsViewModel(application: Application) : AndroidViewModel(applicat
                     laundryTimer = timer,
                 )
             }
+            if (_state.value.activeTool == CampusToolTab.CRAVEBOX) {
+                ensureCraveboxStockLoaded()
+            }
         }
+    }
+
+    fun syncLegacyPreferences(
+        busStop: String,
+        messCode: String,
+        craveboxId: String,
+        laundryLocation: String,
+    ) {
+        if (hasMigratedLegacyPrefs) return
+        hasMigratedLegacyPrefs = true
+        val migrated = repo.migratePreferencesIfUnset(
+            busStop = busStop,
+            messCode = messCode,
+            craveboxId = craveboxId,
+            laundryLocation = laundryLocation,
+        )
+        _state.update {
+            it.copy(
+                selectedBusStop = migrated.busStop,
+                selectedMessCode = migrated.messCode,
+                selectedCraveboxId = migrated.craveboxId,
+                selectedLaundryLocation = migrated.laundryLocation,
+            )
+        }
+    }
+
+    fun selectBusStop(stop: String) {
+        val clean = stop.trim()
+        if (clean.isEmpty()) return
+        repo.saveBusStop(clean)
+        _state.update { it.copy(selectedBusStop = clean) }
+    }
+
+    fun selectMessCode(code: String) {
+        val clean = code.trim()
+        if (clean.isEmpty()) return
+        repo.saveMessCode(clean)
+        _state.update { it.copy(selectedMessCode = clean) }
+    }
+
+    fun selectCraveboxMachine(machineId: String) {
+        val clean = machineId.trim()
+        if (clean.isEmpty()) return
+        repo.saveCraveboxId(clean)
+        _state.update { it.copy(selectedCraveboxId = clean) }
+    }
+
+    fun selectLaundryLocation(location: String) {
+        val clean = location.trim().ifEmpty { CampusToolPreferences.DEFAULT_LAUNDRY_LOCATION }
+        repo.saveLaundryLocation(clean)
+        _state.update { it.copy(selectedLaundryLocation = clean) }
     }
 
     fun updateMachinePin(id: String, pin: String) {
@@ -97,14 +169,20 @@ class CampusToolsViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    private fun ensureCraveboxStockLoaded() {
+        if (stockRequested) return
+        stockRequested = true
+        viewModelScope.launch {
+            val snapshots = runCatching { repo.loadStockSnapshots() }.getOrDefault(emptyMap())
+            _state.update { it.copy(craveboxInventories = snapshots, stockLoaded = true) }
+        }
+    }
+
     fun selectTool(tool: CampusToolTab) {
+        repo.saveActiveTool(tool.name)
         _state.update { it.copy(activeTool = tool) }
-        if (tool == CampusToolTab.CRAVEBOX && !stockRequested) {
-            stockRequested = true
-            viewModelScope.launch {
-                val snapshots = runCatching { repo.loadStockSnapshots() }.getOrDefault(emptyMap())
-                _state.update { it.copy(craveboxInventories = snapshots, stockLoaded = true) }
-            }
+        if (tool == CampusToolTab.CRAVEBOX) {
+            ensureCraveboxStockLoaded()
         }
     }
 
@@ -247,6 +325,17 @@ class CampusToolsViewModel(application: Application) : AndroidViewModel(applicat
         )
         repo.saveLaundryTimer(timer)
         _state.update { it.copy(laundryTimer = timer) }
+    }
+
+    fun extendLaundryTimer(extraMinutes: Int = 5) {
+        val current = _state.value.laundryTimer ?: return
+        val baseEnd = maxOf(current.endEpochMillis, System.currentTimeMillis())
+        val updated = current.copy(
+            durationMinutes = current.durationMinutes + extraMinutes,
+            endEpochMillis = baseEnd + extraMinutes * 60_000L,
+        )
+        repo.saveLaundryTimer(updated)
+        _state.update { it.copy(laundryTimer = updated) }
     }
 
     fun clearLaundryTimer() {

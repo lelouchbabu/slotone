@@ -69,19 +69,24 @@ class CampusToolsTest {
         val dataset = json.decodeFromString<MessMenuDataset>(readAsset("mess-menu.json"))
         assertEquals(17, dataset.messCodes.size)
         assertEquals(7, dataset.cycle.size)
+        assertEquals(7, dataset.pureVegCycle.size)
         for (day in 1..7) {
             assertEquals(4, dataset.cycle[day.toString()]?.size)
+            assertEquals(4, dataset.pureVegCycle[day.toString()]?.size)
         }
 
-        // Wednesday 2026-12-30 = ISO weekday 3; at 19:30 -> Dinner is NOW, Breakfast/Lunch/Snacks are PAST
+        // Wednesday 2026-12-30: MBH2-1 maps Wed -> Cycle Day 1 (Masala Dosa, Chicken Curry)
         val wed = LocalDate.of(2026, 12, 30)
         assertEquals(3, CampusToolsEngine.cycleDayForDate(wed))
+        assertEquals(1, CampusToolsEngine.cycleDayForMess(dataset, "MBH2-1", wed))
+        assertEquals("Cycle Day 1", CampusToolsEngine.cycleLabelForMess(dataset, "MBH2-1", wed))
         val meals = CampusToolsEngine.resolveMealsForDate(
             dataset = dataset,
             date = wed,
             today = wed,
             nowMinutes = 19 * 60 + 30,
-            flags = listOf(MessFoodFlag(id = "f1", cycleDay = 3, meal = "Dinner", note = "Special menu")),
+            flags = listOf(MessFoodFlag(id = "f1", cycleDay = 1, meal = "Dinner", note = "Special menu")),
+            messCode = "MBH2-1",
         )
         assertEquals(MealTimeState.PAST, meals[0].state)
         assertEquals(MealTimeState.PAST, meals[1].state)
@@ -89,6 +94,7 @@ class CampusToolsTest {
         assertEquals(MealTimeState.NOW, meals[3].state)
         assertTrue(meals[3].flagged)
         assertEquals(listOf("Special menu"), meals[3].notes)
+        assertTrue(meals[0].meal.items.first().contains("Masala Dosa"))
 
         // At 10:00 AM -> Breakfast is PAST, Lunch is NEXT, Snacks & Dinner are UPCOMING
         val morningMeals = CampusToolsEngine.resolveMealsForDate(
@@ -96,15 +102,36 @@ class CampusToolsTest {
             date = wed,
             today = wed,
             nowMinutes = 10 * 60,
+            messCode = "MBH2-1",
         )
         assertEquals(MealTimeState.PAST, morningMeals[0].state)
         assertEquals(MealTimeState.NEXT, morningMeals[1].state)
         assertEquals(MealTimeState.UPCOMING, morningMeals[2].state)
         assertEquals(MealTimeState.UPCOMING, morningMeals[3].state)
 
-        // Dish search finds Biriyani across the 7-day cycle
-        val biriyani = CampusToolsEngine.searchMessDishes(dataset, "biriyani")
-        assertTrue(biriyani.isNotEmpty())
+        // Switching to a different mess changes the menu for the same date (fixes old-mess cache bug)
+        assertEquals(3, CampusToolsEngine.cycleDayForMess(dataset, "A", wed))
+        assertEquals(5, CampusToolsEngine.cycleDayForMess(dataset, "B", wed))
+        val messAMeals = CampusToolsEngine.resolveMealsForDate(dataset, wed, wed, 10 * 60, messCode = "A")
+        val messBMeals = CampusToolsEngine.resolveMealsForDate(dataset, wed, wed, 10 * 60, messCode = "B")
+        assertTrue(messAMeals[0].meal.items.first().contains("Rava Dosa"))
+        assertTrue(messBMeals[0].meal.items.first().contains("Paav Bhaji"))
+        assertFalse(messAMeals[0].meal.items == meals[0].meal.items)
+
+        // Pure Veg messes (E and MBH2-3) serve the dedicated Pure Veg schedule with zero non-veg dishes
+        assertTrue(CampusToolsEngine.isPureVegMess(dataset, "E"))
+        assertTrue(CampusToolsEngine.isPureVegMess(dataset, "MBH2-3"))
+        assertEquals("Pure Veg", CampusToolsEngine.cycleLabelForMess(dataset, "E", wed))
+        val vegMeals = CampusToolsEngine.resolveMealsForDate(dataset, wed, wed, 10 * 60, messCode = "E")
+        assertTrue(vegMeals[0].meal.items.first().contains("Oothappam"))
+        assertTrue(vegMeals.flatMap { it.meal.items }.none { CampusToolsEngine.isNonVegDish(it) })
+
+        // Dish search is scoped to the selected mess's rotation
+        val biriyaniMbh2 = CampusToolsEngine.searchMessDishes(dataset, "biriyani", messCode = "MBH2-1")
+        val biriyaniA = CampusToolsEngine.searchMessDishes(dataset, "biriyani", messCode = "A")
+        assertTrue(biriyaniMbh2.isNotEmpty())
+        assertTrue(biriyaniA.isNotEmpty())
+        assertFalse(biriyaniMbh2.map { it.weekdayName } == biriyaniA.map { it.weekdayName })
     }
 
     @Test

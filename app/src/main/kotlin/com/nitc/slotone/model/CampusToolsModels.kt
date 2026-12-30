@@ -53,7 +53,10 @@ data class ResolvedBusTrip(
 data class MessMenuDataset(
     val source: String = "",
     val messCodes: List<String> = emptyList(),
+    val pureVegMessCodes: List<String> = emptyList(),
+    val messRotations: Map<String, Map<String, Int>> = emptyMap(),
     val cycle: Map<String, List<MessMeal>> = emptyMap(),
+    val pureVegCycle: Map<String, List<MessMeal>> = emptyMap(),
 )
 
 @Serializable

@@ -143,6 +143,33 @@ object CampusToolsEngine {
 
     fun cycleDayForDate(date: LocalDate): Int = date.dayOfWeek.value // Mon=1 .. Sun=7
 
+    fun isPureVegMess(dataset: MessMenuDataset, messCode: String): Boolean =
+        dataset.pureVegMessCodes.any { it.equals(messCode.trim(), ignoreCase = true) }
+
+    fun cycleDayForMess(dataset: MessMenuDataset, messCode: String, date: LocalDate): Int {
+        val isoWeekday = date.dayOfWeek.value // Mon=1 .. Sun=7
+        if (isPureVegMess(dataset, messCode)) return isoWeekday
+        val rotation = dataset.messRotations.entries
+            .firstOrNull { it.key.equals(messCode.trim(), ignoreCase = true) }
+            ?.value
+        return rotation?.get(isoWeekday.toString())?.coerceIn(1, 7) ?: isoWeekday
+    }
+
+    fun cycleLabelForMess(dataset: MessMenuDataset, messCode: String, date: LocalDate): String =
+        if (isPureVegMess(dataset, messCode)) {
+            "Pure Veg"
+        } else {
+            "Cycle Day ${cycleDayForMess(dataset, messCode, date)}"
+        }
+
+    fun isNonVegDish(dish: String): Boolean =
+        NON_VEG_DISH_REGEX.containsMatchIn(dish)
+
+    private val NON_VEG_DISH_REGEX = Regex(
+        """\b(chicken|fish|egg|omelette|alfam|mutton|prawn|beef|meat)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+
     fun weekdayNameForCycleDay(cycleDay: Int): String {
         val dow = DayOfWeek.of(cycleDay.coerceIn(1, 7))
         return dow.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
@@ -154,9 +181,15 @@ object CampusToolsEngine {
         today: LocalDate,
         nowMinutes: Int,
         flags: List<MessFoodFlag> = emptyList(),
+        messCode: String = "MBH2-1",
     ): List<ResolvedMessMeal> {
-        val cycleDay = cycleDayForDate(date)
-        val rawMeals = dataset.cycle[cycleDay.toString()].orEmpty()
+        val pureVeg = isPureVegMess(dataset, messCode)
+        val cycleDay = cycleDayForMess(dataset, messCode, date)
+        val rawMeals = if (pureVeg && dataset.pureVegCycle.isNotEmpty()) {
+            dataset.pureVegCycle[date.dayOfWeek.value.toString()].orEmpty()
+        } else {
+            dataset.cycle[cycleDay.toString()].orEmpty()
+        }
         val isToday = date == today
         val isPastDate = date.isBefore(today)
 
@@ -176,8 +209,12 @@ object CampusToolsEngine {
                 }
                 else -> MealTimeState.UPCOMING
             }
-            val matchingFlags = flags.filter {
-                it.cycleDay == cycleDay && it.meal.equals(meal.meal, ignoreCase = true)
+            val matchingFlags = if (pureVeg) {
+                emptyList()
+            } else {
+                flags.filter {
+                    it.cycleDay == cycleDay && it.meal.equals(meal.meal, ignoreCase = true)
+                }
             }
             val mergedNotes = (meal.notes + matchingFlags.mapNotNull { it.note?.takeIf { n -> n.isNotBlank() } }).distinct()
             ResolvedMessMeal(
@@ -189,18 +226,31 @@ object CampusToolsEngine {
         }
     }
 
-    fun searchMessDishes(dataset: MessMenuDataset, query: String): List<MessDishMatch> {
+    fun searchMessDishes(
+        dataset: MessMenuDataset,
+        query: String,
+        messCode: String = "MBH2-1",
+    ): List<MessDishMatch> {
         val needle = query.trim().lowercase(Locale.ENGLISH)
         if (needle.length < 2) return emptyList()
+        val pureVeg = isPureVegMess(dataset, messCode)
+        val rotation = dataset.messRotations.entries
+            .firstOrNull { it.key.equals(messCode.trim(), ignoreCase = true) }
+            ?.value
         val matches = mutableListOf<MessDishMatch>()
-        for (cycleDay in 1..7) {
-            val dayName = weekdayNameForCycleDay(cycleDay)
-            val meals = dataset.cycle[cycleDay.toString()].orEmpty()
+        for (isoWeekday in 1..7) {
+            val dayName = weekdayNameForCycleDay(isoWeekday)
+            val meals = if (pureVeg && dataset.pureVegCycle.isNotEmpty()) {
+                dataset.pureVegCycle[isoWeekday.toString()].orEmpty()
+            } else {
+                val mappedCycle = rotation?.get(isoWeekday.toString())?.coerceIn(1, 7) ?: isoWeekday
+                dataset.cycle[mappedCycle.toString()].orEmpty()
+            }
             for (meal in meals) {
                 val hits = (meal.items + meal.extras).filter { it.lowercase(Locale.ENGLISH).contains(needle) }
                 if (hits.isNotEmpty()) {
                     matches += MessDishMatch(
-                        cycleDay = cycleDay,
+                        cycleDay = isoWeekday,
                         weekdayName = dayName,
                         mealName = meal.meal,
                         timeWindow = meal.timeWindow,

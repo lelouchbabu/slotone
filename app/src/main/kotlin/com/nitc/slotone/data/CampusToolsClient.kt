@@ -43,6 +43,21 @@ class CampusApiException(
     override val message: String,
 ) : Exception(message)
 
+data class CampusToolPreferences(
+    val activeTool: String = "BUS",
+    val busStop: String = DEFAULT_BUS_STOP,
+    val messCode: String = DEFAULT_MESS_CODE,
+    val craveboxId: String = DEFAULT_CRAVEBOX_ID,
+    val laundryLocation: String = DEFAULT_LAUNDRY_LOCATION,
+) {
+    companion object {
+        const val DEFAULT_BUS_STOP = "Mega Boys Hostel"
+        const val DEFAULT_MESS_CODE = "MBH2-1"
+        const val DEFAULT_CRAVEBOX_ID = "mbh2"
+        const val DEFAULT_LAUNDRY_LOCATION = "all"
+    }
+}
+
 /**
  * Loads bundled offline NITC campus datasets (Bus, Mess, Cravebox machines) and fetches live
  * campus data directly from the RecVerse services with zero user setup.
@@ -95,6 +110,66 @@ class CampusToolsRepository(private val appContext: Context) {
 
     fun saveMachinePin(id: String, pin: String) {
         prefs.edit().putString("machine_pin_$id", pin).apply()
+    }
+
+    fun loadPreferences(): CampusToolPreferences = CampusToolPreferences(
+        activeTool = prefs.getString(KEY_PREF_TOOL, "BUS") ?: "BUS",
+        busStop = prefs.getString(KEY_PREF_BUS_STOP, CampusToolPreferences.DEFAULT_BUS_STOP)
+            ?: CampusToolPreferences.DEFAULT_BUS_STOP,
+        messCode = prefs.getString(KEY_PREF_MESS_CODE, CampusToolPreferences.DEFAULT_MESS_CODE)
+            ?: CampusToolPreferences.DEFAULT_MESS_CODE,
+        craveboxId = prefs.getString(KEY_PREF_CRAVEBOX_ID, CampusToolPreferences.DEFAULT_CRAVEBOX_ID)
+            ?: CampusToolPreferences.DEFAULT_CRAVEBOX_ID,
+        laundryLocation = prefs.getString(KEY_PREF_LAUNDRY_LOC, CampusToolPreferences.DEFAULT_LAUNDRY_LOCATION)
+            ?: CampusToolPreferences.DEFAULT_LAUNDRY_LOCATION,
+    )
+
+    fun saveActiveTool(toolName: String) {
+        prefs.edit().putString(KEY_PREF_TOOL, toolName).apply()
+    }
+
+    fun saveBusStop(stop: String) {
+        prefs.edit().putString(KEY_PREF_BUS_STOP, stop).apply()
+    }
+
+    fun saveMessCode(code: String) {
+        prefs.edit().putString(KEY_PREF_MESS_CODE, code).apply()
+    }
+
+    fun saveCraveboxId(machineId: String) {
+        prefs.edit().putString(KEY_PREF_CRAVEBOX_ID, machineId).apply()
+    }
+
+    fun saveLaundryLocation(location: String) {
+        prefs.edit().putString(KEY_PREF_LAUNDRY_LOC, location).apply()
+    }
+
+    fun migratePreferencesIfUnset(
+        busStop: String,
+        messCode: String,
+        craveboxId: String,
+        laundryLocation: String,
+    ): CampusToolPreferences {
+        val editor = prefs.edit()
+        var changed = false
+        if (!prefs.contains(KEY_PREF_BUS_STOP) && busStop.isNotBlank()) {
+            editor.putString(KEY_PREF_BUS_STOP, busStop)
+            changed = true
+        }
+        if (!prefs.contains(KEY_PREF_MESS_CODE) && messCode.isNotBlank()) {
+            editor.putString(KEY_PREF_MESS_CODE, messCode)
+            changed = true
+        }
+        if (!prefs.contains(KEY_PREF_CRAVEBOX_ID) && craveboxId.isNotBlank()) {
+            editor.putString(KEY_PREF_CRAVEBOX_ID, craveboxId)
+            changed = true
+        }
+        if (!prefs.contains(KEY_PREF_LAUNDRY_LOC) && laundryLocation.isNotBlank()) {
+            editor.putString(KEY_PREF_LAUNDRY_LOC, laundryLocation)
+            changed = true
+        }
+        if (changed) editor.apply()
+        return loadPreferences()
     }
 
     // Upgrade from 2.8.0 without retaining any old storefront credentials.
@@ -340,6 +415,11 @@ class CampusToolsRepository(private val appContext: Context) {
     companion object {
         private const val STOCK_CACHE = "cravebox_stock_v1"
         private const val KEY_LAUNDRY_TIMER = "laundry_timer_v1"
+        private const val KEY_PREF_TOOL = "pref_active_tool_v1"
+        private const val KEY_PREF_BUS_STOP = "pref_bus_stop_v1"
+        private const val KEY_PREF_MESS_CODE = "pref_mess_code_v1"
+        private const val KEY_PREF_CRAVEBOX_ID = "pref_cravebox_id_v1"
+        private const val KEY_PREF_LAUNDRY_LOC = "pref_laundry_location_v1"
         private const val KEY_CRAVEBOX_ID_TOKEN = "cravebox_id_token"
         private const val KEY_CRAVEBOX_APPCHECK_TOKEN = "cravebox_appcheck_token"
         private const val KEY_CRAVEBOX_TOKENS_SAVED_AT = "cravebox_tokens_saved_at"

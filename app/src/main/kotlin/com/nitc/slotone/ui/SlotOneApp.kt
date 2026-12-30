@@ -94,6 +94,12 @@ fun SlotOneApp(
 
     LaunchedEffect(uiState.loaded, uiState.settings.campusApiBaseUrl) {
         if (uiState.loaded) {
+            toolsViewModel.syncLegacyPreferences(
+                busStop = uiState.settings.preferredBusStop,
+                messCode = uiState.settings.preferredMessCode,
+                craveboxId = uiState.settings.preferredCraveboxId,
+                laundryLocation = uiState.settings.preferredLaundryLocation,
+            )
             toolsViewModel.onApiBaseUrlChanged(
                 baseUrl = uiState.settings.campusApiBaseUrl,
             )
@@ -255,21 +261,15 @@ fun SlotOneApp(
 
                     NavTab.TOOLS -> ToolsScreen(
                         state = toolsState,
-                        preferredBusStop = uiState.settings.preferredBusStop,
-                        preferredMessCode = uiState.settings.preferredMessCode,
-                        preferredCraveboxId = uiState.settings.preferredCraveboxId,
-                        preferredLaundryLocation = uiState.settings.preferredLaundryLocation,
+                        preferredBusStop = toolsState.selectedBusStop,
+                        preferredMessCode = toolsState.selectedMessCode,
+                        preferredCraveboxId = toolsState.selectedCraveboxId,
+                        preferredLaundryLocation = toolsState.selectedLaundryLocation,
                         onSelectTool = toolsViewModel::selectTool,
-                        onSelectBusStop = { stop ->
-                            viewModel.updateSettings { it.copy(preferredBusStop = stop) }
-                        },
+                        onSelectBusStop = toolsViewModel::selectBusStop,
                         onOpenMessPicker = { messPickerOpen = true },
-                        onSelectCraveboxMachine = { machineId ->
-                            viewModel.updateSettings { it.copy(preferredCraveboxId = machineId) }
-                        },
-                        onSelectLaundryLocation = { loc ->
-                            viewModel.updateSettings { it.copy(preferredLaundryLocation = loc) }
-                        },
+                        onSelectCraveboxMachine = toolsViewModel::selectCraveboxMachine,
+                        onSelectLaundryLocation = toolsViewModel::selectLaundryLocation,
                         onRefreshLaundry = {
                             toolsViewModel.refreshLaundry(uiState.settings.campusApiBaseUrl, fresh = true)
                         },
@@ -277,6 +277,7 @@ fun SlotOneApp(
                             toolsViewModel.startLaundryTimer(label, mins)
                             viewModel.showToast("Timer started", "$label · ${mins}m countdown active.", ToastTone.SUCCESS)
                         },
+                        onExtendLaundryTimer = { toolsViewModel.extendLaundryTimer(5) },
                         onClearLaundryTimer = toolsViewModel::clearLaundryTimer,
                         onWatchStock = toolsViewModel::watchStock,
                         onUpdateMachinePin = toolsViewModel::updateMachinePin,
@@ -452,11 +453,11 @@ fun SlotOneApp(
 
     if (messPickerOpen) {
         MessPickerSheet(
-            messCodes = toolsState.messDataset.messCodes,
-            selectedCode = uiState.settings.preferredMessCode,
+            dataset = toolsState.messDataset,
+            selectedCode = toolsState.selectedMessCode,
             caterers = toolsState.messCaterers,
             onSelect = { code ->
-                viewModel.updateSettings { it.copy(preferredMessCode = code) }
+                toolsViewModel.selectMessCode(code)
             },
             onDismiss = { messPickerOpen = false },
         )
