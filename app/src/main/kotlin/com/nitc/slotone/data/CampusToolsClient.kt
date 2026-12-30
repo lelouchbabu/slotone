@@ -1,13 +1,16 @@
 package com.nitc.slotone.data
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import com.nitc.slotone.engine.CraveboxStock
+import com.nitc.slotone.model.CraveboxMachine
+import com.nitc.slotone.engine.CampusToolsEngine
 import com.nitc.slotone.model.BusDataset
 import com.nitc.slotone.model.CampusApiErrorEnvelope
 import com.nitc.slotone.model.CampusHealthResponse
 import com.nitc.slotone.model.CraveboxInventoryResponse
-import com.nitc.slotone.model.CraveboxItem
 import com.nitc.slotone.model.CraveboxMachineDataset
-import com.nitc.slotone.model.CraveboxMachinesResponse
 import com.nitc.slotone.model.LaundryStatusResponse
 import com.nitc.slotone.model.LaundryStore
 import com.nitc.slotone.model.LaundryTimerState
@@ -33,8 +36,6 @@ import kotlinx.serialization.json.intOrNull
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
-import java.time.Instant
-import kotlin.math.roundToInt
 
 class CampusApiException(
     val statusCode: Int,
@@ -44,7 +45,7 @@ class CampusApiException(
 
 /**
  * Loads bundled offline NITC campus datasets (Bus, Mess, Cravebox machines) and fetches live
- * campus data directly from the public RecVerse / Vendekin backends with zero user setup.
+ * campus data directly from the RecVerse services with zero user setup.
  *
  * A previously configured `slotone-campus-api` server still works as an optional override when
  * [normalizeBaseUrl] returns a non-blank URL.
@@ -73,7 +74,11 @@ class CampusToolsRepository(private val appContext: Context) {
 
     suspend fun loadBundledCraveboxMachines(): CraveboxMachineDataset = withContext(Dispatchers.IO) {
         val raw = appContext.assets.open("campus/cravebox-machines.json").bufferedReader().use { it.readText() }
-        json.decodeFromString<CraveboxMachineDataset>(raw)
+        val data = json.decodeFromString<CraveboxMachineDataset>(raw)
+        data.copy(machines = data.machines.map { machine ->
+            val pin = prefs.getString("machine_pin_${machine.id}", null)
+            if (CampusToolsEngine.machineUrl(pin) != null) machine.copy(vpin = pin) else machine
+        })
     }
 
     fun loadLaundryTimer(): LaundryTimerState? {
@@ -88,21 +93,11 @@ class CampusToolsRepository(private val appContext: Context) {
         }.apply()
     }
 
-    fun hasCraveboxTokens(): Boolean =
-        !prefs.getString(KEY_CRAVEBOX_ID_TOKEN, null).isNullOrBlank() &&
-            !prefs.getString(KEY_CRAVEBOX_APPCHECK_TOKEN, null).isNullOrBlank()
-
-    fun saveCraveboxTokens(idToken: String, appCheckToken: String) {
-        val bearer = stripBearer(idToken)
-        val appCheck = stripBearer(appCheckToken)
-        if (bearer.isBlank() || appCheck.isBlank()) return
-        prefs.edit()
-            .putString(KEY_CRAVEBOX_ID_TOKEN, bearer)
-            .putString(KEY_CRAVEBOX_APPCHECK_TOKEN, appCheck)
-            .putLong(KEY_CRAVEBOX_TOKENS_SAVED_AT, System.currentTimeMillis())
-            .apply()
+    fun saveMachinePin(id: String, pin: String) {
+        prefs.edit().putString("machine_pin_$id", pin).apply()
     }
 
+    // Upgrade from 2.8.0 without retaining any old storefront credentials.
     fun clearCraveboxTokens() {
         prefs.edit()
             .remove(KEY_CRAVEBOX_ID_TOKEN)
@@ -143,28 +138,49 @@ class CampusToolsRepository(private val appContext: Context) {
             directFetchLaundryStatus(fresh)
         }
 
-    suspend fun fetchCraveboxMachines(baseUrl: String): Result<CraveboxMachinesResponse> =
-        if (normalizeBaseUrl(baseUrl) != null) {
-            getJson(baseUrl, "/api/cravebox/machines")
-        } else {
-            runCatching { CraveboxMachinesResponse(loadBundledCraveboxMachines().machines) }
-        }
+    private val bundledStock by lazy {
+        val raw = appContext.assets.open("campus/cravebox-stock.json").bufferedReader().use { it.readText() }
+        json.decodeFromString<Map<String, CraveboxInventoryResponse>>(raw)
+            .filter { (pin, stock) -> stock.machine.vpin == pin && CampusToolsEngine.machineUrl(pin) != null }
+    }
 
-    suspend fun fetchCraveboxInventory(
-        baseUrl: String,
-        machineId: String,
-        fresh: Boolean = false,
-    ): Result<CraveboxInventoryResponse> {
-        if (normalizeBaseUrl(baseUrl) != null) {
-            val encoded = URLEncoder.encode(machineId, "UTF-8")
-            val path = if (fresh) {
-                "/api/cravebox/machines/$encoded/inventory?fresh=true"
-            } else {
-                "/api/cravebox/machines/$encoded/inventory"
-            }
-            return getJson(baseUrl, path)
+    private val productCatalog by lazy {
+        bundledStock.values.flatMap { it.items }.sortedBy { it.thumbnailAsset != null }.associateBy { it.name.lowercase() }
+    }
+
+    suspend fun loadStockSnapshots(): Map<String, CraveboxInventoryResponse> = withContext(Dispatchers.IO) {
+        val saved = runCatching {
+            json.decodeFromString<Map<String, CraveboxInventoryResponse>>(prefs.getString(STOCK_CACHE, null) ?: "{}")
+        }.getOrDefault(emptyMap())
+        val result = bundledStock.toMutableMap()
+        for ((pin, stock) in saved) {
+            val time = runCatching { java.time.Instant.parse(stock.fetchedAt) }.getOrNull() ?: continue
+            if (stock.machine.vpin != pin || CampusToolsEngine.machineUrl(pin) == null ||
+                time.isAfter(java.time.Instant.now().plusSeconds(300)) || stock.items.isEmpty() ||
+                stock.items.size != stock.totalItems || stock.items.distinctBy { it.id }.size != stock.totalItems
+            ) continue
+            val bundled = result[pin]
+            if (bundled != null && !time.isAfter(java.time.Instant.parse(bundled.fetchedAt))) continue
+            result[pin] = stock.copy(items = stock.items.map {
+                it.copy(thumbnailAsset = productCatalog[it.name.lowercase()]?.thumbnailAsset)
+            })
         }
-        return directFetchCraveboxInventory(machineId)
+        result
+    }
+
+    suspend fun refreshStock(machine: CraveboxMachine): CraveboxInventoryResponse? {
+        val pin = machine.vpin ?: return null
+        val network = appContext.getSystemService(ConnectivityManager::class.java)
+        if (network.getNetworkCapabilities(network.activeNetwork)
+                ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) != true) return null
+        val menu = CraveboxStorefront.menu(appContext, pin) ?: return null
+        return withContext(Dispatchers.Default) { CraveboxStock.parse(machine, menu, productCatalog) }
+    }
+
+    suspend fun cacheStock(stock: Map<String, CraveboxInventoryResponse>) = withContext(Dispatchers.IO) {
+        val updated = stock.values.filter { it != bundledStock[it.machine.vpin] }
+            .sortedByDescending { it.fetchedAt }.take(16).associateBy { it.machine.vpin.orEmpty() }
+        prefs.edit().putString(STOCK_CACHE, json.encodeToString(updated)).apply()
     }
 
     // -----------------------------------------------------------------------
@@ -254,216 +270,6 @@ class CampusToolsRepository(private val appContext: Context) {
         }
 
     // -----------------------------------------------------------------------
-    // Direct Vendekin Firestore calls (tokens captured from the official WebView)
-    // -----------------------------------------------------------------------
-
-    private suspend fun directFetchCraveboxInventory(machineId: String): Result<CraveboxInventoryResponse> =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val machine = loadBundledCraveboxMachines().machines
-                    .firstOrNull { it.id.equals(machineId, ignoreCase = true) }
-                    ?: throw CampusApiException(404, "UNKNOWN_MACHINE", "Unknown Cravebox machine: $machineId")
-                val vpin = machine.vpin?.takeIf { it.isNotBlank() }
-                    ?: throw CampusApiException(
-                        503,
-                        "CRAVEBOX_VPIN_MISSING",
-                        "No Vendekin V-Pin is configured for ${machine.name} yet.",
-                    )
-                val idToken = prefs.getString(KEY_CRAVEBOX_ID_TOKEN, null).orEmpty()
-                val appCheckToken = prefs.getString(KEY_CRAVEBOX_APPCHECK_TOKEN, null).orEmpty()
-                if (idToken.isBlank() || appCheckToken.isBlank()) {
-                    throw CampusApiException(
-                        503,
-                        "CRAVEBOX_AUTH_REQUIRED",
-                        "Open Vendekin once to load live Cravebox stock.",
-                    )
-                }
-
-                val headers = mapOf(
-                    "Authorization" to "Bearer $idToken",
-                    "X-Firebase-AppCheck" to appCheckToken,
-                )
-                val base = "$FIRESTORE_BASE_URL/qrcodes/${URLEncoder.encode(vpin, "UTF-8")}"
-                val keyParam = "key=${encodeQuery(VENDEKIN_WEB_API_KEY)}"
-
-                val parent = try {
-                    requestJson("$base?$keyParam", headers)
-                } catch (err: CampusApiException) {
-                    if (err.statusCode == 401 || err.statusCode == 403) throw mapFirestoreAuthError(err)
-                    null
-                }
-                var firstError: Throwable? = null
-                val coils = try {
-                    requestJson("$base/coils?$keyParam&pageSize=300", headers)
-                } catch (err: CampusApiException) {
-                    if (err.statusCode == 401 || err.statusCode == 403) throw mapFirestoreAuthError(err)
-                    firstError = err
-                    null
-                }
-                val compartments = try {
-                    requestJson("$base/compartments?$keyParam&pageSize=300", headers)
-                } catch (err: CampusApiException) {
-                    if (err.statusCode == 401 || err.statusCode == 403) throw mapFirestoreAuthError(err)
-                    if (firstError == null) firstError = err
-                    null
-                }
-                if (parent == null && coils == null && compartments == null) {
-                    throw firstError ?: CampusApiException(502, "UPSTREAM_ERROR", "Could not reach Vendekin.")
-                }
-
-                val coilDocs = firestoreDocuments(coils)
-                val compartmentDocs = firestoreDocuments(compartments)
-                var products = coilDocs.mapNotNull(::mapCraveboxProduct)
-                if (products.isEmpty()) products = compartmentDocs.mapNotNull(::mapCraveboxProduct)
-                products = mergeCraveboxProducts(products)
-                    .sortedWith(
-                        compareBy<CraveboxItem> { it.category.lowercase() }
-                            .thenByDescending { it.left ?: 0 }
-                            .thenBy { it.name.lowercase() },
-                    )
-
-                val parentFields = ((parent as? JsonObject)?.get("fields") as? JsonObject)
-                    ?.let(::decodeFirestoreFields)
-                    .orEmpty()
-                val vendekinName = (parentFields["name"]
-                    ?: parentFields["machineName"]
-                    ?: parentFields["machine_name"]) as? String
-
-                CraveboxInventoryResponse(
-                    machine = machine,
-                    fetchedAt = Instant.now().toString(),
-                    totalItems = products.size,
-                    inStockCount = products.count { it.inStock },
-                    categories = products.map { it.category }.distinct().sorted(),
-                    items = products,
-                    vendekinName = vendekinName,
-                    cached = false,
-                    stale = false,
-                )
-            }
-        }
-
-    private fun mapFirestoreAuthError(err: CampusApiException): CampusApiException = when (err.statusCode) {
-        401 -> CampusApiException(
-            401,
-            "CRAVEBOX_TOKEN_EXPIRED",
-            "Vendekin session expired. Open Vendekin again to refresh live stock access.",
-        )
-        else -> CampusApiException(
-            403,
-            "CRAVEBOX_ACCESS_DENIED",
-            "Vendekin denied live stock access. Open Vendekin again to refresh.",
-        )
-    }
-
-    private fun firestoreDocuments(element: JsonElement?): List<JsonObject> {
-        val obj = element as? JsonObject ?: return emptyList()
-        val docs = obj["documents"] as? JsonArray ?: return emptyList()
-        return docs.mapNotNull { it as? JsonObject }
-    }
-
-    private fun decodeFirestoreValue(element: JsonElement?): Any? {
-        if (element == null || element is JsonNull) return null
-        val obj = element as? JsonObject ?: return null
-        (obj["stringValue"] as? JsonPrimitive)?.let { return it.content }
-        (obj["integerValue"] as? JsonPrimitive)?.let { return it.content.toLongOrNull()?.toDouble() ?: it.doubleOrNull }
-        (obj["doubleValue"] as? JsonPrimitive)?.let { return it.doubleOrNull }
-        (obj["booleanValue"] as? JsonPrimitive)?.let { return it.booleanOrNull }
-        if (obj.containsKey("nullValue")) return null
-        (obj["timestampValue"] as? JsonPrimitive)?.let { return it.content }
-        (obj["referenceValue"] as? JsonPrimitive)?.let { return it.content }
-        (obj["bytesValue"] as? JsonPrimitive)?.let { return it.content }
-        obj["arrayValue"]?.let { array ->
-            val values = ((array as? JsonObject)?.get("values") as? JsonArray).orEmpty()
-            return values.map(::decodeFirestoreValue)
-        }
-        obj["mapValue"]?.let { map ->
-            val fields = (map as? JsonObject)?.get("fields") as? JsonObject
-            return fields?.let(::decodeFirestoreFields).orEmpty()
-        }
-        return null
-    }
-
-    private fun decodeFirestoreFields(fields: JsonObject): Map<String, Any?> {
-        val out = LinkedHashMap<String, Any?>()
-        for ((key, value) in fields) out[key] = decodeFirestoreValue(value)
-        return out
-    }
-
-    private fun pickField(obj: Map<String, Any?>, aliases: List<String>, depth: Int = 0): Any? {
-        if (depth > 2) return null
-        for (alias in aliases) {
-            val value = obj[alias]
-            if (value != null && value != "") return value
-        }
-        for (nestedKey in NESTED_PRODUCT_KEYS) {
-            @Suppress("UNCHECKED_CAST")
-            val nested = obj[nestedKey] as? Map<String, Any?> ?: continue
-            val found = pickField(nested, aliases, depth + 1)
-            if (found != null) return found
-        }
-        return null
-    }
-
-    private fun toNumber(value: Any?): Double? = when (value) {
-        is Number -> value.toDouble().takeIf { it.isFinite() }
-        is String -> value.replace(Regex("[^0-9.\\-]"), "").toDoubleOrNull()?.takeIf { it.isFinite() }
-        else -> null
-    }
-
-    private fun toPrice(value: Any?): Double? =
-        toNumber(value)?.let { (it * 100.0).roundToInt() / 100.0 }
-
-    private fun mapCraveboxProduct(doc: JsonObject): CraveboxItem? {
-        val fields = (doc["fields"] as? JsonObject)?.let(::decodeFirestoreFields) ?: return null
-        val name = pickField(fields, NAME_ALIASES)
-        if (name !is String || name.isBlank()) return null
-        val price = toPrice(pickField(fields, PRICE_ALIASES)) ?: 0.0
-        val leftValue = toNumber(pickField(fields, LEFT_ALIASES))
-        val clippedLeft = leftValue?.coerceAtLeast(0.0)?.roundToInt()
-        val category = (pickField(fields, CATEGORY_ALIASES) as? String)?.trim().orEmpty()
-        val imageUrl = (pickField(fields, IMAGE_ALIASES) as? String)?.takeIf { it.isNotBlank() }
-        val productCode = pickField(fields, CODE_ALIASES)?.toString()?.takeIf { it.isNotBlank() }
-        val docName = doc.stringOrNull("name").orEmpty()
-        val docId = docName.substringAfterLast('/').ifBlank { docName }
-        return CraveboxItem(
-            id = docId,
-            name = name.trim(),
-            category = category.ifBlank { "Uncategorised" },
-            price = price,
-            left = clippedLeft,
-            inStock = clippedLeft?.let { it > 0 } ?: true,
-            imageUrl = imageUrl,
-            productCode = productCode,
-        )
-    }
-
-    private fun mergeCraveboxProducts(products: List<CraveboxItem>): List<CraveboxItem> {
-        val byKey = LinkedHashMap<String, CraveboxItem>()
-        for (product in products) {
-            val key = "${product.name.lowercase()}::${product.price}"
-            val existing = byKey[key]
-            if (existing == null) {
-                byKey[key] = product
-                continue
-            }
-            val left = if (existing.left == null && product.left == null) {
-                null
-            } else {
-                (existing.left ?: 0) + (product.left ?: 0)
-            }
-            byKey[key] = existing.copy(
-                id = "${existing.id},${product.id}",
-                left = left,
-                inStock = left?.let { it > 0 } ?: true,
-                category = if (existing.category == "Uncategorised") product.category else existing.category,
-                imageUrl = existing.imageUrl ?: product.imageUrl,
-            )
-        }
-        return byKey.values.toList()
-    }
-
-    // -----------------------------------------------------------------------
     // HTTP helpers
     // -----------------------------------------------------------------------
 
@@ -532,6 +338,7 @@ class CampusToolsRepository(private val appContext: Context) {
         (this[key] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.booleanOrNull
 
     companion object {
+        private const val STOCK_CACHE = "cravebox_stock_v1"
         private const val KEY_LAUNDRY_TIMER = "laundry_timer_v1"
         private const val KEY_CRAVEBOX_ID_TOKEN = "cravebox_id_token"
         private const val KEY_CRAVEBOX_APPCHECK_TOKEN = "cravebox_appcheck_token"
@@ -539,40 +346,6 @@ class CampusToolsRepository(private val appContext: Context) {
 
         const val RECVERSE_BASE_URL = "https://recverse.ibinujaleel.dev"
         const val RECVERSE_PUBLISHABLE_KEY = "sb_publishable_ECrMAbJDhekxUc5nKa_OiQ_jhYNRptU"
-        const val VENDEKIN_WEB_API_KEY = "AIzaSyBWIWqX7awHz04K28K91e9mp2jTN3IDzzU"
-        private const val FIRESTORE_BASE_URL =
-            "https://firestore.googleapis.com/v1/projects/vendekinproduction/databases/(default)/documents"
-
-        private val NAME_ALIASES = listOf(
-            "name", "productName", "product_name", "itemName", "item_name", "title",
-            "product", "displayName", "display_name",
-        )
-        private val CATEGORY_ALIASES = listOf(
-            "category", "categoryName", "category_name", "productCategory", "product_category",
-            "subCategory", "sub_category", "type",
-        )
-        private val PRICE_ALIASES = listOf(
-            "price", "sellingPrice", "selling_price", "salePrice", "sale_price",
-            "productPrice", "product_price", "unitPrice", "unit_price", "mrp", "MRP",
-            "amount", "cost", "rate",
-        )
-        private val LEFT_ALIASES = listOf(
-            "left", "stock", "stockLeft", "stock_left", "quantity", "qty",
-            "availableStock", "available_stock", "availableQuantity", "available_quantity",
-            "remainingStock", "remaining_stock", "remaining", "currentStock", "current_stock",
-            "count", "unitsLeft", "units_left",
-        )
-        private val IMAGE_ALIASES = listOf(
-            "imageUrl", "image_url", "image", "img", "photo", "productImage",
-            "product_image", "thumbnail",
-        )
-        private val CODE_ALIASES = listOf(
-            "productCode", "product_code", "sku", "code", "productId", "product_id",
-        )
-        private val NESTED_PRODUCT_KEYS = listOf(
-            "product", "productDetails", "product_details", "item", "details",
-        )
-
         fun normalizeLaundry(raw: LaundryStatusResponse): LaundryStatusResponse {
             val summary = raw.summary
             val washersBusy = (summary.washersTotal - summary.washersFree).coerceAtLeast(0)
@@ -590,8 +363,6 @@ class CampusToolsRepository(private val appContext: Context) {
                     dryersBusyness = busynessLevel(summary.dryersFree, summary.dryersTotal),
                 ),
                 locations = locations,
-                cached = false,
-                stale = false,
             )
         }
 
@@ -620,15 +391,6 @@ class CampusToolsRepository(private val appContext: Context) {
                 val parsed = URL(withScheme)
                 if (parsed.host.isNullOrBlank()) null else withScheme
             }.getOrNull()
-        }
-
-        private fun stripBearer(value: String): String {
-            val trimmed = value.trim()
-            return if (trimmed.startsWith("Bearer ", ignoreCase = true)) {
-                trimmed.substring(7).trim()
-            } else {
-                trimmed
-            }
         }
     }
 }

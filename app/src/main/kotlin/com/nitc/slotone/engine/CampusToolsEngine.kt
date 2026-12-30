@@ -20,6 +20,17 @@ import java.util.Locale
  */
 object CampusToolsEngine {
 
+    fun machineUrl(pin: String?): String? {
+        if (pin == null || pin.length != 6 || pin.any { it !in '0'..'9' }) return null
+        return "https://vendek.in/?qrcode=$pin"
+    }
+
+    fun serviceDate(today: LocalDate, hasDepartures: Boolean): LocalDate {
+        var day = if (hasDepartures) today else today.plusDays(1)
+        while (isWeekend(day)) day = day.plusDays(1)
+        return day
+    }
+
     private val STOP_SHORT_LABELS = mapOf(
         "Mega Boys Hostel" to "MBH",
         "East Campus" to "East",

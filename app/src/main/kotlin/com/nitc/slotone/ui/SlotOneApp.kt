@@ -26,7 +26,6 @@ import com.nitc.slotone.data.LinkStatus
 import com.nitc.slotone.data.NitcAcademicCalendar
 import com.nitc.slotone.engine.TaskTimes
 import com.nitc.slotone.model.AcademicDayInfo
-import com.nitc.slotone.model.CraveboxMachine
 import com.nitc.slotone.model.FriendProfile
 import com.nitc.slotone.model.PeriodId
 import com.nitc.slotone.model.ResolvedClassSession
@@ -46,7 +45,6 @@ import com.nitc.slotone.ui.sheets.ExtraClassSheet
 import com.nitc.slotone.ui.sheets.FriendTimetableSheet
 import com.nitc.slotone.ui.sheets.MessPickerSheet
 import com.nitc.slotone.ui.sheets.MyQrShareSheet
-import com.nitc.slotone.ui.sheets.OfficialVendekinDialog
 import com.nitc.slotone.ui.sheets.SettingsSheet
 import com.nitc.slotone.ui.sheets.SubjectEditorSheet
 import com.nitc.slotone.ui.theme.SlotOneColors
@@ -93,13 +91,11 @@ fun SlotOneApp(
     var selectedFriend by remember { mutableStateOf<FriendProfile?>(null) }
     var updateSheetOpen by remember { mutableStateOf(false) }
     var messPickerOpen by remember { mutableStateOf(false) }
-    var vendekinMachine by remember { mutableStateOf<CraveboxMachine?>(null) }
 
-    LaunchedEffect(uiState.loaded, uiState.settings.campusApiBaseUrl, uiState.settings.preferredCraveboxId) {
+    LaunchedEffect(uiState.loaded, uiState.settings.campusApiBaseUrl) {
         if (uiState.loaded) {
             toolsViewModel.onApiBaseUrlChanged(
                 baseUrl = uiState.settings.campusApiBaseUrl,
-                selectedCraveboxId = uiState.settings.preferredCraveboxId,
             )
         }
     }
@@ -270,11 +266,6 @@ fun SlotOneApp(
                         onOpenMessPicker = { messPickerOpen = true },
                         onSelectCraveboxMachine = { machineId ->
                             viewModel.updateSettings { it.copy(preferredCraveboxId = machineId) }
-                            toolsViewModel.refreshCraveboxInventory(
-                                baseUrl = uiState.settings.campusApiBaseUrl,
-                                machineId = machineId,
-                                fresh = false,
-                            )
                         },
                         onSelectLaundryLocation = { loc ->
                             viewModel.updateSettings { it.copy(preferredLaundryLocation = loc) }
@@ -282,19 +273,13 @@ fun SlotOneApp(
                         onRefreshLaundry = {
                             toolsViewModel.refreshLaundry(uiState.settings.campusApiBaseUrl, fresh = true)
                         },
-                        onRefreshCravebox = { machineId ->
-                            toolsViewModel.refreshCraveboxInventory(
-                                baseUrl = uiState.settings.campusApiBaseUrl,
-                                machineId = machineId,
-                                fresh = true,
-                            )
-                        },
                         onStartLaundryTimer = { label, mins ->
                             toolsViewModel.startLaundryTimer(label, mins)
                             viewModel.showToast("Timer started", "$label · ${mins}m countdown active.", ToastTone.SUCCESS)
                         },
                         onClearLaundryTimer = toolsViewModel::clearLaundryTimer,
-                        onOpenVendekin = { vendekinMachine = it },
+                        onWatchStock = toolsViewModel::watchStock,
+                        onUpdateMachinePin = toolsViewModel::updateMachinePin,
                         onCopiedVpin = { vpin ->
                             viewModel.showToast("V-Pin Copied", "Machine code $vpin copied to clipboard.", ToastTone.SUCCESS)
                         },
@@ -474,19 +459,6 @@ fun SlotOneApp(
                 viewModel.updateSettings { it.copy(preferredMessCode = code) }
             },
             onDismiss = { messPickerOpen = false },
-        )
-    }
-
-    vendekinMachine?.let { machine ->
-        OfficialVendekinDialog(
-            machine = machine,
-            onCopiedVpin = { vpin ->
-                viewModel.showToast("V-Pin Copied", "Machine code $vpin copied to clipboard.", ToastTone.SUCCESS)
-            },
-            onTokensCaptured = { idToken, appCheckToken ->
-                toolsViewModel.onCraveboxTokensCaptured(idToken, appCheckToken)
-            },
-            onDismiss = { vendekinMachine = null },
         )
     }
 }

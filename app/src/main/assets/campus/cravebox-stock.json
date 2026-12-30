@@ -1,0 +1,2590 @@
+{
+  "124003": {
+    "machine": {
+      "id": "a-hostel",
+      "name": "A Hostel",
+      "label": "A Hostel",
+      "location": "A Hostel",
+      "vpin": "124003"
+    },
+    "fetchedAt": "2026-12-30T13:38:56.182Z",
+    "totalItems": 45,
+    "inStockCount": 45,
+    "categories": [
+      "Drinks",
+      "Snacks"
+    ],
+    "items": [
+      {
+        "id": "3",
+        "name": "Wholy Fudgy Cakes Red Velvet",
+        "category": "Snacks",
+        "left": 15,
+        "price": 35,
+        "inStock": true,
+        "thumbnailAsset": "fb9e6cd13ecadf49.png"
+      },
+      {
+        "id": "8",
+        "name": "Wholy Fudgy Cake Mocha Chocolate",
+        "category": "Snacks",
+        "left": 14,
+        "price": 35,
+        "inStock": true,
+        "thumbnailAsset": "54ef9adc9d56b442.png"
+      },
+      {
+        "id": "13",
+        "name": "Wholy Belgian",
+        "category": "Snacks",
+        "left": 14,
+        "price": 35,
+        "inStock": true,
+        "thumbnailAsset": "52dcd7d62964a70b.png"
+      },
+      {
+        "id": "18",
+        "name": "Yumms Red Velvet Cake",
+        "category": "Snacks",
+        "left": 13,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "3f400037eeeeede8.png"
+      },
+      {
+        "id": "23",
+        "name": "Wholy Fudgy Cake Hazelnut Chococlate",
+        "category": "Snacks",
+        "left": 13,
+        "price": 35,
+        "inStock": true,
+        "thumbnailAsset": "c19618ad56e2614d.png"
+      },
+      {
+        "id": "28",
+        "name": "Galaxy Cookie Crumble",
+        "category": "Snacks",
+        "left": 11,
+        "price": 100,
+        "inStock": true,
+        "thumbnailAsset": "081ad6f956ecae74.png"
+      },
+      {
+        "id": "33",
+        "name": "Yumms Ghee Cake",
+        "category": "Snacks",
+        "left": 10,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "bbfc82841d7a1246.png"
+      },
+      {
+        "id": "38",
+        "name": "Tofiluk",
+        "category": "Snacks",
+        "left": 10,
+        "price": 25,
+        "inStock": true,
+        "thumbnailAsset": "0097f4d796a520f2.png"
+      },
+      {
+        "id": "43",
+        "name": "Food Flex Millet Peri Peri Chips",
+        "category": "Snacks",
+        "left": 7,
+        "price": 25,
+        "inStock": true,
+        "thumbnailAsset": "405a7a7e4c51d4a3.png"
+      },
+      {
+        "id": "48",
+        "name": "Mom Salted Roasted California Almonds",
+        "category": "Snacks",
+        "left": 7,
+        "price": 35,
+        "inStock": true,
+        "thumbnailAsset": "709cd3c9a76f0b2c.png"
+      },
+      {
+        "id": "53",
+        "name": "Mom Daily Health Mix",
+        "category": "Snacks",
+        "left": 7,
+        "price": 35,
+        "inStock": true,
+        "thumbnailAsset": "9ab320695f88b82e.png"
+      },
+      {
+        "id": "58",
+        "name": "Tropicana Guava Tetra",
+        "category": "Drinks",
+        "left": 6,
+        "price": 20,
+        "inStock": true
+      },
+      {
+        "id": "63",
+        "name": "Tropicana Pineapple Tetra",
+        "category": "Drinks",
+        "left": 6,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "33cc7586e70b5734.png"
+      },
+      {
+        "id": "69",
+        "name": "Milma Mango Fruit drink 200 ml",
+        "category": "Drinks",
+        "left": 6,
+        "price": 20,
+        "inStock": true
+      },
+      {
+        "id": "74",
+        "name": "Geks Mango Juice",
+        "category": "Drinks",
+        "left": 6,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "9bf0e218d80d36d1.png"
+      },
+      {
+        "id": "79",
+        "name": "Tropicana Pomegranate Delight",
+        "category": "Drinks",
+        "left": 6,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "5ad99b13203e54e3.png"
+      },
+      {
+        "id": "84",
+        "name": "Creambell Kesar Badam Milkshake",
+        "category": "Drinks",
+        "left": 6,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "0ed4f5d88373ff31.png"
+      },
+      {
+        "id": "89",
+        "name": "Cream Bell Rose Milkshake",
+        "category": "Drinks",
+        "left": 6,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "15384a97785676dc.png"
+      },
+      {
+        "id": "94",
+        "name": "Cavins Vanilla Milkshake",
+        "category": "Drinks",
+        "left": 6,
+        "price": 45,
+        "inStock": true,
+        "thumbnailAsset": "b2cb02ec09193dbc.png"
+      },
+      {
+        "id": "99",
+        "name": "Food Flex Magic Masala",
+        "category": "Snacks",
+        "left": 6,
+        "price": 25,
+        "inStock": true,
+        "thumbnailAsset": "461a12a6d108c30e.png"
+      },
+      {
+        "id": "104",
+        "name": "Mogu Mogu Pineapple",
+        "category": "Drinks",
+        "left": 5,
+        "price": 75,
+        "inStock": true,
+        "thumbnailAsset": "f2a0220c72c7fc63.png"
+      },
+      {
+        "id": "109",
+        "name": "Geks Litchi Juice",
+        "category": "Drinks",
+        "left": 5,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "0e856616ed3181b4.png"
+      },
+      {
+        "id": "114",
+        "name": "Mogu Mogu Pink Guava",
+        "category": "Drinks",
+        "left": 5,
+        "price": 75,
+        "inStock": true
+      },
+      {
+        "id": "119",
+        "name": "Alpha 8 Kiwi",
+        "category": "Drinks",
+        "left": 5,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "b1b9965b4b873689.png"
+      },
+      {
+        "id": "124",
+        "name": "Alpha 8 MuskMelon",
+        "category": "Drinks",
+        "left": 5,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "a1b7cd81d0c06306.png"
+      },
+      {
+        "id": "129",
+        "name": "Sunfeast Mango Smoothie with Chunks",
+        "category": "Drinks",
+        "left": 5,
+        "price": 40,
+        "inStock": true,
+        "thumbnailAsset": "1f37bff56df921ae.png"
+      },
+      {
+        "id": "134",
+        "name": "Geks mosambi",
+        "category": "Drinks",
+        "left": 5,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "9bef0b21de3132c7.png"
+      },
+      {
+        "id": "139",
+        "name": "Geks anaar",
+        "category": "Drinks",
+        "left": 5,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "c6f2414e1ed993e0.png"
+      },
+      {
+        "id": "144",
+        "name": "Milma PLUS ROSE Can",
+        "category": "Drinks",
+        "left": 5,
+        "price": 38,
+        "inStock": true,
+        "thumbnailAsset": "095be2ce51540ea9.png"
+      },
+      {
+        "id": "149",
+        "name": "Milma Plus Badam Drink",
+        "category": "Drinks",
+        "left": 5,
+        "price": 38,
+        "inStock": true,
+        "thumbnailAsset": "3b9972e26cc0ee26.png"
+      },
+      {
+        "id": "154",
+        "name": "Gatorade Blue",
+        "category": "Drinks",
+        "left": 5,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "712951f40ebcbc34.png"
+      },
+      {
+        "id": "159",
+        "name": "Tropicana Mixed Magic Tetra",
+        "category": "Drinks",
+        "left": 5,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "216d0c51d38890be.png"
+      },
+      {
+        "id": "164",
+        "name": "4700BC Peri Peri Popcorn",
+        "category": "Snacks",
+        "left": 5,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "eb643d3eee926129.png"
+      },
+      {
+        "id": "169",
+        "name": "4700BC Belgian Choco Caramel Popcorn",
+        "category": "Snacks",
+        "left": 5,
+        "price": 60,
+        "inStock": true,
+        "thumbnailAsset": "55cd3a4c711607ea.png"
+      },
+      {
+        "id": "174",
+        "name": "Gatorade Green",
+        "category": "Drinks",
+        "left": 4,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "ea7d3d7b6041ceda.png"
+      },
+      {
+        "id": "179",
+        "name": "Alpha 8 Pineapple",
+        "category": "Drinks",
+        "left": 4,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "45bba26f8626fd65.png"
+      },
+      {
+        "id": "184",
+        "name": "Alpha 8 Orange",
+        "category": "Drinks",
+        "left": 4,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "ac5013f5005620cc.png"
+      },
+      {
+        "id": "189",
+        "name": "Tropicana Orange",
+        "category": "Drinks",
+        "left": 4,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "b03afec116d9af7b.png"
+      },
+      {
+        "id": "194",
+        "name": "Alpha 8 Watermelon",
+        "category": "Drinks",
+        "left": 3,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "821f4442cceda51e.png"
+      },
+      {
+        "id": "199",
+        "name": "Gatorade Orange",
+        "category": "Drinks",
+        "left": 3,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "4d5a28e9ba995193.png"
+      },
+      {
+        "id": "204",
+        "name": "Nimbooz",
+        "category": "Drinks",
+        "left": 3,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "0a14a5d513a417bb.png"
+      },
+      {
+        "id": "209",
+        "name": "Geks kiwi",
+        "category": "Drinks",
+        "left": 3,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "143d64dce7ba1981.png"
+      },
+      {
+        "id": "214",
+        "name": "FROOTI TETRA PACK",
+        "category": "Drinks",
+        "left": 2,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "7d671adea9eb79f3.png"
+      },
+      {
+        "id": "219",
+        "name": "Slice 350ml",
+        "category": "Drinks",
+        "left": 1,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "41f5883b477a7193.png"
+      },
+      {
+        "id": "224",
+        "name": "The Theatre Project Orginal Sea Salt",
+        "category": "Snacks",
+        "left": 1,
+        "price": 30,
+        "inStock": true
+      }
+    ]
+  },
+  "124005": {
+    "machine": {
+      "id": "lh-stationery",
+      "name": "LH (Stationery)",
+      "label": "LH (Stationery)",
+      "location": "Ladies Hostel (Stationery)",
+      "vpin": "124005"
+    },
+    "fetchedAt": "2026-12-30T13:39:21.951Z",
+    "totalItems": 15,
+    "inStockCount": 15,
+    "categories": [
+      "Essentials"
+    ],
+    "items": [
+      {
+        "id": "3",
+        "name": "Stayfree regular dry Cover Sanitary Pads",
+        "category": "Essentials",
+        "left": 9,
+        "price": 37,
+        "inStock": true,
+        "thumbnailAsset": "725cf3a38e516243.png"
+      },
+      {
+        "id": "8",
+        "name": "Bella classic drai",
+        "category": "Essentials",
+        "left": 5,
+        "price": 42,
+        "inStock": true,
+        "thumbnailAsset": "19b8988611188cfa.png"
+      },
+      {
+        "id": "13",
+        "name": "Amrutanjan comfy regular dry",
+        "category": "Essentials",
+        "left": 5,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "821353866b56a7a3.png"
+      },
+      {
+        "id": "18",
+        "name": "Stayfree Cottony comfort",
+        "category": "Essentials",
+        "left": 3,
+        "price": 45,
+        "inStock": true,
+        "thumbnailAsset": "19da8688a4125e7b.png"
+      },
+      {
+        "id": "23",
+        "name": "Stay free nights xxl",
+        "category": "Essentials",
+        "left": 3,
+        "price": 50,
+        "inStock": true,
+        "thumbnailAsset": "03422540502ea80c.png"
+      },
+      {
+        "id": "28",
+        "name": "I active menstrual cup L",
+        "category": "Essentials",
+        "left": 2,
+        "price": 314,
+        "inStock": true,
+        "thumbnailAsset": "16bd70e6114a0cc0.png"
+      },
+      {
+        "id": "33",
+        "name": "Whisper Choice Ultra XL",
+        "category": "Essentials",
+        "left": 2,
+        "price": 52,
+        "inStock": true,
+        "thumbnailAsset": "8972c9d20353c7bb.png"
+      },
+      {
+        "id": "38",
+        "name": "Fevi Gum 50ml",
+        "category": "Essentials",
+        "left": 2,
+        "price": 15,
+        "inStock": true,
+        "thumbnailAsset": "f84c79ff327c14e0.png"
+      },
+      {
+        "id": "43",
+        "name": "Whisper Choice Regular",
+        "category": "Essentials",
+        "left": 1,
+        "price": 40,
+        "inStock": true,
+        "thumbnailAsset": "d81a5f77f449f069.png"
+      },
+      {
+        "id": "48",
+        "name": "Comfy Snug Fit Slimfit XXL",
+        "category": "Essentials",
+        "left": 1,
+        "price": 45,
+        "inStock": true,
+        "thumbnailAsset": "ded0a29250846fbc.png"
+      },
+      {
+        "id": "53",
+        "name": "Whisper all night xxl",
+        "category": "Essentials",
+        "left": 1,
+        "price": 55,
+        "inStock": true,
+        "thumbnailAsset": "febaa57e044cdbdb.png"
+      },
+      {
+        "id": "59",
+        "name": "Listerine Cavity Fighter",
+        "category": "Essentials",
+        "left": 1,
+        "price": 85,
+        "inStock": true,
+        "thumbnailAsset": "88cf86ab415c2c6d.png"
+      },
+      {
+        "id": "64",
+        "name": "Marker black",
+        "category": "Essentials",
+        "left": 1,
+        "price": 12,
+        "inStock": true,
+        "thumbnailAsset": "eeff41c5d45f39e2.png"
+      },
+      {
+        "id": "69",
+        "name": "Fogg red",
+        "category": "Essentials",
+        "left": 1,
+        "price": 85,
+        "inStock": true,
+        "thumbnailAsset": "83d393a5a2bb51a3.png"
+      },
+      {
+        "id": "74",
+        "name": "Stayfree tampons",
+        "category": "Essentials",
+        "left": 1,
+        "price": 155,
+        "inStock": true,
+        "thumbnailAsset": "29b7875aeb5c153e.png"
+      }
+    ]
+  },
+  "124011": {
+    "machine": {
+      "id": "mlh",
+      "name": "MLH",
+      "label": "MLH",
+      "location": "MLH",
+      "vpin": "124011"
+    },
+    "fetchedAt": "2026-12-30T13:39:13.798Z",
+    "totalItems": 44,
+    "inStockCount": 44,
+    "categories": [
+      "Drinks",
+      "Snacks"
+    ],
+    "items": [
+      {
+        "id": "3",
+        "name": "Wholy Fudgy Cakes Red Velvet",
+        "category": "Snacks",
+        "left": 15,
+        "price": 35,
+        "inStock": true,
+        "thumbnailAsset": "fb9e6cd13ecadf49.png"
+      },
+      {
+        "id": "8",
+        "name": "Wholy Fudgy Cake Hazelnut Chococlate",
+        "category": "Snacks",
+        "left": 15,
+        "price": 35,
+        "inStock": true,
+        "thumbnailAsset": "c19618ad56e2614d.png"
+      },
+      {
+        "id": "13",
+        "name": "Tofiluk",
+        "category": "Snacks",
+        "left": 13,
+        "price": 25,
+        "inStock": true,
+        "thumbnailAsset": "0097f4d796a520f2.png"
+      },
+      {
+        "id": "18",
+        "name": "Wholy Fudgy Cake Belgian Chococlate",
+        "category": "Snacks",
+        "left": 12,
+        "price": 35,
+        "inStock": true,
+        "thumbnailAsset": "1a69a2f4f89630c6.png"
+      },
+      {
+        "id": "23",
+        "name": "Galaxy Cookie Crumble",
+        "category": "Snacks",
+        "left": 11,
+        "price": 100,
+        "inStock": true,
+        "thumbnailAsset": "081ad6f956ecae74.png"
+      },
+      {
+        "id": "28",
+        "name": "Yumms Red Velvet Cake",
+        "category": "Snacks",
+        "left": 11,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "3f400037eeeeede8.png"
+      },
+      {
+        "id": "33",
+        "name": "Wholy Fudgy Cake Mocha Chocolate",
+        "category": "Snacks",
+        "left": 10,
+        "price": 35,
+        "inStock": true,
+        "thumbnailAsset": "54ef9adc9d56b442.png"
+      },
+      {
+        "id": "39",
+        "name": "Milma Mango Fruit drink 200 ml",
+        "category": "Drinks",
+        "left": 6,
+        "price": 20,
+        "inStock": true
+      },
+      {
+        "id": "44",
+        "name": "Tropicana Guava Tetra",
+        "category": "Drinks",
+        "left": 6,
+        "price": 20,
+        "inStock": true
+      },
+      {
+        "id": "49",
+        "name": "Alpha 8 Kiwi",
+        "category": "Drinks",
+        "left": 6,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "b1b9965b4b873689.png"
+      },
+      {
+        "id": "54",
+        "name": "Geks Mango Juice",
+        "category": "Drinks",
+        "left": 6,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "9bf0e218d80d36d1.png"
+      },
+      {
+        "id": "59",
+        "name": "Tropicana Pineapple",
+        "category": "Drinks",
+        "left": 6,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "f610d6c4fabb0925.png"
+      },
+      {
+        "id": "64",
+        "name": "Tropicana Orange",
+        "category": "Drinks",
+        "left": 6,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "b03afec116d9af7b.png"
+      },
+      {
+        "id": "69",
+        "name": "Cavins Strawberry Milkshake",
+        "category": "Drinks",
+        "left": 6,
+        "price": 45,
+        "inStock": true,
+        "thumbnailAsset": "a495d317e6d38716.png"
+      },
+      {
+        "id": "74",
+        "name": "Tropicana Pomegranate Delight",
+        "category": "Drinks",
+        "left": 6,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "5ad99b13203e54e3.png"
+      },
+      {
+        "id": "79",
+        "name": "Mom Daily Health Mix",
+        "category": "Snacks",
+        "left": 6,
+        "price": 35,
+        "inStock": true,
+        "thumbnailAsset": "9ab320695f88b82e.png"
+      },
+      {
+        "id": "84",
+        "name": "Food Flex Millet Peri Peri Chips",
+        "category": "Snacks",
+        "left": 6,
+        "price": 25,
+        "inStock": true,
+        "thumbnailAsset": "405a7a7e4c51d4a3.png"
+      },
+      {
+        "id": "89",
+        "name": "Mom Salted Roasted California Almonds",
+        "category": "Snacks",
+        "left": 6,
+        "price": 35,
+        "inStock": true,
+        "thumbnailAsset": "709cd3c9a76f0b2c.png"
+      },
+      {
+        "id": "94",
+        "name": "Food Flex Creamy Cheese",
+        "category": "Snacks",
+        "left": 6,
+        "price": 25,
+        "inStock": true,
+        "thumbnailAsset": "d2031d0bd6b34791.png"
+      },
+      {
+        "id": "99",
+        "name": "Alpha 8 MuskMelon",
+        "category": "Drinks",
+        "left": 5,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "a1b7cd81d0c06306.png"
+      },
+      {
+        "id": "104",
+        "name": "Alpha 8 Pineapple",
+        "category": "Drinks",
+        "left": 5,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "45bba26f8626fd65.png"
+      },
+      {
+        "id": "109",
+        "name": "Geks kiwi",
+        "category": "Drinks",
+        "left": 5,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "143d64dce7ba1981.png"
+      },
+      {
+        "id": "114",
+        "name": "Geks Tender Coconut Water",
+        "category": "Drinks",
+        "left": 5,
+        "price": 60,
+        "inStock": true,
+        "thumbnailAsset": "fb56bcbf0c70f744.png"
+      },
+      {
+        "id": "119",
+        "name": "Geks anaar",
+        "category": "Drinks",
+        "left": 5,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "c6f2414e1ed993e0.png"
+      },
+      {
+        "id": "124",
+        "name": "Sunfeast Mango Smoothie with Chunks",
+        "category": "Drinks",
+        "left": 5,
+        "price": 40,
+        "inStock": true,
+        "thumbnailAsset": "1f37bff56df921ae.png"
+      },
+      {
+        "id": "129",
+        "name": "Geks mosambi",
+        "category": "Drinks",
+        "left": 5,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "9bef0b21de3132c7.png"
+      },
+      {
+        "id": "134",
+        "name": "Alpha 8 Mango",
+        "category": "Drinks",
+        "left": 5,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "96671163486a4ac9.png"
+      },
+      {
+        "id": "139",
+        "name": "Tropicana Mixed Magic Tetra",
+        "category": "Drinks",
+        "left": 5,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "216d0c51d38890be.png"
+      },
+      {
+        "id": "144",
+        "name": "4700BC Peri Peri Popcorn",
+        "category": "Snacks",
+        "left": 5,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "eb643d3eee926129.png"
+      },
+      {
+        "id": "149",
+        "name": "4700BC Belgian Choco Caramel Popcorn",
+        "category": "Snacks",
+        "left": 5,
+        "price": 60,
+        "inStock": true,
+        "thumbnailAsset": "55cd3a4c711607ea.png"
+      },
+      {
+        "id": "154",
+        "name": "Mogu Mogu Pink Guava",
+        "category": "Drinks",
+        "left": 4,
+        "price": 75,
+        "inStock": true
+      },
+      {
+        "id": "159",
+        "name": "Milma Plus Badam Drink",
+        "category": "Drinks",
+        "left": 4,
+        "price": 38,
+        "inStock": true,
+        "thumbnailAsset": "3b9972e26cc0ee26.png"
+      },
+      {
+        "id": "164",
+        "name": "Cavins Vanilla Milkshake",
+        "category": "Drinks",
+        "left": 4,
+        "price": 45,
+        "inStock": true,
+        "thumbnailAsset": "b2cb02ec09193dbc.png"
+      },
+      {
+        "id": "169",
+        "name": "Gatorade Green",
+        "category": "Drinks",
+        "left": 3,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "ea7d3d7b6041ceda.png"
+      },
+      {
+        "id": "174",
+        "name": "Mogu Mogu Pineapple",
+        "category": "Drinks",
+        "left": 3,
+        "price": 75,
+        "inStock": true,
+        "thumbnailAsset": "f2a0220c72c7fc63.png"
+      },
+      {
+        "id": "179",
+        "name": "Moi Soi Popping Boba Passion Fruit",
+        "category": "Drinks",
+        "left": 3,
+        "price": 150,
+        "inStock": true,
+        "thumbnailAsset": "3233f48ac79a8a19.png"
+      },
+      {
+        "id": "184",
+        "name": "Tropicana mixed",
+        "category": "Drinks",
+        "left": 3,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "712bd3bceb1e828d.png"
+      },
+      {
+        "id": "189",
+        "name": "SAFARI CARAMEL CRUNCH",
+        "category": "Snacks",
+        "left": 3,
+        "price": 25,
+        "inStock": true,
+        "thumbnailAsset": "b92cbbf7db4ab0cc.png"
+      },
+      {
+        "id": "194",
+        "name": "The Theatre Project Orginal Sea Salt",
+        "category": "Snacks",
+        "left": 3,
+        "price": 30,
+        "inStock": true
+      },
+      {
+        "id": "199",
+        "name": "Gatorade Blue",
+        "category": "Drinks",
+        "left": 2,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "712951f40ebcbc34.png"
+      },
+      {
+        "id": "204",
+        "name": "Tropicana Guava Delight",
+        "category": "Drinks",
+        "left": 2,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "07bc1ef93deac70e.png"
+      },
+      {
+        "id": "209",
+        "name": "Tropicana Fruitz Appletini",
+        "category": "Drinks",
+        "left": 2,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "46960a282941f5f2.png"
+      },
+      {
+        "id": "214",
+        "name": "Frooti Bottle",
+        "category": "Drinks",
+        "left": 1,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "55e0d8ce39f60ef2.png"
+      },
+      {
+        "id": "219",
+        "name": "Nimbooz",
+        "category": "Drinks",
+        "left": 1,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "0a14a5d513a417bb.png"
+      }
+    ]
+  },
+  "124020": {
+    "machine": {
+      "id": "mbh2",
+      "name": "MBH2",
+      "label": "MBH2",
+      "location": "Mega Boys Hostel 2",
+      "vpin": "124020"
+    },
+    "fetchedAt": "2026-12-30T13:38:43.037Z",
+    "totalItems": 43,
+    "inStockCount": 43,
+    "categories": [
+      "Drinks",
+      "Snacks"
+    ],
+    "items": [
+      {
+        "id": "3",
+        "name": "Wholy Fudgy Cake Mocha Chocolate",
+        "category": "Snacks",
+        "left": 15,
+        "price": 35,
+        "inStock": true,
+        "thumbnailAsset": "54ef9adc9d56b442.png"
+      },
+      {
+        "id": "8",
+        "name": "Wholy Fudgy Cake Hazelnut Chococlate",
+        "category": "Snacks",
+        "left": 15,
+        "price": 35,
+        "inStock": true,
+        "thumbnailAsset": "c19618ad56e2614d.png"
+      },
+      {
+        "id": "13",
+        "name": "Yumms Ghee Cake",
+        "category": "Snacks",
+        "left": 13,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "bbfc82841d7a1246.png"
+      },
+      {
+        "id": "18",
+        "name": "SAFARI CARAMEL CRUNCH",
+        "category": "Snacks",
+        "left": 11,
+        "price": 25,
+        "inStock": true,
+        "thumbnailAsset": "b92cbbf7db4ab0cc.png"
+      },
+      {
+        "id": "23",
+        "name": "Snickers Berry Whip",
+        "category": "Snacks",
+        "left": 10,
+        "price": 75,
+        "inStock": true,
+        "thumbnailAsset": "ca34acfc4dafc4e7.png"
+      },
+      {
+        "id": "28",
+        "name": "Galaxy Smooth Milk Chocolate",
+        "category": "Snacks",
+        "left": 10,
+        "price": 100,
+        "inStock": true,
+        "thumbnailAsset": "c80845b199f3132b.png"
+      },
+      {
+        "id": "33",
+        "name": "Mogu Mogu Orange",
+        "category": "Drinks",
+        "left": 10,
+        "price": 75,
+        "inStock": true,
+        "thumbnailAsset": "8690cd7d24515e80.png"
+      },
+      {
+        "id": "38",
+        "name": "Geks anaar",
+        "category": "Drinks",
+        "left": 6,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "c6f2414e1ed993e0.png"
+      },
+      {
+        "id": "43",
+        "name": "Godrej jersey badam",
+        "category": "Drinks",
+        "left": 6,
+        "price": 40,
+        "inStock": true,
+        "thumbnailAsset": "443096deb7790fe6.png"
+      },
+      {
+        "id": "48",
+        "name": "Milma Jooy Toffee Caramel Flavoured Milk",
+        "category": "Drinks",
+        "left": 6,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "155f6a9e652ee573.png"
+      },
+      {
+        "id": "53",
+        "name": "CreamBell Butterscotch Maxxum",
+        "category": "Drinks",
+        "left": 6,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "70a91ca81ade9f3f.png"
+      },
+      {
+        "id": "58",
+        "name": "Geks coconut water",
+        "category": "Drinks",
+        "left": 6,
+        "price": 65,
+        "inStock": true,
+        "thumbnailAsset": "0ad5209bb9271c69.png"
+      },
+      {
+        "id": "63",
+        "name": "Sunfeast Mango Smoothie with Chunks",
+        "category": "Drinks",
+        "left": 5,
+        "price": 40,
+        "inStock": true,
+        "thumbnailAsset": "1f37bff56df921ae.png"
+      },
+      {
+        "id": "68",
+        "name": "Godrej Jersey Thick Shake Strawberry",
+        "category": "Drinks",
+        "left": 5,
+        "price": 40,
+        "inStock": true,
+        "thumbnailAsset": "6220ebeff31dca3b.png"
+      },
+      {
+        "id": "73",
+        "name": "Tropicana Litchi Tetra",
+        "category": "Drinks",
+        "left": 5,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "7c4df88d4eb79391.png"
+      },
+      {
+        "id": "79",
+        "name": "Milma Mango Fruit drink 200 ml",
+        "category": "Drinks",
+        "left": 5,
+        "price": 20,
+        "inStock": true
+      },
+      {
+        "id": "84",
+        "name": "STORIA POMEGRANATE JUICE",
+        "category": "Drinks",
+        "left": 5,
+        "price": 40,
+        "inStock": true,
+        "thumbnailAsset": "c985aa141f3ea4e6.png"
+      },
+      {
+        "id": "89",
+        "name": "Geks Electro Orange Drink",
+        "category": "Drinks",
+        "left": 5,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "6936cb7a120b5a17.png"
+      },
+      {
+        "id": "94",
+        "name": "Cream Bell Maxum Java Coffee Milkshake",
+        "category": "Drinks",
+        "left": 5,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "160951cc17bff90b.png"
+      },
+      {
+        "id": "99",
+        "name": "Milma Jooy Badam",
+        "category": "Drinks",
+        "left": 5,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "3920207f7ebc50a2.png"
+      },
+      {
+        "id": "104",
+        "name": "NBO Roasted Cashew Green Chilli",
+        "category": "Snacks",
+        "left": 5,
+        "price": 60,
+        "inStock": true,
+        "thumbnailAsset": "78268e61c2285498.png"
+      },
+      {
+        "id": "109",
+        "name": "Chico Miko Mini Biscuits Soft Cocoa Cream",
+        "category": "Snacks",
+        "left": 5,
+        "price": 60,
+        "inStock": true,
+        "thumbnailAsset": "874652f65db5e8f7.png"
+      },
+      {
+        "id": "114",
+        "name": "4700BC Himalayan Salt Caramel Popcorn",
+        "category": "Snacks",
+        "left": 5,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "7438a2a23c54b5cd.png"
+      },
+      {
+        "id": "119",
+        "name": "Tropicana Orange",
+        "category": "Drinks",
+        "left": 4,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "b03afec116d9af7b.png"
+      },
+      {
+        "id": "124",
+        "name": "Tropicana Pomegranate Delight",
+        "category": "Drinks",
+        "left": 4,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "5ad99b13203e54e3.png"
+      },
+      {
+        "id": "129",
+        "name": "Sunfeast Berry Smoothie with Chia Seeds",
+        "category": "Drinks",
+        "left": 4,
+        "price": 40,
+        "inStock": true,
+        "thumbnailAsset": "b7e471f3adb39117.png"
+      },
+      {
+        "id": "134",
+        "name": "Smoodh Toffee Caramel",
+        "category": "Drinks",
+        "left": 4,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "22c7d39ae9e96e43.png"
+      },
+      {
+        "id": "139",
+        "name": "Creambell Maxum Double Chocolate",
+        "category": "Drinks",
+        "left": 4,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "078952a8e7a038ef.png"
+      },
+      {
+        "id": "144",
+        "name": "Yumms Choco Brownie",
+        "category": "Snacks",
+        "left": 4,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "b5e277d11fe03cac.png"
+      },
+      {
+        "id": "149",
+        "name": "Mogu Mogu Apple",
+        "category": "Drinks",
+        "left": 3,
+        "price": 75,
+        "inStock": true,
+        "thumbnailAsset": "b2f44bae1968d9e8.png"
+      },
+      {
+        "id": "154",
+        "name": "Mogu Mogu Blackcurrant",
+        "category": "Drinks",
+        "left": 3,
+        "price": 75,
+        "inStock": true,
+        "thumbnailAsset": "adbb5ab0504f04d2.png"
+      },
+      {
+        "id": "159",
+        "name": "Moi Soi Popping Boba Grape",
+        "category": "Drinks",
+        "left": 3,
+        "price": 150,
+        "inStock": true,
+        "thumbnailAsset": "9a0e6d13cce4cab0.png"
+      },
+      {
+        "id": "164",
+        "name": "Ocean peach and passion fruit zero edition",
+        "category": "Drinks",
+        "left": 3,
+        "price": 80,
+        "inStock": true,
+        "thumbnailAsset": "c7daf8b40ff0c6a4.png"
+      },
+      {
+        "id": "169",
+        "name": "Ocean Pink Guava",
+        "category": "Drinks",
+        "left": 3,
+        "price": 80,
+        "inStock": true,
+        "thumbnailAsset": "a32ea99e1927d48f.png"
+      },
+      {
+        "id": "174",
+        "name": "Tropicana Pineapple Tetra",
+        "category": "Drinks",
+        "left": 3,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "33cc7586e70b5734.png"
+      },
+      {
+        "id": "179",
+        "name": "Amul Velvett Milk Chocolate",
+        "category": "Snacks",
+        "left": 3,
+        "price": 50,
+        "inStock": true,
+        "thumbnailAsset": "3116d27cafc3c0fa.png"
+      },
+      {
+        "id": "184",
+        "name": "Moms magic",
+        "category": "Snacks",
+        "left": 3,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "e4cdd610eb360952.png"
+      },
+      {
+        "id": "189",
+        "name": "Ocean Strawberry & Lime Flavour",
+        "category": "Drinks",
+        "left": 2,
+        "price": 80,
+        "inStock": true,
+        "thumbnailAsset": "814d4834fa1d03e9.png"
+      },
+      {
+        "id": "194",
+        "name": "Ocean Fruit Drink Crispy Apple",
+        "category": "Drinks",
+        "left": 2,
+        "price": 80,
+        "inStock": true,
+        "thumbnailAsset": "f745a9521b8f0151.png"
+      },
+      {
+        "id": "199",
+        "name": "FROOTI TETRA PACK",
+        "category": "Drinks",
+        "left": 2,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "7d671adea9eb79f3.png"
+      },
+      {
+        "id": "204",
+        "name": "Cheese Popcorn",
+        "category": "Snacks",
+        "left": 2,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "4f99490d11ffb7bb.png"
+      },
+      {
+        "id": "209",
+        "name": "Bingo Mad Angles Achaari masti",
+        "category": "Snacks",
+        "left": 1,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "c1cdfda0936df51c.png"
+      },
+      {
+        "id": "214",
+        "name": "The Theatre Project Hot & Sweet Chilli",
+        "category": "Snacks",
+        "left": 1,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "a3ce046455872fc4.png"
+      }
+    ]
+  },
+  "124028": {
+    "machine": {
+      "id": "b-hostel",
+      "name": "B Hostel",
+      "label": "B Hostel",
+      "location": "B Hostel",
+      "vpin": "124028"
+    },
+    "fetchedAt": "2026-12-30T13:39:03.538Z",
+    "totalItems": 31,
+    "inStockCount": 31,
+    "categories": [
+      "Drinks",
+      "Snacks"
+    ],
+    "items": [
+      {
+        "id": "3",
+        "name": "Max Protein Millet Wafer Coffee Mousse Protein Bar",
+        "category": "Snacks",
+        "left": 71,
+        "price": 80,
+        "inStock": true,
+        "thumbnailAsset": "b0dd494a17307d32.png"
+      },
+      {
+        "id": "8",
+        "name": "Tropicana Pomegranate Delight",
+        "category": "Drinks",
+        "left": 11,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "5ad99b13203e54e3.png"
+      },
+      {
+        "id": "13",
+        "name": "Smoodh Toffee Caramel",
+        "category": "Drinks",
+        "left": 10,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "22c7d39ae9e96e43.png"
+      },
+      {
+        "id": "18",
+        "name": "Cream Bell Vanilla Milkshake",
+        "category": "Drinks",
+        "left": 10,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "53f50338c1b5a164.png"
+      },
+      {
+        "id": "23",
+        "name": "SMOODH KESAR BADAM",
+        "category": "Drinks",
+        "left": 10,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "88ce126ed0680e4f.png"
+      },
+      {
+        "id": "28",
+        "name": "Godrej Jersey Thick Shake Strawberry",
+        "category": "Drinks",
+        "left": 6,
+        "price": 40,
+        "inStock": true,
+        "thumbnailAsset": "6220ebeff31dca3b.png"
+      },
+      {
+        "id": "33",
+        "name": "Godrej Jersey Thick Shake Vanilla",
+        "category": "Drinks",
+        "left": 6,
+        "price": 40,
+        "inStock": true,
+        "thumbnailAsset": "f4f58fbdd08968e7.png"
+      },
+      {
+        "id": "38",
+        "name": "Tropicana Mixed Magic Tetra",
+        "category": "Drinks",
+        "left": 6,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "216d0c51d38890be.png"
+      },
+      {
+        "id": "43",
+        "name": "Creambell Maxum Nutty Badam",
+        "category": "Drinks",
+        "left": 6,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "d404b1b58babca47.png"
+      },
+      {
+        "id": "48",
+        "name": "Gatorade Green",
+        "category": "Drinks",
+        "left": 5,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "ea7d3d7b6041ceda.png"
+      },
+      {
+        "id": "53",
+        "name": "Tropicana Litchi Tetra",
+        "category": "Drinks",
+        "left": 5,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "7c4df88d4eb79391.png"
+      },
+      {
+        "id": "58",
+        "name": "Tropicana Pineapple",
+        "category": "Drinks",
+        "left": 5,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "f610d6c4fabb0925.png"
+      },
+      {
+        "id": "63",
+        "name": "Tropicana Appletini",
+        "category": "Drinks",
+        "left": 5,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "63036ca5f670b5f8.png"
+      },
+      {
+        "id": "68",
+        "name": "Dark fantasy Bourbon",
+        "category": "Snacks",
+        "left": 5,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "880b7c0f76674084.png"
+      },
+      {
+        "id": "73",
+        "name": "Too Yumm Bhoot Smoking Hot Chips",
+        "category": "Snacks",
+        "left": 5,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "7d83e9e4fa164263.png"
+      },
+      {
+        "id": "78",
+        "name": "Lays Spanish Tomato",
+        "category": "Snacks",
+        "left": 5,
+        "price": 35,
+        "inStock": true,
+        "thumbnailAsset": "bd0ec4fcf9c078e1.png"
+      },
+      {
+        "id": "83",
+        "name": "Gatorade Blue",
+        "category": "Drinks",
+        "left": 4,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "712951f40ebcbc34.png"
+      },
+      {
+        "id": "88",
+        "name": "Gatorade Orange",
+        "category": "Drinks",
+        "left": 4,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "4d5a28e9ba995193.png"
+      },
+      {
+        "id": "93",
+        "name": "Godrej jersey badam",
+        "category": "Drinks",
+        "left": 4,
+        "price": 40,
+        "inStock": true,
+        "thumbnailAsset": "443096deb7790fe6.png"
+      },
+      {
+        "id": "98",
+        "name": "Creambell Pista Milkshake",
+        "category": "Drinks",
+        "left": 4,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "1778e531902af389.png"
+      },
+      {
+        "id": "103",
+        "name": "Cavins Strawberry Milkshake",
+        "category": "Drinks",
+        "left": 4,
+        "price": 45,
+        "inStock": true,
+        "thumbnailAsset": "a495d317e6d38716.png"
+      },
+      {
+        "id": "108",
+        "name": "Cream Bell Maxum Java Coffee Milkshake",
+        "category": "Drinks",
+        "left": 4,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "160951cc17bff90b.png"
+      },
+      {
+        "id": "113",
+        "name": "Too Yumm Triple Tadka Chips",
+        "category": "Snacks",
+        "left": 4,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "d4c1966fb18d178d.png"
+      },
+      {
+        "id": "118",
+        "name": "Lays yellow",
+        "category": "Snacks",
+        "left": 4,
+        "price": 35,
+        "inStock": true,
+        "thumbnailAsset": "fd52bf65154d5816.png"
+      },
+      {
+        "id": "123",
+        "name": "Creambell Kesar Badam Milkshake",
+        "category": "Drinks",
+        "left": 3,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "0ed4f5d88373ff31.png"
+      },
+      {
+        "id": "128",
+        "name": "Tropicana mixed",
+        "category": "Drinks",
+        "left": 3,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "712bd3bceb1e828d.png"
+      },
+      {
+        "id": "133",
+        "name": "Tropicana Orange",
+        "category": "Drinks",
+        "left": 3,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "b03afec116d9af7b.png"
+      },
+      {
+        "id": "138",
+        "name": "Creambell - Rose Milkshake",
+        "category": "Drinks",
+        "left": 3,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "b1c2a1546b1bdae8.png"
+      },
+      {
+        "id": "143",
+        "name": "Bingo Mad Angles Achaari masti",
+        "category": "Snacks",
+        "left": 3,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "c1cdfda0936df51c.png"
+      },
+      {
+        "id": "148",
+        "name": "Galaxy Cookie Crumble",
+        "category": "Snacks",
+        "left": 2,
+        "price": 100,
+        "inStock": true,
+        "thumbnailAsset": "081ad6f956ecae74.png"
+      },
+      {
+        "id": "153",
+        "name": "Bingo Tedhe Medhe extra teekha",
+        "category": "Snacks",
+        "left": 1,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "221a65bbde712983.png"
+      }
+    ]
+  },
+  "124039": {
+    "machine": {
+      "id": "c-hostel",
+      "name": "C Hostel",
+      "label": "C Hostel",
+      "location": "C Hostel",
+      "vpin": "124039"
+    },
+    "fetchedAt": "2026-12-30T13:39:07.541Z",
+    "totalItems": 46,
+    "inStockCount": 46,
+    "categories": [
+      "Drinks",
+      "Snacks"
+    ],
+    "items": [
+      {
+        "id": "3",
+        "name": "Snickers Almond Chocolate",
+        "category": "Snacks",
+        "left": 15,
+        "price": 75,
+        "inStock": true,
+        "thumbnailAsset": "c203fae14ee6785a.png"
+      },
+      {
+        "id": "8",
+        "name": "Snickers Berry Whip",
+        "category": "Snacks",
+        "left": 15,
+        "price": 75,
+        "inStock": true,
+        "thumbnailAsset": "ca34acfc4dafc4e7.png"
+      },
+      {
+        "id": "13",
+        "name": "Fantastik Fruit N Nut",
+        "category": "Snacks",
+        "left": 15,
+        "price": 60,
+        "inStock": true,
+        "thumbnailAsset": "8513466b96e0aa6a.png"
+      },
+      {
+        "id": "18",
+        "name": "Twix Chocolate",
+        "category": "Snacks",
+        "left": 15,
+        "price": 99,
+        "inStock": true,
+        "thumbnailAsset": "003c94708a5d34b2.png"
+      },
+      {
+        "id": "23",
+        "name": "Mars Chocolate",
+        "category": "Snacks",
+        "left": 15,
+        "price": 99,
+        "inStock": true,
+        "thumbnailAsset": "6ffffb2c23326978.png"
+      },
+      {
+        "id": "28",
+        "name": "Snickers Peanut Brownie",
+        "category": "Snacks",
+        "left": 15,
+        "price": 75,
+        "inStock": true,
+        "thumbnailAsset": "83e9a72b7d9b1eba.png"
+      },
+      {
+        "id": "33",
+        "name": "SNICKERS",
+        "category": "Snacks",
+        "left": 13,
+        "price": 45,
+        "inStock": true,
+        "thumbnailAsset": "f23b0c8ff0859a30.png"
+      },
+      {
+        "id": "38",
+        "name": "Geks anaar",
+        "category": "Drinks",
+        "left": 12,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "c6f2414e1ed993e0.png"
+      },
+      {
+        "id": "43",
+        "name": "Godrej Jersey Recharge Orange Flavour",
+        "category": "Drinks",
+        "left": 12,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "fcab41657c4cce33.png"
+      },
+      {
+        "id": "48",
+        "name": "Too Yumm Kashmiri Chilli Chips",
+        "category": "Snacks",
+        "left": 12,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "913d38a51d0e4c09.png"
+      },
+      {
+        "id": "53",
+        "name": "Amul Velvett Milk Chocolate",
+        "category": "Snacks",
+        "left": 11,
+        "price": 50,
+        "inStock": true,
+        "thumbnailAsset": "3116d27cafc3c0fa.png"
+      },
+      {
+        "id": "58",
+        "name": "FROOTI TETRA PACK",
+        "category": "Drinks",
+        "left": 7,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "7d671adea9eb79f3.png"
+      },
+      {
+        "id": "63",
+        "name": "Geks Mixedfruit Juice",
+        "category": "Drinks",
+        "left": 6,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "9f939463bf5bad8d.png"
+      },
+      {
+        "id": "68",
+        "name": "Godrej jersey badam",
+        "category": "Drinks",
+        "left": 6,
+        "price": 40,
+        "inStock": true,
+        "thumbnailAsset": "443096deb7790fe6.png"
+      },
+      {
+        "id": "73",
+        "name": "Smoodh Toffee Caramel",
+        "category": "Drinks",
+        "left": 6,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "22c7d39ae9e96e43.png"
+      },
+      {
+        "id": "78",
+        "name": "Geks Litchi Juice",
+        "category": "Drinks",
+        "left": 6,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "0e856616ed3181b4.png"
+      },
+      {
+        "id": "83",
+        "name": "Geks kiwi",
+        "category": "Drinks",
+        "left": 6,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "143d64dce7ba1981.png"
+      },
+      {
+        "id": "88",
+        "name": "Sunfeast Berry Smoothie with Chia Seeds",
+        "category": "Drinks",
+        "left": 6,
+        "price": 40,
+        "inStock": true,
+        "thumbnailAsset": "b7e471f3adb39117.png"
+      },
+      {
+        "id": "93",
+        "name": "Sunfeast Mango Smoothie with Chunks",
+        "category": "Drinks",
+        "left": 6,
+        "price": 40,
+        "inStock": true,
+        "thumbnailAsset": "1f37bff56df921ae.png"
+      },
+      {
+        "id": "98",
+        "name": "Geks mosambi",
+        "category": "Drinks",
+        "left": 6,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "9bef0b21de3132c7.png"
+      },
+      {
+        "id": "103",
+        "name": "Cavins Milkshakes Strawberry",
+        "category": "Drinks",
+        "left": 6,
+        "price": 40,
+        "inStock": true,
+        "thumbnailAsset": "8a2f9522bd1243e1.png"
+      },
+      {
+        "id": "108",
+        "name": "Cavins kajur Butter scotch",
+        "category": "Drinks",
+        "left": 6,
+        "price": 40,
+        "inStock": true,
+        "thumbnailAsset": "72f1a52ec5eb97fa.png"
+      },
+      {
+        "id": "113",
+        "name": "SMOODH KESAR BADAM",
+        "category": "Drinks",
+        "left": 6,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "88ce126ed0680e4f.png"
+      },
+      {
+        "id": "118",
+        "name": "Dark Fantasy Sandwich Creme Choco",
+        "category": "Snacks",
+        "left": 6,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "246a5e0d05fd097a.png"
+      },
+      {
+        "id": "123",
+        "name": "Dark Fantasy Vanilla",
+        "category": "Snacks",
+        "left": 6,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "c7e90259f3f718ab.png"
+      },
+      {
+        "id": "128",
+        "name": "Food Flex Creamy Cheese",
+        "category": "Snacks",
+        "left": 6,
+        "price": 25,
+        "inStock": true,
+        "thumbnailAsset": "d2031d0bd6b34791.png"
+      },
+      {
+        "id": "133",
+        "name": "Chico Miko Mini Biscuits Soft Cocoa Cream",
+        "category": "Snacks",
+        "left": 6,
+        "price": 60,
+        "inStock": true,
+        "thumbnailAsset": "874652f65db5e8f7.png"
+      },
+      {
+        "id": "138",
+        "name": "Too Yumm Cream & Onion Chips",
+        "category": "Snacks",
+        "left": 6,
+        "price": 20,
+        "inStock": true
+      },
+      {
+        "id": "143",
+        "name": "Poko Loko Melon",
+        "category": "Drinks",
+        "left": 5,
+        "price": 70,
+        "inStock": true,
+        "thumbnailAsset": "c5c72dbc38b92e77.png"
+      },
+      {
+        "id": "148",
+        "name": "B fizz can",
+        "category": "Drinks",
+        "left": 5,
+        "price": 40,
+        "inStock": true,
+        "thumbnailAsset": "4cc6551d17a2bbe0.png"
+      },
+      {
+        "id": "153",
+        "name": "Geks Mango & passion",
+        "category": "Drinks",
+        "left": 5,
+        "price": 40,
+        "inStock": true,
+        "thumbnailAsset": "b4a415970f94318c.png"
+      },
+      {
+        "id": "158",
+        "name": "Geks Red Apple Drink",
+        "category": "Drinks",
+        "left": 5,
+        "price": 40,
+        "inStock": true,
+        "thumbnailAsset": "d09ceb19d4398813.png"
+      },
+      {
+        "id": "163",
+        "name": "Boost",
+        "category": "Drinks",
+        "left": 5,
+        "price": 40,
+        "inStock": true,
+        "thumbnailAsset": "c55fbd37cfe0d73b.png"
+      },
+      {
+        "id": "168",
+        "name": "Geks pink guava",
+        "category": "Drinks",
+        "left": 4,
+        "price": 40,
+        "inStock": true,
+        "thumbnailAsset": "e1340b8e10b91aaf.png"
+      },
+      {
+        "id": "173",
+        "name": "Parle Appy Fizz Can",
+        "category": "Drinks",
+        "left": 4,
+        "price": 40,
+        "inStock": true,
+        "thumbnailAsset": "4a6bb98a1cac4e01.png"
+      },
+      {
+        "id": "178",
+        "name": "Geks Tender Coconut Water",
+        "category": "Drinks",
+        "left": 4,
+        "price": 60,
+        "inStock": true,
+        "thumbnailAsset": "fb56bcbf0c70f744.png"
+      },
+      {
+        "id": "183",
+        "name": "Poko Loko Mango",
+        "category": "Drinks",
+        "left": 4,
+        "price": 70,
+        "inStock": true,
+        "thumbnailAsset": "461f3dfd1866e3f5.png"
+      },
+      {
+        "id": "188",
+        "name": "The Theatre Project Hot & Sweet Chilli",
+        "category": "Snacks",
+        "left": 4,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "a3ce046455872fc4.png"
+      },
+      {
+        "id": "193",
+        "name": "Too Yumm Spanish Tomato Chips",
+        "category": "Snacks",
+        "left": 4,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "99c25902f45771c0.png"
+      },
+      {
+        "id": "198",
+        "name": "Too Yumm Classic Salted Chips",
+        "category": "Snacks",
+        "left": 4,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "eb56b6a386f83bc0.png"
+      },
+      {
+        "id": "203",
+        "name": "Masni Waffer Roll",
+        "category": "Snacks",
+        "left": 3,
+        "price": 40,
+        "inStock": true,
+        "thumbnailAsset": "323d66dfb6b947a6.png"
+      },
+      {
+        "id": "208",
+        "name": "Poko Loko Grape Flavoured Juice",
+        "category": "Drinks",
+        "left": 2,
+        "price": 70,
+        "inStock": true
+      },
+      {
+        "id": "213",
+        "name": "Too Yumm Karare Munchy Masala",
+        "category": "Snacks",
+        "left": 2,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "53ab65710a3d0e39.png"
+      },
+      {
+        "id": "218",
+        "name": "Frooti Bottle",
+        "category": "Drinks",
+        "left": 1,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "55e0d8ce39f60ef2.png"
+      },
+      {
+        "id": "223",
+        "name": "Smoodh Hazelnut",
+        "category": "Drinks",
+        "left": 1,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "70d30bab830540b2.png"
+      },
+      {
+        "id": "228",
+        "name": "Smoodh Chocolate milk",
+        "category": "Drinks",
+        "left": 1,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "1eb0d658614a644c.png"
+      }
+    ]
+  },
+  "124071": {
+    "machine": {
+      "id": "lh",
+      "name": "LH",
+      "label": "LH",
+      "location": "Ladies Hostel",
+      "vpin": "124071"
+    },
+    "fetchedAt": "2026-12-30T13:39:18.597Z",
+    "totalItems": 27,
+    "inStockCount": 27,
+    "categories": [
+      "Drinks",
+      "Snacks"
+    ],
+    "items": [
+      {
+        "id": "3",
+        "name": "Galaxy Cookie Crumble",
+        "category": "Snacks",
+        "left": 63,
+        "price": 100,
+        "inStock": true,
+        "thumbnailAsset": "081ad6f956ecae74.png"
+      },
+      {
+        "id": "8",
+        "name": "Snickers Berry Whip",
+        "category": "Snacks",
+        "left": 27,
+        "price": 75,
+        "inStock": true,
+        "thumbnailAsset": "ca34acfc4dafc4e7.png"
+      },
+      {
+        "id": "13",
+        "name": "Godrej Jersey Thick Shake Vanilla",
+        "category": "Drinks",
+        "left": 17,
+        "price": 40,
+        "inStock": true,
+        "thumbnailAsset": "f4f58fbdd08968e7.png"
+      },
+      {
+        "id": "18",
+        "name": "Tropicana Orange",
+        "category": "Drinks",
+        "left": 11,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "b03afec116d9af7b.png"
+      },
+      {
+        "id": "23",
+        "name": "Moms magic",
+        "category": "Snacks",
+        "left": 10,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "e4cdd610eb360952.png"
+      },
+      {
+        "id": "28",
+        "name": "Creambell Pista Milkshake",
+        "category": "Drinks",
+        "left": 10,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "1778e531902af389.png"
+      },
+      {
+        "id": "33",
+        "name": "Nimbooz",
+        "category": "Drinks",
+        "left": 9,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "0a14a5d513a417bb.png"
+      },
+      {
+        "id": "38",
+        "name": "Tropicana Fruitz Appletini",
+        "category": "Drinks",
+        "left": 8,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "46960a282941f5f2.png"
+      },
+      {
+        "id": "43",
+        "name": "Creambell - Rose Milkshake",
+        "category": "Drinks",
+        "left": 6,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "b1c2a1546b1bdae8.png"
+      },
+      {
+        "id": "48",
+        "name": "Cream Bell Maxum Java Coffee Milkshake",
+        "category": "Drinks",
+        "left": 6,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "160951cc17bff90b.png"
+      },
+      {
+        "id": "53",
+        "name": "Godrej Jersey Thick Shake Strawberry",
+        "category": "Drinks",
+        "left": 6,
+        "price": 40,
+        "inStock": true,
+        "thumbnailAsset": "6220ebeff31dca3b.png"
+      },
+      {
+        "id": "58",
+        "name": "Godrej jersey badam",
+        "category": "Drinks",
+        "left": 6,
+        "price": 40,
+        "inStock": true,
+        "thumbnailAsset": "443096deb7790fe6.png"
+      },
+      {
+        "id": "63",
+        "name": "Creambell Maxum Double Chocolate",
+        "category": "Drinks",
+        "left": 5,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "078952a8e7a038ef.png"
+      },
+      {
+        "id": "68",
+        "name": "Gatorade Green",
+        "category": "Drinks",
+        "left": 5,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "ea7d3d7b6041ceda.png"
+      },
+      {
+        "id": "73",
+        "name": "FROOTI TETRA PACK",
+        "category": "Drinks",
+        "left": 5,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "7d671adea9eb79f3.png"
+      },
+      {
+        "id": "78",
+        "name": "Tropicana Pineapple",
+        "category": "Drinks",
+        "left": 5,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "f610d6c4fabb0925.png"
+      },
+      {
+        "id": "83",
+        "name": "Sunfeast Mango Smoothie with Chunks",
+        "category": "Drinks",
+        "left": 5,
+        "price": 40,
+        "inStock": true,
+        "thumbnailAsset": "1f37bff56df921ae.png"
+      },
+      {
+        "id": "88",
+        "name": "Elite Black Raising Cake",
+        "category": "Snacks",
+        "left": 5,
+        "price": 60,
+        "inStock": true,
+        "thumbnailAsset": "339774c89c210797.png"
+      },
+      {
+        "id": "93",
+        "name": "Bingo Cream & Onion",
+        "category": "Snacks",
+        "left": 5,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "3a1e261872fdbed3.png"
+      },
+      {
+        "id": "98",
+        "name": "Gatorade Blue",
+        "category": "Drinks",
+        "left": 4,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "712951f40ebcbc34.png"
+      },
+      {
+        "id": "103",
+        "name": "Tropicana guava",
+        "category": "Drinks",
+        "left": 4,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "b14aa14ab80939eb.png"
+      },
+      {
+        "id": "108",
+        "name": "Tropicana mixed",
+        "category": "Drinks",
+        "left": 4,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "712bd3bceb1e828d.png"
+      },
+      {
+        "id": "113",
+        "name": "Tropicana Appletini",
+        "category": "Drinks",
+        "left": 4,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "63036ca5f670b5f8.png"
+      },
+      {
+        "id": "118",
+        "name": "Tropicana Litchi Tetra",
+        "category": "Drinks",
+        "left": 4,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "7c4df88d4eb79391.png"
+      },
+      {
+        "id": "123",
+        "name": "Smoodh Hazelnut",
+        "category": "Drinks",
+        "left": 4,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "70d30bab830540b2.png"
+      },
+      {
+        "id": "128",
+        "name": "Smoodh Chocolate milk",
+        "category": "Drinks",
+        "left": 2,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "1eb0d658614a644c.png"
+      },
+      {
+        "id": "133",
+        "name": "Bingo Slaying Salt",
+        "category": "Snacks",
+        "left": 2,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "25d2adfbb3e03ffc.png"
+      }
+    ]
+  },
+  "124082": {
+    "machine": {
+      "id": "mbh1",
+      "name": "MBH1",
+      "label": "MBH1",
+      "location": "Mega Boys Hostel 1",
+      "vpin": "124082"
+    },
+    "fetchedAt": "2026-12-30T13:38:50.710Z",
+    "totalItems": 22,
+    "inStockCount": 22,
+    "categories": [
+      "Drinks",
+      "Snacks"
+    ],
+    "items": [
+      {
+        "id": "3",
+        "name": "Tofiluk",
+        "category": "Snacks",
+        "left": 69,
+        "price": 25,
+        "inStock": true,
+        "thumbnailAsset": "0097f4d796a520f2.png"
+      },
+      {
+        "id": "8",
+        "name": "Godrej jersey badam",
+        "category": "Drinks",
+        "left": 18,
+        "price": 40,
+        "inStock": true,
+        "thumbnailAsset": "443096deb7790fe6.png"
+      },
+      {
+        "id": "13",
+        "name": "Creambell Maxum Nutty Badam",
+        "category": "Drinks",
+        "left": 17,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "d404b1b58babca47.png"
+      },
+      {
+        "id": "18",
+        "name": "Cream Bell Maxum Java Coffee Milkshake",
+        "category": "Drinks",
+        "left": 16,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "160951cc17bff90b.png"
+      },
+      {
+        "id": "23",
+        "name": "Food Flex Millet Peri Peri Chips",
+        "category": "Snacks",
+        "left": 16,
+        "price": 25,
+        "inStock": true,
+        "thumbnailAsset": "405a7a7e4c51d4a3.png"
+      },
+      {
+        "id": "28",
+        "name": "SAFARI CARAMEL CRUNCH",
+        "category": "Snacks",
+        "left": 15,
+        "price": 25,
+        "inStock": true,
+        "thumbnailAsset": "b92cbbf7db4ab0cc.png"
+      },
+      {
+        "id": "33",
+        "name": "Creambell Maxum Double Chocolate",
+        "category": "Drinks",
+        "left": 10,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "078952a8e7a038ef.png"
+      },
+      {
+        "id": "38",
+        "name": "SMOODH KESAR BADAM",
+        "category": "Drinks",
+        "left": 9,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "88ce126ed0680e4f.png"
+      },
+      {
+        "id": "43",
+        "name": "Tropicana Apple Delight",
+        "category": "Drinks",
+        "left": 9,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "ce135c55e7f3f2c2.png"
+      },
+      {
+        "id": "48",
+        "name": "CreamBell Butterscotch Maxxum",
+        "category": "Drinks",
+        "left": 7,
+        "price": 30,
+        "inStock": true,
+        "thumbnailAsset": "70a91ca81ade9f3f.png"
+      },
+      {
+        "id": "53",
+        "name": "Bingo Nachos Cheese Flavour",
+        "category": "Snacks",
+        "left": 7,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "a2a9e96a3b72692d.png"
+      },
+      {
+        "id": "58",
+        "name": "Smoodh Toffee Caramel",
+        "category": "Drinks",
+        "left": 6,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "22c7d39ae9e96e43.png"
+      },
+      {
+        "id": "63",
+        "name": "Tropicana Litchi Tetra",
+        "category": "Drinks",
+        "left": 6,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "7c4df88d4eb79391.png"
+      },
+      {
+        "id": "68",
+        "name": "Godrej Jersey Thick Shake Strawberry",
+        "category": "Drinks",
+        "left": 5,
+        "price": 40,
+        "inStock": true,
+        "thumbnailAsset": "6220ebeff31dca3b.png"
+      },
+      {
+        "id": "73",
+        "name": "Tropicana Mixed Magic Tetra",
+        "category": "Drinks",
+        "left": 5,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "216d0c51d38890be.png"
+      },
+      {
+        "id": "78",
+        "name": "Tropicana Appletini",
+        "category": "Drinks",
+        "left": 5,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "63036ca5f670b5f8.png"
+      },
+      {
+        "id": "83",
+        "name": "Tropicana Guava Tetra",
+        "category": "Drinks",
+        "left": 5,
+        "price": 20,
+        "inStock": true
+      },
+      {
+        "id": "88",
+        "name": "Tropicana Orange",
+        "category": "Drinks",
+        "left": 5,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "b03afec116d9af7b.png"
+      },
+      {
+        "id": "93",
+        "name": "RiteBite Choco Delite Energy Snack Bar",
+        "category": "Snacks",
+        "left": 5,
+        "price": 45,
+        "inStock": true,
+        "thumbnailAsset": "baa6945f03011452.png"
+      },
+      {
+        "id": "98",
+        "name": "Tropicana Pineapple",
+        "category": "Drinks",
+        "left": 2,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "f610d6c4fabb0925.png"
+      },
+      {
+        "id": "103",
+        "name": "Bingo knockin korean",
+        "category": "Snacks",
+        "left": 2,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "e3df30fbf23355f0.png"
+      },
+      {
+        "id": "108",
+        "name": "Bingo Killin Cream & Onion",
+        "category": "Snacks",
+        "left": 2,
+        "price": 20,
+        "inStock": true,
+        "thumbnailAsset": "6bdbe44aecf099c9.png"
+      }
+    ]
+  }
+}

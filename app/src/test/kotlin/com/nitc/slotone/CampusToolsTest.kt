@@ -2,6 +2,10 @@ package com.nitc.slotone
 
 import com.nitc.slotone.data.CampusToolsRepository
 import com.nitc.slotone.engine.CampusToolsEngine
+import com.nitc.slotone.engine.CraveboxStock
+import com.nitc.slotone.model.CraveboxMachine
+import com.nitc.slotone.model.CraveboxItem
+import java.time.Instant
 import com.nitc.slotone.model.BusDataset
 import com.nitc.slotone.model.BusTripStatus
 import com.nitc.slotone.model.CraveboxInventoryResponse
@@ -28,14 +32,16 @@ class CampusToolsTest {
         coerceInputValues = true
     }
 
-    private fun readAsset(name: String): String {
+    private fun readAsset(name: String) = assetFile(name).readText()
+
+    private fun assetFile(name: String): File {
         val candidates = listOf(
             File("src/main/assets/campus/$name"),
             File("app/src/main/assets/campus/$name"),
         )
         val file = candidates.firstOrNull { it.exists() }
             ?: error("Asset $name not found in ${candidates.map { it.absolutePath }}")
-        return file.readText()
+        return file
     }
 
     @Test
@@ -107,8 +113,108 @@ class CampusToolsTest {
         assertEquals(8, dataset.machines.size)
         val mbh2 = dataset.machines.first { it.id == "mbh2" }
         assertEquals("MBH2", mbh2.displayLabel)
-        assertEquals("124071", mbh2.vpin)
+        assertEquals("124020", mbh2.vpin)
         assertTrue(dataset.machines.all { !it.vpin.isNullOrBlank() })
+    }
+
+    @Test
+    fun machineLinksAreDistinctAndRestrictedToSixAsciiDigits() {
+        val machines = json.decodeFromString<CraveboxMachineDataset>(readAsset("cravebox-machines.json")).machines
+        val urls = machines.map { CampusToolsEngine.machineUrl(it.vpin) }
+        assertFalse(urls.contains(null))
+        assertEquals(8, urls.distinct().size)
+        assertEquals("https://vendek.in/?qrcode=124020", urls.first())
+        assertEquals("https://vendek.in/?qrcode=001234", CampusToolsEngine.machineUrl("001234"))
+        listOf(null, "", "１２３４５６", "12345", "124020&x", "1234567").forEach {
+            assertNull(CampusToolsEngine.machineUrl(it))
+        }
+    }
+
+    @Test
+    fun weekdayServiceSkipsWeekendsAndRollsOverAfterLastBus() {
+        val friday = LocalDate.of(2027, 1, 1)
+        assertEquals(friday, CampusToolsEngine.serviceDate(friday, true))
+        assertEquals(friday.plusDays(3), CampusToolsEngine.serviceDate(friday, false))
+        assertEquals(friday.plusDays(3), CampusToolsEngine.serviceDate(friday.plusDays(1), true))
+        assertEquals(friday.plusDays(3), CampusToolsEngine.serviceDate(friday.plusDays(2), false))
+        assertEquals(friday.plusDays(4), CampusToolsEngine.serviceDate(friday.plusDays(3), false))
+    }
+
+    @Test
+    fun offlineStock_matchesEveryPinAndBundledPhoto() {
+        val machines = json.decodeFromString<CraveboxMachineDataset>(readAsset("cravebox-machines.json")).machines
+        val stock = json.decodeFromString<Map<String, CraveboxInventoryResponse>>(readAsset("cravebox-stock.json"))
+        assertEquals(machines.mapNotNull { it.vpin }.toSet(), stock.keys)
+        for (machine in machines) {
+            val inventory = stock.getValue(machine.vpin!!)
+            assertEquals(machine, inventory.machine)
+            java.time.Instant.parse(inventory.fetchedAt)
+            assertTrue(inventory.items.isNotEmpty())
+            assertEquals(inventory.items.size, inventory.totalItems)
+            assertEquals(inventory.totalItems, inventory.items.distinctBy { it.id }.size)
+            assertEquals(inventory.inStockCount, inventory.items.count { it.inStock })
+            inventory.items.forEach { item ->
+                assertTrue(item.name.isNotBlank() && item.price > 0 && item.category in inventory.categories)
+                assertEquals(item.inStock, (item.left ?: -1) > 0)
+                item.thumbnailAsset?.let { name ->
+                    assertTrue(Regex("[a-f0-9]{16}[.]png").matches(name))
+                    assertTrue(assetFile("products/$name").length() > 0)
+                }
+            }
+        }
+    }
+
+    private val machine = CraveboxMachine(id = "mbh2", vpin = "124020")
+    private val menu = """
+        2 Products
+        You can select upto 3 products
+        Milma Mango Fruit drink
+        200 ml
+        6 in stock
+        ₹ 20.00
+        Add
+        +
+        Galaxy Smooth Milk Chocolate 100
+        0 in stock
+        ₹ 100.00
+        Add
+        +
+        Connection Failed.
+        Retry
+    """.trimIndent()
+
+    @Test
+    fun storefrontReadsCurrentQuantitiesAndReusesLocalPictures() {
+        val catalog = mapOf("milma mango fruit drink 200 ml" to CraveboxItem(name = "Milma Mango Fruit drink 200 ml",
+            category = "Drinks", thumbnailAsset = "fruit.png", left = 19))
+        val result = CraveboxStock.parse(machine, menu, catalog)!!
+        assertEquals("124020", result.machine.vpin)
+        assertEquals(1, result.inStockCount)
+        assertEquals(6, result.items.first().left)
+        assertEquals("fruit.png", result.items.first().thumbnailAsset)
+        assertEquals("Galaxy Smooth Milk Chocolate", result.items.last().name)
+        assertEquals("Snacks", result.items.last().category)
+        assertFalse(result.items.last().inStock)
+    }
+
+    @Test
+    fun rejectIncompleteOrInvalidCatalogs() {
+        for (invalid in listOf("Select a Machine", "", menu.replace("2 Products", "3 Products"),
+            menu.replace("6 in stock", "Unknown"), menu.replace("₹ 20.00", "Loading"), menu.take(100))) {
+            assertNull(CraveboxStock.parse(machine, invalid, emptyMap()))
+        }
+        assertNull(CraveboxStock.parse(machine.copy(vpin = "abc"), menu, emptyMap()))
+    }
+
+    @Test
+    fun refreshChecksOnlyWhenDueAndHandlesClockChanges() {
+        val now = Instant.parse("2026-12-30T14:00:00Z")
+        assertEquals(0L, CraveboxStock.nextCheckMs(null, now))
+        assertEquals(0L, CraveboxStock.nextCheckMs("invalid", now))
+        assertEquals(0L, CraveboxStock.nextCheckMs(now.plusSeconds(3).toString(), now))
+        assertEquals(0L, CraveboxStock.nextCheckMs(now.minusSeconds(300).toString(), now))
+        assertEquals(1_000L, CraveboxStock.nextCheckMs(now.minusSeconds(299).toString(), now))
+        assertEquals(300_000L, CraveboxStock.nextCheckMs(now.toString(), now))
     }
 
     @Test
@@ -142,7 +248,7 @@ class CampusToolsTest {
 
         val craveboxJson = """
             {
-              "machine": { "id": "mbh2", "name": "MBH2", "label": "MBH2", "location": "Mega Boys Hostel 2", "vpin": "124071" },
+              "machine": { "id": "mbh2", "name": "MBH2", "label": "MBH2", "location": "Mega Boys Hostel 2", "vpin": "124020" },
               "fetchedAt": "2026-12-30T12:30:00.000Z",
               "totalItems": 1,
               "inStockCount": 1,

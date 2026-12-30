@@ -226,6 +226,7 @@ data class CraveboxItem(
     val inStock: Boolean = true,
     val imageUrl: String? = null,
     val productCode: String? = null,
+    val thumbnailAsset: String? = null,
 )
 
 @Serializable

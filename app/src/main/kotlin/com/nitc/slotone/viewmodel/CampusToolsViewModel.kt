@@ -3,7 +3,13 @@ package com.nitc.slotone.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.nitc.slotone.data.CampusApiException
+import com.nitc.slotone.engine.CampusToolsEngine
+import com.nitc.slotone.engine.CraveboxStock
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import com.nitc.slotone.data.CampusToolsRepository
 import com.nitc.slotone.model.BusDataset
 import com.nitc.slotone.model.CampusHealthResponse
@@ -44,9 +50,9 @@ data class CampusToolsUiState(
     val laundryTimer: LaundryTimerState? = null,
     val craveboxMachines: List<CraveboxMachine> = emptyList(),
     val craveboxInventories: Map<String, CraveboxInventoryResponse> = emptyMap(),
-    val craveboxLoadingMachine: String? = null,
-    val craveboxErrorCode: String? = null,
-    val craveboxErrorMessage: String? = null,
+    val stockLoaded: Boolean = false,
+    val checkingPin: String? = null,
+    val failedPin: String? = null,
     val healthTesting: Boolean = false,
     val healthResult: CampusHealthResponse? = null,
     val healthError: String? = null,
@@ -60,7 +66,7 @@ class CampusToolsViewModel(application: Application) : AndroidViewModel(applicat
     val state: StateFlow<CampusToolsUiState> = _state.asStateFlow()
 
     private var activeBaseUrl: String = ""
-    private var activeCraveboxId: String = DEFAULT_CRAVEBOX_ID
+    private var stockRequested = false
     private var hasSyncedBase: Boolean = false
 
     init {
@@ -68,6 +74,7 @@ class CampusToolsViewModel(application: Application) : AndroidViewModel(applicat
             val busDeferred = async { runCatching { repo.loadBundledBusDataset() }.getOrDefault(BusDataset()) }
             val messDeferred = async { runCatching { repo.loadBundledMessDataset() }.getOrDefault(MessMenuDataset()) }
             val craveDeferred = async { runCatching { repo.loadBundledCraveboxMachines().machines }.getOrDefault(emptyList()) }
+            repo.clearCraveboxTokens()
             val timer = repo.loadLaundryTimer()
 
             _state.update {
@@ -79,30 +86,61 @@ class CampusToolsViewModel(application: Application) : AndroidViewModel(applicat
                     laundryTimer = timer,
                 )
             }
+        }
+    }
 
-            // Live out of the box: bundled schedules + direct RecVerse refresh, zero user setup.
-            activeBaseUrl = ""
-            activeCraveboxId = DEFAULT_CRAVEBOX_ID
-            hasSyncedBase = true
-            refreshMessLive("")
-            refreshLaundry("", fresh = false)
-            if (repo.hasCraveboxTokens()) {
-                refreshCraveboxInventory("", DEFAULT_CRAVEBOX_ID, fresh = false)
-            }
+    fun updateMachinePin(id: String, pin: String) {
+        if (CampusToolsEngine.machineUrl(pin) == null) return
+        repo.saveMachinePin(id, pin)
+        _state.update { state ->
+            state.copy(craveboxMachines = state.craveboxMachines.map { if (it.id == id) it.copy(vpin = pin) else it })
         }
     }
 
     fun selectTool(tool: CampusToolTab) {
         _state.update { it.copy(activeTool = tool) }
+        if (tool == CampusToolTab.CRAVEBOX && !stockRequested) {
+            stockRequested = true
+            viewModelScope.launch {
+                val snapshots = runCatching { repo.loadStockSnapshots() }.getOrDefault(emptyMap())
+                _state.update { it.copy(craveboxInventories = snapshots, stockLoaded = true) }
+            }
+        }
     }
 
-    fun onApiBaseUrlChanged(baseUrl: String, selectedCraveboxId: String) {
+    // The caller owns the lifecycle. Switching pins or leaving Cravebox cancels the reader.
+    suspend fun watchStock(machine: CraveboxMachine, force: Boolean) {
+        val pin = machine.vpin ?: return
+        val previous = state.value.craveboxInventories[pin]
+        if (!force) delay(CraveboxStock.nextCheckMs(previous?.fetchedAt))
+        while (currentCoroutineContext().isActive) {
+            _state.update { it.copy(checkingPin = pin, failedPin = null) }
+            try {
+                val result = try {
+                    repo.refreshStock(machine)
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    null
+                }
+                currentCoroutineContext().ensureActive()
+                if (result != null) {
+                    _state.update { it.copy(craveboxInventories = it.craveboxInventories + (pin to result)) }
+                    repo.cacheStock(state.value.craveboxInventories)
+                } else {
+                    _state.update { it.copy(failedPin = pin) }
+                }
+            } finally {
+                _state.update { if (it.checkingPin == pin) it.copy(checkingPin = null) else it }
+            }
+            delay(CraveboxStock.INTERVAL_MS)
+        }
+    }
+
+    fun onApiBaseUrlChanged(baseUrl: String) {
         val normalized = CampusToolsRepository.normalizeBaseUrl(baseUrl).orEmpty()
-        val effectiveMachine = selectedCraveboxId.ifBlank { DEFAULT_CRAVEBOX_ID }
         val baseChanged = !hasSyncedBase || normalized != activeBaseUrl
-        val machineChanged = effectiveMachine != activeCraveboxId
         activeBaseUrl = normalized
-        activeCraveboxId = effectiveMachine
         if (baseChanged) {
             hasSyncedBase = true
             _state.update {
@@ -113,9 +151,6 @@ class CampusToolsViewModel(application: Application) : AndroidViewModel(applicat
                     messLiveLoaded = false,
                     laundryStatus = null,
                     laundryError = null,
-                    craveboxInventories = emptyMap(),
-                    craveboxErrorCode = null,
-                    craveboxErrorMessage = null,
                     healthResult = null,
                     healthError = null,
                 )
@@ -123,14 +158,6 @@ class CampusToolsViewModel(application: Application) : AndroidViewModel(applicat
             refreshMessLive(normalized)
             refreshLaundry(normalized, fresh = false)
         }
-        if (baseChanged || machineChanged) {
-            refreshCraveboxInventory(normalized, effectiveMachine, fresh = false)
-        }
-    }
-
-    fun onCraveboxTokensCaptured(idToken: String, appCheckToken: String) {
-        repo.saveCraveboxTokens(idToken, appCheckToken)
-        refreshCraveboxInventory(activeBaseUrl, activeCraveboxId, fresh = true)
     }
 
     fun testConnection(rawUrl: String) {
@@ -212,43 +239,6 @@ class CampusToolsViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    fun refreshCraveboxInventory(baseUrl: String, machineId: String, fresh: Boolean = false) {
-        val base = CampusToolsRepository.normalizeBaseUrl(baseUrl).orEmpty()
-        val effectiveMachine = machineId.ifBlank { DEFAULT_CRAVEBOX_ID }
-        activeCraveboxId = effectiveMachine
-        viewModelScope.launch {
-            _state.update {
-                it.copy(
-                    craveboxLoadingMachine = effectiveMachine,
-                    craveboxErrorCode = null,
-                    craveboxErrorMessage = null,
-                )
-            }
-            repo.fetchCraveboxInventory(base, effectiveMachine, fresh = fresh).fold(
-                onSuccess = { inv ->
-                    _state.update {
-                        it.copy(
-                            craveboxInventories = it.craveboxInventories + (effectiveMachine to inv),
-                            craveboxLoadingMachine = null,
-                            craveboxErrorCode = null,
-                            craveboxErrorMessage = null,
-                        )
-                    }
-                },
-                onFailure = { err ->
-                    val apiErr = err as? CampusApiException
-                    _state.update {
-                        it.copy(
-                            craveboxLoadingMachine = null,
-                            craveboxErrorCode = apiErr?.errorCode ?: "NETWORK_ERROR",
-                            craveboxErrorMessage = apiErr?.message ?: (err.message ?: "Could not reach Cravebox."),
-                        )
-                    }
-                },
-            )
-        }
-    }
-
     fun startLaundryTimer(label: String, durationMinutes: Int) {
         val timer = LaundryTimerState(
             label = label,
@@ -262,9 +252,5 @@ class CampusToolsViewModel(application: Application) : AndroidViewModel(applicat
     fun clearLaundryTimer() {
         repo.saveLaundryTimer(null)
         _state.update { it.copy(laundryTimer = null) }
-    }
-
-    companion object {
-        private const val DEFAULT_CRAVEBOX_ID = "mbh2"
     }
 }

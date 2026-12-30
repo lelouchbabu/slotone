@@ -1,19 +1,19 @@
 {
- "source": "RecVerse Cravebox screen (com.nitc.recverse) machine chips + V-Pin codes recovered from libapp.so (captured 2026-12-30). Live stock is read from Vendekin Firestore via Firebase Auth + App Check tokens.",
+ "source": "NITC machine shortcuts. MBH2 per FOSS Cell NITC, https://fosscellnitcalicut.github.io/dev-inductions-26-27/",
  "machines": [
   {
    "id": "mbh2",
    "name": "MBH2",
    "label": "MBH2",
    "location": "Mega Boys Hostel 2",
-   "vpin": "124071"
+   "vpin": "124020"
   },
   {
    "id": "mbh1",
    "name": "MBH1",
    "label": "MBH1",
    "location": "Mega Boys Hostel 1",
-   "vpin": "124005"
+   "vpin": "124082"
   },
   {
    "id": "a-hostel",
@@ -48,15 +48,15 @@
    "name": "LH",
    "label": "LH",
    "location": "Ladies Hostel",
-   "vpin": "124020"
+   "vpin": "124071"
   },
   {
    "id": "lh-stationery",
    "name": "LH (Stationery)",
    "label": "LH (Stationery)",
    "location": "Ladies Hostel (Stationery)",
-   "vpin": "124082"
+   "vpin": "124005"
   }
  ],
- "vpinNotes": "The eight 6-digit V-Pin codes were extracted from the RecVerse Flutter binary in the same order as the app's machine list (MBH2, MBH1, A Hostel, B Hostel, C Hostel, MLH, LH, LH (Stationery)). The app showed live cached stock for both MBH2 and C Hostel on device, confirming those machines exist; verify each V-Pin against the machine QR/sticker or RecVerse V-Pin entry screen if a machine rejects requests. Update entries here if Vendekin rotates a machine code."
+ "vpinNotes": "Remaining locations are provisional, including LH, MBH1 and LH (Stationery). Verify the six digits against the machine display and correct them in Tools if needed."
 }
