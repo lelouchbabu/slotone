@@ -1,17 +1,17 @@
 package com.nitc.slotone.ui.theme
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.material3.Typography
-import androidx.compose.material3.lightColorScheme
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -24,72 +24,76 @@ import com.nitc.slotone.model.SubjectColorId
 @Immutable
 class SlotPalette(val dark: Boolean) {
     // Cool-slate obsidian elevation ladder in dark mode (Canvas < SurfaceSubtle < Surface < SurfaceElevated < SurfaceMuted)
-    val Canvas = if (dark) Color(0xFF0B0E14) else Color(0xFFF8FAFC)
-    val SurfaceSubtle = if (dark) Color(0xFF10141C) else Color(0xFFEEF2F7)
-    val Surface = if (dark) Color(0xFF151A23) else Color(0xFFFFFFFF)
-    val SurfaceElevated = if (dark) Color(0xFF1B212D) else Color(0xFFFFFFFF)
-    val SurfaceMuted = if (dark) Color(0xFF212836) else Color(0xFFF1F5F9)
-    val SurfaceHighlight = if (dark) Color(0xFF253247) else Color(0xFFE5EDF9)
+    val Canvas = if (dark) Color(0xFF0D111C) else Color(0xFFF8FAFC)
+    val SurfaceSubtle = if (dark) Color(0xFF141A29) else Color(0xFFEEF2F7)
+    val Surface = if (dark) Color(0xFF192132) else Color(0xFFFFFFFF)
+    val SurfaceElevated = if (dark) Color(0xFF222D43) else Color(0xFFFFFFFF)
+    val SurfaceMuted = if (dark) Color(0xFF28344B) else Color(0xFFF1F5F9)
+    val SurfaceHighlight = if (dark) Color(0xFF293D61) else Color(0xFFE5EDF9)
 
     // Perimeter Borders & Gridlines
-    val Hairline = if (dark) Color(0xFF232B39) else Color(0xFFE8EDF4)
-    val HairlineStrong = if (dark) Color(0xFF344054) else Color(0xFFCBD5E1)
-    val GridLine = if (dark) Color(0xFF1F2735) else Color(0xFFE5ECF5)
-    val SheetScrim = if (dark) Color(0xB305070B) else Color(0x520F172A)
+    val Hairline = if (dark) Color(0xFF283349) else Color(0xFFE8EDF4)
+    val HairlineStrong = if (dark) Color(0xFF40506C) else Color(0xFFCBD5E1)
+    val GridLine = if (dark) Color(0xFF222D40) else Color(0xFFE5ECF5)
+    val SheetScrim = if (dark) Color(0xAC030611) else Color(0x520F172A)
 
-    val InkPrimary = if (dark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
-    val InkSecondary = if (dark) Color(0xFFB8C4D4) else Color(0xFF475569)
-    val InkMuted = if (dark) Color(0xFF96A4B8) else Color(0xFF58687E)
-    val InkSubtle = if (dark) Color(0xFF6B798E) else Color(0xFF78889E)
+    val InkPrimary = if (dark) Color(0xFFF2F5FF) else Color(0xFF0F172A)
+    val InkSecondary = if (dark) Color(0xFFC5D0E5) else Color(0xFF475569)
+    val InkMuted = if (dark) Color(0xFFA5B4CF) else Color(0xFF58687E)
+    val InkSubtle = if (dark) Color(0xFF93A4C1) else Color(0xFF5E6F84)
 
     // Primary Interactive & Accent Tokens (signature cobalt in dark mode instead of glaring white slabs)
-    val Action = if (dark) Color(0xFF2E68E6) else Color(0xFF0F172A)
+    val Action = if (dark) Color(0xFF315ED5) else Color(0xFF0F172A)
     val OnAction = Color.White
-    val Selection = if (dark) Color(0xFF2E68E6) else Color(0xFF0F172A)
+    val Selection = Action
+    val DateFill = if (dark) Color(0xFFA7C4FF) else Color(0xFF245BE0)
+    val OnDate = if (dark) Color(0xFF0B224B) else Color.White
+    val TabFill = if (dark) Color(0xFF293F66) else Color(0xFFE2ECFF)
+    val TabInk = if (dark) Color(0xFFC6DAFF) else Color(0xFF1749BE)
 
-    val Accent = if (dark) Color(0xFF82B3FF) else Color(0xFF2058D6)
-    val AccentSoft = if (dark) Color(0xFF132036) else Color(0xFFEFF6FF)
-    val AccentBorder = if (dark) Color(0xFF274069) else Color(0xFFBFDBFE)
-    val AccentButton = if (dark) Color(0xFF2E68E6) else Color(0xFF2563EB)
+    val Accent = if (dark) Color(0xFF98BBFF) else Color(0xFF2058D6)
+    val AccentSoft = if (dark) Color(0xFF182B4B) else Color(0xFFEFF6FF)
+    val AccentBorder = if (dark) Color(0xFF304E80) else Color(0xFFBFDBFE)
+    val AccentButton = if (dark) Color(0xFF315ED5) else Color(0xFF2563EB)
     val OnAccent = Color.White
 
-    val Safe = if (dark) Color(0xFF6CE5A6) else Color(0xFF15803D)
+    val Safe = if (dark) Color(0xFF6CE5A6) else Color(0xFF12743B)
     val OnSafe = if (dark) Color(0xFF072115) else Color.White
-    val SafeSoft = if (dark) Color(0xFF0E231B) else Color(0xFFECFDF5)
-    val SafeBorder = if (dark) Color(0xFF1D4736) else Color(0xFFA7F3D0)
-    val SafeButton = if (dark) Color(0xFF147D4B) else Color(0xFF059669)
+    val SafeSoft = if (dark) Color(0xFF10312C) else Color(0xFFECFDF5)
+    val SafeBorder = if (dark) Color(0xFF245444) else Color(0xFFA7F3D0)
+    val SafeButton = if (dark) Color(0xFF147D4B) else Color(0xFF047853)
     val OnSafeButton = Color.White
 
-    val Danger = if (dark) Color(0xFFFF8F8F) else Color(0xFFDC2626)
+    val Danger = if (dark) Color(0xFFFF8F8F) else Color(0xFFCA2432)
     val OnDanger = if (dark) Color(0xFF2E0B0E) else Color.White
-    val DangerSoft = if (dark) Color(0xFF291418) else Color(0xFFFEF2F2)
-    val DangerBorder = if (dark) Color(0xFF542830) else Color(0xFFFECACA)
-    val DangerButton = if (dark) Color(0xFFC2303B) else Color(0xFFDC2626)
+    val DangerSoft = if (dark) Color(0xFF361F2B) else Color(0xFFFEF2F2)
+    val DangerBorder = if (dark) Color(0xFF633342) else Color(0xFFFECACA)
+    val DangerButton = if (dark) Color(0xFFC2303B) else Color(0xFFCA2432)
     val OnDangerButton = Color.White
 
-    val Warning = if (dark) Color(0xFFF6C46D) else Color(0xFFB45309)
+    val Warning = if (dark) Color(0xFFF6C46D) else Color(0xFFA84B08)
     val OnWarning = if (dark) Color(0xFF2B1907) else Color.White
-    val WarningSoft = if (dark) Color(0xFF211B13) else Color(0xFFFFFBEB)
-    val WarningBorder = if (dark) Color(0xFF47371F) else Color(0xFFFDE68A)
+    val WarningSoft = if (dark) Color(0xFF30281E) else Color(0xFFFFFBEB)
+    val WarningBorder = if (dark) Color(0xFF564327) else Color(0xFFFDE68A)
 
     val Exam = if (dark) Color(0xFFFFAD7A) else Color(0xFFC2410C)
-    val ExamSoft = if (dark) Color(0xFF261812) else Color(0xFFFFF7ED)
+    val ExamSoft = if (dark) Color(0xFF33231F) else Color(0xFFFFF7ED)
     val ExamBorder = if (dark) Color(0xFF523123) else Color(0xFFFED7AA)
 
     val Fest = if (dark) Color(0xFFC2A6FF) else Color(0xFF7C3AED)
-    val FestSoft = if (dark) Color(0xFF1C172B) else Color(0xFFF5F3FF)
+    val FestSoft = if (dark) Color(0xFF28213F) else Color(0xFFF5F3FF)
     val FestBorder = if (dark) Color(0xFF3C305B) else Color(0xFFDDD6FE)
 
     val Buffer = if (dark) Color(0xFF6ED5CA) else Color(0xFF0F766E)
-    val BufferSoft = if (dark) Color(0xFF102326) else Color(0xFFF0FDFA)
+    val BufferSoft = if (dark) Color(0xFF113034) else Color(0xFFF0FDFA)
     val BufferBorder = if (dark) Color(0xFF21464C) else Color(0xFF99F6E4)
 
-    val Enrollment = if (dark) Color(0xFFEBC873) else Color(0xFFA16207)
-    val EnrollmentSoft = if (dark) Color(0xFF201C14) else Color(0xFFFEFCE8)
+    val Enrollment = if (dark) Color(0xFFEBC873) else Color(0xFF935B06)
+    val EnrollmentSoft = if (dark) Color(0xFF302A20) else Color(0xFFFEFCE8)
 
     // Sheet & Matrix Header Surfaces
-    val SheetHeaderBg = if (dark) Color(0xFF10141C) else Color(0xFFF4F7FB)
-    val SheetTodayBg = if (dark) Color(0xFF152236) else Color(0xFFEBF3FF)
+    val SheetHeaderBg = if (dark) Color(0xFF141A29) else Color(0xFFF4F7FB)
+    val SheetTodayBg = if (dark) Color(0xFF1A3050) else Color(0xFFEBF3FF)
 }
 
 data class SubjectPalette(
@@ -102,6 +106,7 @@ data class SubjectPalette(
 
 private val lightPalette = SlotPalette(false)
 private val darkPalette = SlotPalette(true)
+internal fun paletteFor(dark: Boolean) = if (dark) darkPalette else lightPalette
 private val LocalPalette = staticCompositionLocalOf { lightPalette }
 
 val SlotOneColors: SlotPalette
@@ -126,8 +131,8 @@ private val darkSubjects = SubjectColorId.entries.associateWith {
         SubjectColorId.SLATE -> Color(0xFFA4B4CC)
     }
     SubjectPalette(
-        fill = lerp(darkPalette.Surface, accent, .18f),
-        onFill = lerp(accent, Color.White, .48f),
+        fill = lerp(darkPalette.Surface, accent, .21f),
+        onFill = lerp(accent, Color.White, .56f),
         soft = lerp(darkPalette.Surface, accent, .09f),
         accent = accent,
         border = lerp(darkPalette.Surface, accent, .38f),
@@ -279,6 +284,16 @@ private fun SlotPalette.materialScheme() = (if (dark) darkColorScheme() else lig
     onSecondary = Canvas,
     secondaryContainer = SurfaceMuted,
     onSecondaryContainer = InkPrimary,
+    tertiary = Buffer,
+    onTertiary = if (dark) Canvas else OnAccent,
+    tertiaryContainer = BufferSoft,
+    onTertiaryContainer = Buffer,
+    inverseSurface = InkPrimary,
+    inverseOnSurface = Canvas,
+    inversePrimary = if (dark) lightPalette.Accent else darkPalette.Accent,
+    surfaceTint = Accent,
+    surfaceDim = if (dark) Canvas else SurfaceSubtle,
+    surfaceBright = if (dark) SurfaceMuted else Surface,
     background = Canvas,
     onBackground = InkPrimary,
     surface = Surface,
@@ -309,7 +324,11 @@ val DmSans = FontFamily(
 )
 
 val SlotOneTypography = Typography(
-    bodyLarge = TextStyle(fontFamily = DmSans, fontSize = 16.sp),
+    displayLarge = TextStyle(fontFamily = DmSans, fontWeight = FontWeight.Bold, fontSize = 56.sp, lineHeight = 64.sp),
+    displayMedium = TextStyle(fontFamily = DmSans, fontWeight = FontWeight.Bold, fontSize = 44.sp, lineHeight = 52.sp),
+    headlineLarge = TextStyle(fontFamily = DmSans, fontWeight = FontWeight.Bold, fontSize = 34.sp,
+        lineHeight = 40.sp, letterSpacing = (-1.35).sp),
+    bodyLarge = TextStyle(fontFamily = DmSans, fontSize = 16.sp, lineHeight = 22.sp),
     displaySmall = TextStyle(
         fontFamily = DmSans,
         fontWeight = FontWeight.Bold,
@@ -400,7 +419,7 @@ fun SlotOneTheme(
     onAppearanceChange: (Appearance) -> Unit,
     content: @Composable () -> Unit,
 ) {
-    val palette = if (dark) darkPalette else lightPalette
+    val palette = paletteFor(dark)
     CompositionLocalProvider(
         LocalPalette provides palette,
         LocalContentColor provides palette.InkPrimary,

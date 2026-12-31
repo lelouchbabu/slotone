@@ -356,6 +356,15 @@ fun SlotOneApp(
                     )
                 }
             }
+            val calendarBadgeCount = remember(uiState.tasks) {
+                val buckets = TaskTimes.bucketTasks(uiState.tasks)
+                buckets.overdue.size + buckets.today.size
+            }
+            BottomNavigation(
+                activeTab = uiState.activeTab,
+                onSelectTab = viewModel::selectTab,
+                calendarBadgeCount = calendarBadgeCount,
+            )
         }
 
         AnimatedToastOverlay(
@@ -365,17 +374,6 @@ fun SlotOneApp(
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 .padding(bottom = 90.dp),
-        )
-
-        val calendarBadgeCount = remember(uiState.tasks) {
-            val buckets = TaskTimes.bucketTasks(uiState.tasks)
-            buckets.overdue.size + buckets.today.size
-        }
-        BottomNavigation(
-            activeTab = uiState.activeTab,
-            onSelectTab = viewModel::selectTab,
-            calendarBadgeCount = calendarBadgeCount,
-            modifier = Modifier.align(Alignment.BottomCenter),
         )
     }
 

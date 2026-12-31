@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -44,19 +43,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -83,7 +83,6 @@ import com.nitc.slotone.model.Subject
 import com.nitc.slotone.model.TaskPriority
 import com.nitc.slotone.ui.components.TactileCheckbox
 import com.nitc.slotone.ui.components.bounceClick
-import com.nitc.slotone.ui.components.circledDate
 import com.nitc.slotone.ui.components.currentMinute
 import com.nitc.slotone.ui.sheets.formatTaskDueMeta
 import com.nitc.slotone.ui.theme.SlotOneColors
@@ -285,30 +284,9 @@ fun TodayScreen(
         }
     }
 
-    val selectedDayTasks = remember(tasks, selectedDate, todayIso, clock) {
-        val relevant = tasks.filter { task ->
-            if (task.completed || task.dueDate.isNullOrBlank()) return@filter false
-            if (selectedDate == todayIso) {
-                task.dueDate <= todayIso
-            } else {
-                task.dueDate == selectedDate
-            }
-        }
-        relevant.sortedWith(
-            compareBy<StudentTask>(
-                {
-                    val dl = TaskTimes.deadline(it.dueDate, it.dueTime)
-                    if (dl != null && dl.isBefore(clock)) 0 else 1
-                },
-                { if (it.priority == TaskPriority.HIGH) 0 else 1 },
-                { TaskTimes.deadline(it.dueDate, it.dueTime) ?: LocalDateTime.MAX },
-            ).thenByDescending { it.createdAt }
-        )
-    }
-
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 0.dp, bottom = 112.dp),
+        contentPadding = PaddingValues(top = 0.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         item(key = "date") {
@@ -317,7 +295,7 @@ fun TodayScreen(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Row(Modifier.weight(1f).clickable { onOpenAcademicDayDetail(day) }.padding(start = 5.dp, top = 9.dp, bottom = 9.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        val date = if (isViewingToday) "${parsedSelected.dayOfMonth} $monthName"
+                        val date = if (isViewingToday && LocalDensity.current.fontScale <= 1.15f) "${parsedSelected.dayOfMonth} $monthName"
                             else TimetableEngine.formatShortDate(selectedDate)
                         val note = day.instructionalDayNumber?.let { "Day $it of 65" } ?: day.kind.label
                         Text("$date  ·  $note", Modifier.weight(1f, fill = false), fontSize = 15.sp,
@@ -333,45 +311,49 @@ fun TodayScreen(
                         Icon(Icons.Rounded.ChevronRight, "Next week")
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth()) {
+                val c = SlotOneColors
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 3.dp)
+                    .background(c.Surface, RoundedCornerShape(23.dp)).padding(5.dp)) {
                     weekStripDays.forEach { day ->
                         val active = day.iso == selectedDate
+                        val today = day.iso == todayIso
                         val tone = day.info.kind.tone(day.info.isTimetableSwap)
-                        val special = day.info.isTimetableSwap || day.info.kind !in listOf(
-                            AcademicDayKind.INSTRUCTIONAL, AcademicDayKind.WEEKEND, AcademicDayKind.BREAK)
+                        val special = day.info.isTimetableSwap || when (day.info.kind) {
+                            AcademicDayKind.INSTRUCTIONAL, AcademicDayKind.WEEKEND, AcademicDayKind.BREAK -> false
+                            else -> true
+                        }
                         Column(
-                            Modifier.weight(1f).semantics { selected = active }
-                                .clickable { onSelectDateInWeek(day.iso) }.padding(vertical = 4.dp),
+                            Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
+                                .background(when {
+                                    active -> c.DateFill
+                                    today -> c.AccentSoft
+                                    else -> Color.Transparent
+                                })
+                                .semantics { selected = active }
+                                .clickable { onSelectDateInWeek(day.iso) }.padding(vertical = 9.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Text(day.info.dayKey.shortLabel, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                                color = if (active) SlotOneColors.Accent else SlotOneColors.InkMuted)
-                            Spacer(Modifier.height(4.dp))
-                            Box(Modifier.size(42.dp).circledDate(active).background(when {
-                                active -> Color.Transparent
-                                day.iso == todayIso -> SlotOneColors.AccentSoft
-                                else -> Color.Transparent
-                            }, CircleShape), contentAlignment = Alignment.Center) {
-                                Text(day.dayNumber.toString(), fontSize = 17.sp, fontWeight = FontWeight.Bold,
-                                    color = when {
-                                        active -> SlotOneColors.Accent
-                                        day.iso == todayIso -> SlotOneColors.Accent
-                                        special -> tone.fg
-                                        else -> SlotOneColors.InkPrimary
-                                    })
-                            }
-                            Spacer(Modifier.height(4.dp))
+                            Text(day.info.dayKey.shortLabel, fontSize = 12.sp, lineHeight = 16.sp,
+                                fontWeight = FontWeight.Medium, maxLines = 1,
+                                color = if (active) c.OnDate else if (today) c.Accent else c.InkMuted)
+                            Spacer(Modifier.height(3.dp))
+                            Text(day.dayNumber.toString(), fontSize = 18.sp, lineHeight = 22.sp,
+                                fontWeight = FontWeight.Bold, color = when {
+                                    active -> c.OnDate
+                                    today -> c.Accent
+                                    special -> tone.fg
+                                    else -> c.InkPrimary
+                                })
+                            Spacer(Modifier.height(6.dp))
                             Box(Modifier.height(4.dp).width((4 + day.activeClassCount * 2).dp).background(when {
+                                !special && day.activeClassCount == 0 -> Color.Transparent
+                                active -> c.OnDate
                                 special -> tone.dot
-                                day.activeClassCount > 0 -> SlotOneColors.HairlineStrong
-                                else -> Color.Transparent
+                                else -> c.InkMuted
                             }, CircleShape))
                         }
                     }
                 }
-                Spacer(Modifier.height(6.dp))
-                HorizontalDivider(color = SlotOneColors.Hairline)
             }
         }
 
@@ -410,6 +392,27 @@ fun TodayScreen(
                 }
                 val pageSummary = remember(pageIso, pageSessions, tasks) {
                     TimetableEngine.computeDaySummary(pageIso, pageSessions, tasks)
+                }
+
+                val pageTasks = remember(tasks, pageIso, todayIso, clock) {
+                    val relevant = tasks.filter { task ->
+                        if (task.completed || task.dueDate.isNullOrBlank()) return@filter false
+                        if (pageIso == todayIso) {
+                            task.dueDate <= todayIso
+                        } else {
+                            task.dueDate == pageIso
+                        }
+                    }
+                    relevant.sortedWith(
+                        compareBy<StudentTask>(
+                            {
+                                val dl = TaskTimes.deadline(it.dueDate, it.dueTime)
+                                if (dl != null && dl.isBefore(clock)) 0 else 1
+                            },
+                            { if (it.priority == TaskPriority.HIGH) 0 else 1 },
+                            { TaskTimes.deadline(it.dueDate, it.dueTime) ?: LocalDateTime.MAX },
+                        ).thenByDescending { it.createdAt }
+                    )
                 }
 
                 val showAcademicEventBanner = pageDayInfo.isTimetableSwap ||
@@ -478,7 +481,7 @@ fun TodayScreen(
                                 val count = pageSummary.activeClasses
                                 val duration = formatDurationCompact(pageSummary.totalClassMinutes)
                                 val classes = if (count == 1) "1 class" else "$count classes"
-                                Text(if (pageIso == todayIso && allTodayClassesDone) "Day complete"
+                                Text(if (pageIso == todayIso && allTodayClassesDone) classes
                                     else listOfNotNull(classes, duration).joinToString("  ·  "),
                                     Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                                 if (unmarkedActive.size >= 2 && pageIso <= todayIso) {
@@ -550,22 +553,25 @@ fun TodayScreen(
                             }
                             if (pageIso == todayIso && allTodayClassesDone && tomorrowPreview != null) {
                                 val (info, first) = tomorrowPreview
-                                TextButton(onClick = { onJumpToDate(tomorrowIso) }) {
-                                    Text("Tomorrow  ·  " + (first?.let { "${it.periodId.startTime}  ${it.subject.name}" }
-                                        ?: if (info.hasRegularClasses) "No classes" else info.title))
-                                    Icon(Icons.Rounded.ChevronRight, null)
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                                    .background(SlotOneColors.AccentSoft).clickable { onJumpToDate(tomorrowIso) }
+                                    .padding(horizontal = 15.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Tomorrow" + (first?.let { "  ·  ${it.periodId.startTime}" } ?: ""),
+                                            fontSize = 13.sp, fontWeight = FontWeight.Bold, color = SlotOneColors.Accent)
+                                        Text(first?.subject?.name ?: if (info.hasRegularClasses) "No classes" else info.title,
+                                            fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                                    }
+                                    Icon(Icons.Rounded.ChevronRight, null, tint = SlotOneColors.Accent)
                                 }
                             }
                         }
                     }
+                    if (pageTasks.isNotEmpty()) {
+                        SelectedDayTasks(pageTasks, subjectsById, todayDate, clock, onToggleTask, onOpenTasksTab)
+                    }
                 }
-            }
-        }
-
-        if (selectedDayTasks.isNotEmpty()) {
-            item(key = "selected_day_tasks") {
-                SelectedDayTasks(selectedDayTasks, subjectsById, todayDate,
-                    clock, onToggleTask, onOpenTasksTab, Modifier.padding(horizontal = 18.dp))
             }
         }
     }
@@ -618,9 +624,14 @@ private fun ScheduleRow(
     val marked = status == AttendanceStatus.PRESENT || status == AttendanceStatus.ABSENT
     val present = status == AttendanceStatus.PRESENT
     val ink = if (present) SlotOneColors.Safe else SlotOneColors.Danger
-    Column(if (featured) Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(pal.fill)
-        .clickable(onClick = onClick).padding(horizontal = 19.dp, vertical = 12.dp)
-        else Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 5.dp)) {
+    val c = SlotOneColors
+    val shape = RoundedCornerShape(if (featured) 24.dp else 19.dp)
+    val backdrop = if (featured) {
+        Modifier.background(Brush.linearGradient(listOf(pal.fill, lerp(pal.fill, pal.soft, .72f))))
+            .border(1.dp, pal.border, shape)
+    } else Modifier.background(c.Surface)
+    Column(Modifier.fillMaxWidth().clip(shape).then(backdrop).clickable(onClick = onClick)
+        .padding(horizontal = if (featured) 18.dp else 12.dp, vertical = if (featured) 15.dp else 10.dp)) {
         if (featured) {
             val label = if (live) "Now  ·  ${formatDurationCompact(end.endMinutes - nowMinutes)} left"
                 else "Up next  ·  in ${formatDurationCompact(session.periodId.startMinutes - nowMinutes)}"
@@ -629,7 +640,7 @@ private fun ScheduleRow(
                     Text(label, fontSize = 14.sp, color = pal.onFill, fontWeight = FontWeight.Bold)
                     Text(session.subject.name, Modifier.padding(vertical = 5.dp), fontSize = 26.sp,
                         lineHeight = 29.sp, letterSpacing = (-0.9).sp, fontWeight = FontWeight.Bold)
-                    Text(details, fontSize = 14.sp, color = SlotOneColors.InkSecondary)
+                    if (details.isNotEmpty()) Text(details, fontSize = 14.sp, color = pal.onFill)
                 }
                 ClassClock(if (live) nowMinutes else session.periodId.startMinutes,
                     if (live) (nowMinutes - session.periodId.startMinutes).toFloat() /
@@ -649,15 +660,22 @@ private fun ScheduleRow(
             }
         } else {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.width(59.dp)) {
-                    Text(time, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Text(end.endTime, fontSize = 13.sp, color = SlotOneColors.InkMuted)
+                Column(Modifier.width(57.dp)
+                    .background(if (canceled) c.SurfaceMuted else pal.fill, RoundedCornerShape(13.dp))
+                    .padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    val tint = if (canceled) c.InkMuted else pal.onFill
+                    Text(time, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, color = tint)
+                    Text(end.endTime, fontSize = 12.sp, lineHeight = 17.sp, color = tint)
                 }
-                Box(Modifier.width(3.dp).height(34.dp).background(if (canceled) SlotOneColors.HairlineStrong else pal.accent, CircleShape))
-                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                    Text(session.subject.name, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold,
+                Column(Modifier.weight(1f).padding(start = 11.dp, end = 5.dp)) {
+                    Text(session.subject.name, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold,
                         textDecoration = if (canceled) TextDecoration.LineThrough else null)
-                    Text(if (canceled) "Canceled" else details, fontSize = 13.sp, color = SlotOneColors.InkMuted)
+                    val meta = when {
+                        canceled -> "Canceled"
+                        status == AttendanceStatus.NOT_TAKEN -> "Not taken"
+                        else -> details
+                    }
+                    if (meta.isNotBlank()) Text(meta, fontSize = 13.sp, lineHeight = 18.sp, color = c.InkMuted)
                 }
                 if (canceled) {
                     TextButton(onClick = restore) { Text("Restore") }
@@ -667,17 +685,20 @@ private fun ScheduleRow(
                             if (present) "Present, change attendance" else "Absent, change attendance",
                             Modifier.size(28.dp).background(ink.copy(alpha = 0.09f), CircleShape).padding(5.dp), tint = ink)
                     }
+                } else {
+                    AttendanceChoice(true) { changing = false; mark(AttendanceStatus.PRESENT) }
+                    AttendanceChoice(false) { changing = false; mark(AttendanceStatus.ABSENT) }
                 }
             }
         }
-        if (!canceled && (changing || !marked)) {
+        if (featured && !canceled && (changing || !marked)) {
             if (status == AttendanceStatus.NOT_TAKEN) Text("Not taken", fontSize = 13.sp, color = pal.onFill)
-            Row(Modifier.padding(start = if (featured) 0.dp else 74.dp, top = 9.dp),
+            Row(Modifier.padding(top = 9.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (choice in listOf(AttendanceStatus.PRESENT, AttendanceStatus.ABSENT)) {
                     val yes = choice == AttendanceStatus.PRESENT
                     Row(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                        .background(if (featured) SlotOneColors.Surface.copy(alpha = .82f) else SlotOneColors.SurfaceSubtle)
+                        .background(c.Surface.copy(alpha = .82f))
                         .semantics { selected = status == choice }.bounceClick(haptic = true) { changing = false; mark(choice) }
                         .padding(vertical = 12.dp), horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically) {
@@ -692,17 +713,34 @@ private fun ScheduleRow(
 }
 
 @Composable
+private fun AttendanceChoice(present: Boolean, onClick: () -> Unit) {
+    val c = SlotOneColors
+    Box(Modifier.size(48.dp).clip(CircleShape).bounceClick(haptic = true, onClick = onClick),
+        contentAlignment = Alignment.Center) {
+        Icon(
+            if (present) Icons.Rounded.Check else Icons.Rounded.Close,
+            if (present) "Mark present" else "Mark absent",
+            Modifier.size(37.dp).background(if (present) c.SafeSoft else c.DangerSoft, CircleShape).padding(8.dp),
+            tint = if (present) c.Safe else c.Danger,
+        )
+    }
+}
+
+@Composable
 private fun ClassClock(minutes: Int, progress: Float, accent: Color) {
     val colors = SlotOneColors
     Canvas(Modifier.size(75.dp)) {
         val radius = size.minDimension / 2
         val ink = colors.InkPrimary
+        drawCircle(accent.copy(alpha = .18f))
         drawCircle(colors.Surface, radius * .92f)
         drawArc(accent, -90f, 360f * progress.coerceIn(0f, 1f), false, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
-        repeat(12) { index ->
-            rotate(index * 30f) {
-                drawLine(ink, Offset(radius, radius * .19f), Offset(radius, radius * (if (index % 3 == 0) .31f else .24f)),
-                    1.5.dp.toPx(), StrokeCap.Round)
+        repeat(60) { index ->
+            rotate(index * 6f) {
+                val major = index % 5 == 0
+                drawLine(if (major) ink else colors.HairlineStrong, Offset(radius, radius * .18f),
+                    Offset(radius, radius * (if (major) .29f else .21f)),
+                    (if (major) 1.5.dp else .75.dp).toPx(), StrokeCap.Round)
             }
         }
         rotate(minutes * .5f) { drawLine(ink, center, Offset(radius, radius * .62f), 3.dp.toPx(), StrokeCap.Round) }
@@ -722,7 +760,6 @@ private fun SelectedDayTasks(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
-        HorizontalDivider(color = SlotOneColors.Hairline)
         Row(Modifier.fillMaxWidth().clickable(onClick = onOpenPlanner).padding(vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text("Deadlines", Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.Bold)

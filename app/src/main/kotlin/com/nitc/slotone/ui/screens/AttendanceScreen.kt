@@ -26,11 +26,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Add
@@ -46,6 +49,7 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -230,72 +234,38 @@ fun AttendanceScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 124.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         if (overall.perSubject.isNotEmpty()) item(key = "overview") {
-            Column(Modifier.padding(top = 6.dp, bottom = 9.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    val pct = overall.percentage?.let { "${it.toString().removeSuffix(".0")}%" } ?: "—"
-                    Text(pct, Modifier.weight(1f, fill = false), fontSize = 54.sp, lineHeight = 60.sp,
-                        fontWeight = FontWeight.Bold, letterSpacing = (-2.7).sp)
-                    Column(Modifier.weight(1f).padding(start = 16.dp)) {
-                        Text("${overall.present} of ${overall.conducted} attended", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        Text(summary, color = SlotOneColors.InkMuted, fontSize = 14.sp)
+            val c = SlotOneColors
+            Row(Modifier.fillMaxWidth().background(c.Surface, RoundedCornerShape(24.dp))
+                .padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                OpenArcAttendanceGauge(
+                    percentage = overall.percentage,
+                    animatedPercent = { gaugeAnim.value },
+                    targetPercent = globalTarget,
+                    arcColor = c.Accent,
+                    size = 134.dp,
+                    strokeWidth = 11.dp,
+                    notchOverhang = 5.dp,
+                    showBigPercent = true,
+                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("${overall.present} of ${overall.conducted} attended", fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold, lineHeight = 21.sp)
+                    Text(summary, color = if (shortageCount > 0) c.Danger else c.InkSecondary,
+                        fontSize = 14.sp, lineHeight = 18.sp)
+                    if (unmarkedPast.isNotEmpty()) {
+                        Text("${unmarkedPast.size} unmarked", Modifier.clip(RoundedCornerShape(10.dp))
+                            .background(c.WarningSoft).bounceClick(haptic = true) { unmarkedSheetOpen = true }
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                            fontSize = 13.sp, color = c.Warning, fontWeight = FontWeight.Bold)
                     }
-                }
-                val colors = SlotOneColors
-                Canvas(Modifier.fillMaxWidth().padding(vertical = 12.dp).height(34.dp)) {
-                    val step = size.width / 60f
-                    val count = gaugeAnim.value * .6f
-                    repeat(60) { i ->
-                        val x = step * (i + .5f)
-                        val top = if (i % 6 == 0) 0f else size.height * .22f
-                        drawLine(if (i + .5f <= count) colors.Accent else colors.HairlineStrong,
-                            Offset(x, top), Offset(x, size.height), step * .52f, StrokeCap.Round)
-                    }
-                    val x = size.width * globalTarget / 100f
-                    drawLine(colors.InkPrimary, Offset(x, -4.dp.toPx()), Offset(x, size.height + 5.dp.toPx()),
-                        2.dp.toPx(), StrokeCap.Round)
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            modifier = Modifier.bounceClick(haptic = true) { tripPlannerOpen = true },
-                            shape = CircleShape,
-                            color = SlotOneColors.SurfaceMuted,
-                            border = BorderStroke(0.8.dp, SlotOneColors.HairlineStrong),
-                        ) {
-                            Text(
-                                text = "Plan a trip",
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = SlotOneColors.InkPrimary,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            )
-                        }
-                        if (unmarkedPast.isNotEmpty()) {
-                            Surface(
-                                modifier = Modifier.bounceClick(haptic = true) { unmarkedSheetOpen = true },
-                                shape = CircleShape,
-                                color = SlotOneColors.WarningSoft,
-                                border = BorderStroke(0.8.dp, SlotOneColors.WarningBorder),
-                            ) {
-                                Text(
-                                    text = "${unmarkedPast.size} unmarked",
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = SlotOneColors.Warning,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                )
-                            }
-                        }
-                    }
-                    Text("Target $globalTarget%", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Text("Plan a trip", Modifier.clip(RoundedCornerShape(10.dp))
+                        .bounceClick(haptic = true) { tripPlannerOpen = true }.padding(vertical = 6.dp),
+                        fontSize = 14.sp, color = c.Accent, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -613,7 +583,7 @@ fun AttendanceScreen(
 @Composable
 private fun OpenArcAttendanceGauge(
     percentage: Double?,
-    animatedPercent: Float,
+    animatedPercent: () -> Float,
     targetPercent: Int,
     arcColor: Color,
     size: Dp,
@@ -622,7 +592,7 @@ private fun OpenArcAttendanceGauge(
     showBigPercent: Boolean,
     ghostPercent: Float? = null,
 ) {
-    val trackColor = if (showBigPercent) SlotOneColors.Surface else SlotOneColors.SurfaceMuted
+    val trackColor = SlotOneColors.SurfaceMuted
     val notchColor = SlotOneColors.InkPrimary
     val ghostColor = SlotOneColors.InkMuted.copy(alpha = 0.34f)
 
@@ -664,8 +634,9 @@ private fun OpenArcAttendanceGauge(
                 )
             }
 
-            if (percentage != null && animatedPercent > 0.2f) {
-                val sweep = (animatedPercent.coerceIn(0f, 100f) / 100f) * totalSweep
+            val progress = animatedPercent()
+            if (percentage != null && progress > 0.2f) {
+                val sweep = (progress.coerceIn(0f, 100f) / 100f) * totalSweep
                 drawArc(
                     brush = Brush.sweepGradient(
                         0.0f to arcColor,
@@ -708,20 +679,23 @@ private fun OpenArcAttendanceGauge(
             val pctLabel = percentage?.let {
                 if (it % 1.0 == 0.0) "${it.toInt()}%" else "${it}%"
             } ?: "—"
-            AnimatedCounterText(
+            if (showBigPercent) {
+                BasicText(pctLabel, Modifier.widthIn(max = 85.dp),
+                    style = MaterialTheme.typography.headlineMedium.copy(color = SlotOneColors.InkPrimary),
+                    autoSize = TextAutoSize.StepBased(14.sp, 27.sp, 1.sp), maxLines = 1)
+            } else AnimatedCounterText(
                 text = pctLabel,
                 color = SlotOneColors.InkPrimary,
-                fontSize = if (showBigPercent) 26.sp else 18.sp,
+                fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-0.8).sp,
             )
-            Text(
-                text = if (showBigPercent) "TARGET $targetPercent%" else "$targetPercent%",
-                fontSize = if (showBigPercent) 9.5.sp else 8.5.sp,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.SemiBold,
-                color = SlotOneColors.InkMuted,
-                letterSpacing = 0.4.sp,
+            BasicText(
+                text = if (showBigPercent) "Target $targetPercent%" else "$targetPercent%",
+                modifier = Modifier.widthIn(max = if (showBigPercent) 78.dp else 50.dp),
+                style = MaterialTheme.typography.labelMedium.copy(color = SlotOneColors.InkMuted),
+                autoSize = TextAutoSize.StepBased(8.sp, if (showBigPercent) 12.sp else 8.5.sp, .5.sp),
+                maxLines = 1,
             )
         }
     }
@@ -743,7 +717,7 @@ private fun SubjectAttendanceCard(
         stat.conducted == 0 -> "No records"
         stat.mustAttend > 0 -> "Attend next ${stat.mustAttend}"
         stat.canMiss > 0 -> "Can miss ${stat.canMiss}"
-        else -> "Attend next class"
+        else -> "Attend the next class"
     }
     Column(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().clickable(onClick = onToggleExpand).padding(horizontal = 3.dp, vertical = 6.dp),
@@ -770,7 +744,7 @@ private fun SubjectAttendanceCard(
                         Text(
                             text = projText,
                             fontSize = 12.sp,
-                            color = if (!projection.isRecoverable) SlotOneColors.Danger else SlotOneColors.InkSubtle,
+                            color = if (!projection.isRecoverable) SlotOneColors.Danger else SlotOneColors.InkMuted,
                         )
                     }
                 }
@@ -927,7 +901,7 @@ private fun WhatIfSimulatorTray(
         ) {
             OpenArcAttendanceGauge(
                 percentage = sim.simulatedPercentage,
-                animatedPercent = simGaugeAnim.value,
+                animatedPercent = { simGaugeAnim.value },
                 targetPercent = stat.target,
                 arcColor = simHealthColor,
                 size = 86.dp,

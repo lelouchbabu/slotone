@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -57,6 +59,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,6 +69,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -73,6 +78,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import com.nitc.slotone.BuildConfig
 import com.nitc.slotone.data.AppReleaseInfo
 import com.nitc.slotone.data.NitcSlots
@@ -98,12 +105,12 @@ import com.nitc.slotone.ui.components.SheetHeaderBar
 import com.nitc.slotone.ui.components.StatusPill
 import com.nitc.slotone.ui.components.SurfaceCard
 import com.nitc.slotone.ui.components.bounceClick
-import com.nitc.slotone.ui.theme.SlotOneColors
-import com.nitc.slotone.ui.components.SectionTabs
 import com.nitc.slotone.ui.theme.Appearance
 import com.nitc.slotone.ui.theme.LocalAppearance
 import com.nitc.slotone.ui.theme.LocalSetAppearance
+import com.nitc.slotone.ui.theme.SlotOneColors
 import com.nitc.slotone.ui.theme.palette
+import com.nitc.slotone.ui.theme.paletteFor
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -1865,15 +1872,7 @@ fun SettingsSheet(
                 onClose = onDismiss,
             )
 
-            val setAppearance = LocalSetAppearance.current
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Appearance", color = SlotOneColors.InkPrimary, fontWeight = FontWeight.Bold)
-                SectionTabs(
-                    items = Appearance.entries.map { it.name },
-                    selectedIndex = LocalAppearance.current.ordinal,
-                    onSelect = { setAppearance(Appearance.entries[it]) },
-                )
-            }
+            AppearancePicker()
 
             // Academic Calendar + Target Attendance
             SurfaceCard(
@@ -2231,6 +2230,64 @@ fun SettingsSheet(
                         fontWeight = FontWeight.SemiBold,
                         color = if (confirmClear) SlotOneColors.OnDangerButton else SlotOneColors.Danger,
                     )
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun AppearancePicker() {
+    val current = LocalAppearance.current
+    val change = LocalSetAppearance.current
+    val c = SlotOneColors
+    // The open sheet has its own window. Its system icons otherwise keep the previous appearance.
+    val view = LocalView.current
+    LaunchedEffect(view, c.dark) {
+        val window = (view.parent as? DialogWindowProvider)?.window ?: return@LaunchedEffect
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = !c.dark
+            isAppearanceLightNavigationBars = !c.dark
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Appearance", color = c.InkPrimary, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            Appearance.entries.forEach { mode ->
+                val selected = current == mode
+                val shape = RoundedCornerShape(16.dp)
+                Column(
+                    Modifier.weight(1f).clip(shape)
+                        .background(if (selected) c.AccentSoft else c.SurfaceSubtle)
+                        .border(if (selected) 1.5.dp else 1.dp, if (selected) c.Accent else c.Hairline, shape)
+                        .selectable(selected, role = Role.RadioButton) { change(mode) }.padding(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))) {
+                        // System shows both halves of the same sample week.
+                        repeat(2) { side ->
+                            val dark = mode == Appearance.Dark || (mode == Appearance.System && side == 1)
+                            val preview = paletteFor(dark)
+                            Column(Modifier.weight(1f).background(preview.Canvas)
+                                .padding(start = if (side == 0) 8.dp else 2.dp,
+                                    end = if (side == 0) 2.dp else 8.dp, top = 9.dp, bottom = 9.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Box(Modifier.fillMaxWidth(if (side == 0) .85f else .45f).height(4.dp)
+                                    .background(if (side == 0) preview.InkPrimary else preview.InkMuted, CircleShape))
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    repeat(2) { i ->
+                                        Box(Modifier.weight(1f).height(15.dp)
+                                            .background(if (side == i) preview.DateFill else preview.SurfaceHighlight,
+                                                RoundedCornerShape(4.dp)))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Text(mode.name, fontSize = 13.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (selected) c.Accent else c.InkSecondary)
                 }
             }
         }

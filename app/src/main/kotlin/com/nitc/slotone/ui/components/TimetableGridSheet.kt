@@ -279,7 +279,7 @@ private fun LiveSheetMatrix(
                 ) {
                     // Day Label Pill (cobalt accent for Today, never glaring white slab)
                     val dayBg = when {
-                        isToday -> SlotOneColors.AccentButton
+                        isToday -> SlotOneColors.DateFill
                         info.isTimetableSwap -> SlotOneColors.AccentSoft
                         else -> Color.Transparent
                     }
@@ -311,10 +311,10 @@ private fun LiveSheetMatrix(
                         ) {
                             Text(
                                 text = dayBundle.day.shortLabel,
-                                fontSize = if (compact) 11.sp else 10.sp,
+                                fontSize = if (compact) 11.5.sp else 10.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = when {
-                                    isToday -> SlotOneColors.OnAccent
+                                    isToday -> SlotOneColors.OnDate
                                     info.isTimetableSwap -> SlotOneColors.Accent
                                     else -> SlotOneColors.InkPrimary
                                 },
@@ -331,7 +331,7 @@ private fun LiveSheetMatrix(
                                     fontSize = if (compact) 7.5.sp else 7.sp,
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isToday) SlotOneColors.OnAccent.copy(alpha = 0.9f) else SlotOneColors.Accent,
+                                    color = if (isToday) SlotOneColors.OnDate.copy(alpha = 0.9f) else SlotOneColors.Accent,
                                     lineHeight = 8.5.sp,
                                     maxLines = 1,
                                 )
@@ -341,7 +341,7 @@ private fun LiveSheetMatrix(
                                     fontSize = 8.sp,
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Medium,
-                                    color = if (isToday) SlotOneColors.OnAccent.copy(alpha = 0.85f) else SlotOneColors.InkMuted,
+                                    color = if (isToday) SlotOneColors.OnDate.copy(alpha = 0.85f) else SlotOneColors.InkMuted,
                                     lineHeight = 9.sp,
                                 )
                             }
@@ -586,7 +586,7 @@ private fun StandardSheetMatrix(
                     ) {
                         Text(
                             text = day.shortLabel,
-                            fontSize = if (compact) 11.sp else 10.sp,
+                            fontSize = if (compact) 11.5.sp else 10.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (isTodayRow) SlotOneColors.Accent else SlotOneColors.InkPrimary,
                         )
@@ -804,7 +804,7 @@ private fun LiveTileCell(
                         // Centered Subject Abbreviation with zero overlap
                         Text(
                             text = shortLabel,
-                            fontSize = if (compact) 11.sp else 10.sp,
+                            fontSize = if (compact) 11.5.sp else 10.5.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.25).sp,
                             color = if (isCanceled) SlotOneColors.Danger.copy(alpha = 0.78f) else pal.onFill,
@@ -896,7 +896,7 @@ private fun StandardTileCell(
                 ) {
                     Text(
                         text = NitcSlots.getShortSubjectLabel(assigned.subject.name),
-                        fontSize = if (compact) 11.sp else 10.sp,
+                        fontSize = if (compact) 11.5.sp else 10.5.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.25).sp,
                         color = pal.onFill,

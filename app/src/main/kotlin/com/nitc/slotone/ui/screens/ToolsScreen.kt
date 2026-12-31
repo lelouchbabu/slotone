@@ -78,6 +78,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -107,7 +108,6 @@ import com.nitc.slotone.model.MealTimeState
 import com.nitc.slotone.model.MessAlternative
 import com.nitc.slotone.model.ResolvedBusTrip
 import com.nitc.slotone.model.ResolvedMessMeal
-import com.nitc.slotone.ui.components.circledDate
 import com.nitc.slotone.ui.components.currentMinute
 import com.nitc.slotone.ui.theme.SlotOneColors
 import com.nitc.slotone.viewmodel.CampusToolTab
@@ -202,7 +202,7 @@ fun ToolsScreen(
     }
 }
 
-private val toolPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 110.dp)
+private val toolPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 20.dp)
 
 @Composable
 private fun Rule() = HorizontalDivider(color = SlotOneColors.Hairline)
@@ -515,9 +515,9 @@ private fun MessToolsContent(
                             .selectable(active, role = Role.Tab) { selectedDate = date }.padding(vertical = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
                             Note(date.dayOfWeek.getDisplayName(JavaTextStyle.SHORT, Locale.ENGLISH))
-                            Box(Modifier.size(38.dp).circledDate(active), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(38.dp).background(if (active) c.DateFill else Color.Transparent, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
                                 Text(date.dayOfMonth.toString(), fontWeight = FontWeight.Bold,
-                                    color = if (active) c.Accent else c.InkPrimary)
+                                    color = if (active) c.OnDate else c.InkPrimary)
                             }
                         }
                     }
@@ -1173,7 +1173,7 @@ private fun ProductRow(product: CraveboxItem) {
 
     val c = SlotOneColors
     val thumbShape = RoundedCornerShape(14.dp)
-    val thumbBg = if (c.dark && image != null) androidx.compose.ui.graphics.Color(0xFFE9EEF5) else c.Surface
+    val thumbBg = c.SurfaceElevated
     Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(64.dp).clip(thumbShape).background(thumbBg)
@@ -1182,7 +1182,7 @@ private fun ProductRow(product: CraveboxItem) {
             contentAlignment = Alignment.Center,
         ) {
             val photo = image
-            if (photo != null) Image(photo, null, Modifier.fillMaxSize().alpha(if (soldOut) .55f else if (c.dark) .94f else 1f))
+            if (photo != null) Image(photo, null, Modifier.fillMaxSize().alpha(if (soldOut) .55f else if (c.dark) .84f else 1f))
             else Icon(Icons.Rounded.LocalMall, null, tint = c.InkMuted)
         }
         Column(Modifier.weight(1f).padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

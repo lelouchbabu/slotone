@@ -80,6 +80,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle as ComposeTextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -118,7 +120,6 @@ import com.nitc.slotone.ui.components.StatusPill
 import com.nitc.slotone.ui.components.SurfaceCard
 import com.nitc.slotone.ui.components.TactileCheckbox
 import com.nitc.slotone.ui.components.bounceClick
-import com.nitc.slotone.ui.components.circledDate
 import com.nitc.slotone.ui.components.currentMinute
 import com.nitc.slotone.ui.sheets.ExamScheduleSheet
 import com.nitc.slotone.ui.sheets.TaskEditorSheet
@@ -373,7 +374,7 @@ fun CalendarScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 8.dp, bottom = 112.dp),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
         item(key = "planner_switcher") {
@@ -1285,20 +1286,20 @@ private fun CalendarMonthCell(
             info.kind != AcademicDayKind.WEEKEND &&
             info.kind != AcademicDayKind.BREAK)
     val tone = info.kind.tone(isSwap = info.isTimetableSwap)
-    val shape = CircleShape
+    val shape = RoundedCornerShape(14.dp)
     val bg = when {
-        isSelected -> Color.Transparent
+        isSelected -> SlotOneColors.DateFill
         isToday -> SlotOneColors.AccentSoft
         else -> Color.Transparent
     }
 
     val textColor = when {
-        isSelected -> SlotOneColors.Accent
-        !cell.inCurrentMonth -> SlotOneColors.InkMuted.copy(alpha = 0.55f)
+        isSelected -> SlotOneColors.OnDate
+        !cell.inCurrentMonth -> SlotOneColors.InkMuted.copy(alpha = 0.72f)
         isToday -> SlotOneColors.Accent
         isSpecialEvent -> tone.fg
         info.kind == AcademicDayKind.WEEKEND || info.kind == AcademicDayKind.BREAK ->
-            SlotOneColors.InkMuted.copy(alpha = 0.85f)
+            SlotOneColors.InkMuted
         else -> SlotOneColors.InkPrimary
     }
 
@@ -1306,7 +1307,7 @@ private fun CalendarMonthCell(
 
     Box(
         modifier = modifier
-            .circledDate(isSelected)
+            .semantics { selected = isSelected }
             .clip(shape)
             .background(bg)
             .clickable(onClick = onClick),
@@ -1317,12 +1318,12 @@ private fun CalendarMonthCell(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 4.dp, end = 4.dp)
+                    .padding(top = 6.dp, end = 6.dp)
                     .size(4.dp)
                     .clip(CircleShape)
                     .background(
                         when {
-                            isSelected -> SlotOneColors.Accent
+                            isSelected -> SlotOneColors.OnDate
                             cell.inCurrentMonth -> SlotOneColors.Accent
                             else -> SlotOneColors.Accent.copy(alpha = 0.5f)
                         },
@@ -1363,7 +1364,7 @@ private fun CalendarMonthCell(
                                 fontSize = 8.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = if (isSelected) SlotOneColors.Accent else SlotOneColors.Accent,
+                                color = if (isSelected) SlotOneColors.OnDate else SlotOneColors.Accent,
                                 lineHeight = 8.5.sp,
                                 maxLines = 1,
                             )
@@ -1374,7 +1375,7 @@ private fun CalendarMonthCell(
                                         .rotate(45f)
                                         .background(
                                             when {
-                                                isSelected -> SlotOneColors.Accent
+                                                isSelected -> SlotOneColors.OnDate
                                                 cell.hasOverdueTask -> SlotOneColors.Danger
                                                 else -> SlotOneColors.Accent
                                             },
@@ -1396,13 +1397,13 @@ private fun CalendarMonthCell(
                                         .size(4.5.dp)
                                         .clip(CircleShape)
                                         .background(
-                                            if (isSelected) SlotOneColors.Accent.copy(alpha = 0.85f) else tone.dot,
+                                            if (isSelected) SlotOneColors.OnDate.copy(alpha = 0.85f) else tone.dot,
                                         ),
                                 )
                             }
                             if (cell.openTaskCount > 0) {
                                 val taskColor = when {
-                                    isSelected -> SlotOneColors.Accent
+                                    isSelected -> SlotOneColors.OnDate
                                     cell.hasOverdueTask -> SlotOneColors.Danger
                                     else -> SlotOneColors.Accent
                                 }
@@ -1424,7 +1425,7 @@ private fun CalendarMonthCell(
                                 .clip(CircleShape)
                                 .background(
                                     if (isSelected) {
-                                        SlotOneColors.Accent.copy(alpha = 0.65f)
+                                        SlotOneColors.OnDate
                                     } else {
                                         SlotOneColors.HairlineStrong.copy(alpha = 0.7f)
                                     },

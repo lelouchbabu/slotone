@@ -34,17 +34,20 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.DateRange
@@ -59,9 +62,9 @@ import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Today
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -98,6 +101,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -603,35 +607,61 @@ fun BottomNavigation(
     calendarBadgeCount: Int = 0,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier.fillMaxWidth().background(SlotOneColors.Surface).navigationBarsPadding()) {
-        HorizontalDivider(color = SlotOneColors.Hairline)
-        Row(Modifier.fillMaxWidth().height(66.dp)) {
-            NAV_TABS.forEach { item ->
-                val active = activeTab == item.tab
-                val tint = if (active) SlotOneColors.Accent else SlotOneColors.InkMuted
-                Column(
-                    Modifier.weight(1f).fillMaxHeight()
-                        .semantics { selected = active }
-                        .clickable(role = Role.Tab) { onSelectTab(item.tab) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Spacer(Modifier.height(11.dp))
-                    Box {
-                        Icon(item.icon, null, Modifier.size(24.dp), tint = tint)
-                        if (item.tab == NavTab.CALENDAR && calendarBadgeCount > 0) {
-                            Text(
-                                if (calendarBadgeCount > 9) "9+" else calendarBadgeCount.toString(),
-                                Modifier.align(Alignment.TopEnd).offset(9.dp, (-5).dp)
-                                    .background(SlotOneColors.Danger, CircleShape).padding(horizontal = 4.dp),
-                                color = SlotOneColors.OnDanger, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                            )
+    val c = SlotOneColors
+    val dock = RoundedCornerShape(28.dp)
+    Column(
+        modifier.fillMaxWidth()
+            .navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 6.dp),
+    ) {
+        Surface(shape = dock, color = c.Surface, border = BorderStroke(1.dp, c.Hairline),
+            shadowElevation = if (c.dark) 0.dp else 1.dp) {
+            Row(Modifier.fillMaxWidth().padding(5.dp).selectableGroup()
+                .selectionTrack(NAV_TABS.indexOfFirst { it.tab == activeTab }, NAV_TABS.size, c.TabFill, 22.dp)) {
+                NAV_TABS.forEach { item ->
+                    val active = activeTab == item.tab
+                    val tint = if (active) c.TabInk else c.InkMuted
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(22.dp))
+                            .semantics { selected = active }
+                            .clickable(role = Role.Tab) { onSelectTab(item.tab) }
+                            .heightIn(min = 56.dp).padding(vertical = 5.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box {
+                            Icon(item.icon, null, Modifier.size(23.dp), tint = tint)
+                            if (item.tab == NavTab.CALENDAR && calendarBadgeCount > 0) {
+                                Text(
+                                    if (calendarBadgeCount > 9) "9+" else calendarBadgeCount.toString(),
+                                    Modifier.align(Alignment.TopEnd).offset(10.dp, (-4).dp)
+                                        .background(c.Danger, CircleShape).padding(horizontal = 4.dp),
+                                    color = c.OnDanger, fontSize = 10.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold,
+                                )
+                            }
                         }
+                        Spacer(Modifier.height(3.dp))
+                        Text(item.label, color = tint, fontSize = 11.5.sp, lineHeight = 15.sp, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
                     }
-                    Spacer(Modifier.height(3.dp))
-                    Text(item.label, color = tint, fontSize = 11.5.sp, maxLines = 1,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
                 }
             }
+        }
+    }
+}
+
+// One moving background per control. Read its position during drawing to avoid recomposing pages.
+@Composable
+private fun Modifier.selectionTrack(index: Int, count: Int, fill: Color, corner: Dp): Modifier {
+    if (index !in 0 until count) return this
+    val position = animateFloatAsState(index.toFloat(), SlotOneMotion.Travel, label = "Selected tab")
+    return drawWithCache {
+        val width = size.width / count
+        val radius = CornerRadius(corner.toPx())
+        val rtl = layoutDirection == LayoutDirection.Rtl
+        onDrawBehind {
+            val x = if (rtl) count - 1f - position.value else position.value
+            drawRoundRect(fill, Offset(x * width, 0f), Size(width, size.height), radius)
         }
     }
 }
@@ -643,45 +673,32 @@ fun SectionTabs(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val trackShape = RoundedCornerShape(15.dp)
-    val tabShape = RoundedCornerShape(12.dp)
+    val c = SlotOneColors
     Row(
-        modifier.fillMaxWidth()
-            .clip(trackShape)
-            .background(SlotOneColors.SurfaceSubtle)
-            .then(if (SlotOneColors.dark) Modifier.border(1.dp, SlotOneColors.Hairline, trackShape) else Modifier)
-            .padding(3.dp),
+        modifier.fillMaxWidth().selectableGroup().clip(RoundedCornerShape(17.dp))
+            .background(c.SurfaceSubtle).padding(4.dp)
+            .selectionTrack(selectedIndex, items.size, if (c.dark) c.TabFill else c.Surface, 13.dp),
     ) {
         items.forEachIndexed { index, label ->
             val active = index == selectedIndex
             Box(
-                Modifier.weight(1f).height(40.dp).clip(tabShape)
-                    .background(if (active) SlotOneColors.SurfaceElevated else Color.Transparent)
-                    .then(if (active && SlotOneColors.dark) Modifier.border(1.dp, SlotOneColors.HairlineStrong, tabShape) else Modifier)
-                    .semantics { selected = active }.clickable(role = Role.Tab) { onSelect(index) },
+                Modifier.weight(1f).clip(RoundedCornerShape(13.dp))
+                    .semantics { selected = active }.clickable(role = Role.Tab) { onSelect(index) }
+                    .heightIn(min = 40.dp).padding(vertical = 5.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label, color = if (active) SlotOneColors.InkPrimary else SlotOneColors.InkMuted,
-                    fontSize = 14.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BasicText(
+                    label, Modifier.padding(horizontal = 4.dp),
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        color = if (active) c.TabInk else c.InkMuted,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    ),
+                    autoSize = TextAutoSize.StepBased(10.sp, 14.sp, 1.sp),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
-}
-
-// A single pen stroke around the selected date, shared by the week and month views.
-@Composable
-fun Modifier.circledDate(active: Boolean, strokeColor: Color = SlotOneColors.Accent): Modifier = if (!active) this else drawWithCache {
-    val w = size.width
-    val h = size.height
-    val loop = androidx.compose.ui.graphics.Path().apply {
-        moveTo(w * .68f, h * .09f)
-        cubicTo(w * .21f, -h * .02f, -w * .19f, h * .64f, w * .23f, h * .88f)
-        cubicTo(w * .58f, h * 1.07f, w * 1.12f, h * .72f, w * .89f, h * .27f)
-        cubicTo(w * .79f, h * .07f, w * .50f, h * .03f, w * .31f, h * .20f)
-    }
-    val stroke = androidx.compose.ui.graphics.drawscope.Stroke(2.2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
-    onDrawBehind { drawPath(loop, strokeColor, style = stroke) }
 }
 
 /**

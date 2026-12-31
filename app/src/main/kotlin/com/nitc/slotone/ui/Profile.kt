@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PersonOutline
@@ -23,7 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nitc.slotone.R
 import com.nitc.slotone.ui.components.BrandMark
+import com.nitc.slotone.ui.components.CampusHorizon
 import com.nitc.slotone.ui.components.SheetDragHandle
 import com.nitc.slotone.ui.theme.SlotOneColors
 import com.nitc.slotone.viewmodel.CloudSyncStatus
@@ -63,66 +65,73 @@ internal fun PageHeader(
             NavTab.TOOLS -> "Tools"
         }
     }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(start = 21.dp, end = 14.dp, top = 12.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            title,
-            Modifier.weight(1f).semantics { heading() },
-            fontWeight = FontWeight.Bold,
-            fontSize = 34.sp,
-            lineHeight = 40.sp,
-            letterSpacing = (-1.6).sp,
-        )
-        if (updateVersion != null) {
-            Row(
-                modifier = Modifier
-                    .padding(end = 4.dp)
-                    .clip(CircleShape)
-                    .background(SlotOneColors.AccentSoft)
-                    .border(0.85.dp, SlotOneColors.AccentBorder, CircleShape)
-                    .clickable(onClick = onOpenUpdate)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                Icon(
-                    Icons.Rounded.SystemUpdate,
-                    contentDescription = "Update available",
-                    tint = SlotOneColors.Accent,
-                    modifier = Modifier.size(14.dp),
-                )
-                Text(
-                    text = "v$updateVersion",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = SlotOneColors.Accent,
+    val today = tab == NavTab.TODAY
+    val showHorizon = today && updateVersion == null
+    Box(Modifier.fillMaxWidth().statusBarsPadding(), contentAlignment = Alignment.CenterStart) {
+        if (showHorizon) {
+            CampusHorizon(Modifier.align(Alignment.BottomEnd).fillMaxWidth(.54f).height(88.dp))
+        }
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = if (today) 88.dp else 68.dp)
+                .padding(start = 20.dp, end = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.weight(1f)) {
+                BasicText(
+                    title,
+                    Modifier.fillMaxWidth(if (showHorizon) .65f else 1f).semantics { heading() },
+                    style = MaterialTheme.typography.headlineLarge.copy(color = SlotOneColors.InkPrimary),
+                    maxLines = 1,
+                    autoSize = TextAutoSize.StepBased(16.sp, 34.sp, 1.sp),
                 )
             }
-        }
-        IconButton(
-            onClick = onProfile,
-            modifier = Modifier.semantics {
-                contentDescription = if (updateVersion != null) "Profile, update available" else "Profile"
-            },
-        ) {
-            Box(
-                Modifier.size(39.dp).background(SlotOneColors.SurfaceHighlight, CircleShape),
-                contentAlignment = Alignment.Center,
+            if (updateVersion != null) {
+                Row(
+                    modifier = Modifier
+                        .padding(end = 4.dp)
+                        .clip(CircleShape)
+                        .background(SlotOneColors.AccentSoft)
+                        .border(0.85.dp, SlotOneColors.AccentBorder, CircleShape)
+                        .clickable(onClick = onOpenUpdate)
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Icon(
+                        Icons.Rounded.SystemUpdate,
+                        contentDescription = "Update available",
+                        tint = SlotOneColors.Accent,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = "v$updateVersion",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = SlotOneColors.Accent,
+                    )
+                }
+            }
+            IconButton(
+                onClick = onProfile,
+                modifier = Modifier.semantics {
+                    contentDescription = if (updateVersion != null) "Profile, update available" else "Profile"
+                },
             ) {
-                val initial = user?.displayName?.trim()?.take(1).orEmpty()
-                if (initial.isEmpty()) Icon(Icons.Outlined.PersonOutline, null, Modifier.size(24.dp))
-                else Text(initial.uppercase(), fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                if (updateVersion != null) Box(
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .size(9.dp)
-                        .background(SlotOneColors.AccentButton, CircleShape),
-                )
+                Box(
+                    Modifier.size(40.dp).background(SlotOneColors.SurfaceElevated, CircleShape)
+                        .border(1.dp, SlotOneColors.Hairline, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val initial = user?.displayName?.trim()?.take(1).orEmpty()
+                    if (initial.isEmpty()) Icon(Icons.Outlined.PersonOutline, null, Modifier.size(24.dp))
+                    else Text(initial.uppercase(), fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    if (updateVersion != null) Box(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .size(9.dp)
+                            .background(SlotOneColors.AccentButton, CircleShape),
+                    )
+                }
             }
         }
     }
@@ -157,9 +166,9 @@ internal fun ProfileSheet(
                         Modifier.matchParentSize().background(
                             Brush.verticalGradient(
                                 listOf(
-                                    Color(0xC40B0E14),
-                                    Color(0x88131E33),
-                                    Color(0xCC0B0E14),
+                                    SlotOneColors.Canvas.copy(alpha = .84f),
+                                    SlotOneColors.AccentSoft.copy(alpha = .55f),
+                                    SlotOneColors.Canvas.copy(alpha = .80f),
                                 ),
                             ),
                         ),
@@ -168,7 +177,7 @@ internal fun ProfileSheet(
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     BrandMark(22.dp)
                     Text("SlotOne", Modifier.padding(start = 7.dp),
-                        color = if (dark) Color.White else Color(0xFF0F172A),
+                        color = SlotOneColors.InkPrimary,
                         fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 }
             }

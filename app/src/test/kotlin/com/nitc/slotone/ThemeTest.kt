@@ -15,11 +15,16 @@ class ThemeTest {
     fun bodyTextAndPrimaryActionsHaveReadableContrast() {
         for (palette in listOf(SlotPalette(false), SlotPalette(true))) {
             with(palette) {
-                for (background in listOf(Canvas, Surface, SurfaceElevated, SurfaceMuted)) {
-                    for (text in listOf(InkPrimary, InkSecondary, InkMuted, Accent)) {
+                for (background in listOf(Canvas, Surface, SurfaceSubtle, SurfaceElevated, SurfaceMuted)) {
+                    for (text in listOf(InkPrimary, InkSecondary, InkMuted, InkSubtle, Accent)) {
                         assertContrast(text, background)
                     }
                 }
+                assertContrast(OnDate, DateFill)
+                assertContrast(TabInk, TabFill)
+                assertContrast(OnSafeButton, SafeButton)
+                assertContrast(OnDangerButton, DangerButton)
+                assertContrast(OnDanger, Danger)
                 assertContrast(OnAction, Action)
                 assertContrast(OnAccent, AccentButton)
             }
@@ -27,8 +32,8 @@ class ThemeTest {
     }
 
     @Test
-    fun darkModeStatusLabelsAndSubjectTilesRemainReadable() {
-        with(SlotPalette(true)) {
+    fun statusLabelsAndSubjectTilesRemainReadableInBothModes() {
+        for (dark in listOf(false, true)) with(SlotPalette(dark)) {
             assertContrast(Safe, SafeSoft)
             assertContrast(Warning, WarningSoft)
             assertContrast(Danger, DangerSoft)
@@ -42,6 +47,7 @@ class ThemeTest {
             for (colorId in SubjectColorId.entries) {
                 val p = subjectPaletteFor(colorId, dark)
                 assertContrast(p.onFill, p.fill)
+                assertContrast(p.onFill, p.soft)
             }
         }
     }
