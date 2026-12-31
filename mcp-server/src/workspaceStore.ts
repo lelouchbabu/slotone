@@ -28,6 +28,7 @@ import {
   detectSlotConflicts,
   findMatchingExtraOverridesForSlots,
   isCancelOverrideApplicable,
+  isValidIsoDate,
   resolveSessionsForDate,
   todayIsoIst,
 } from "./timetableEngine.js";
@@ -43,13 +44,24 @@ export class WorkspaceStore {
   private snapshot: WorkspaceSnapshot;
   private lastPullMs = 0;
   private lastPullError: string | null = null;
+  private pullInFlight: Promise<WorkspaceSnapshot> | null = null;
+  private writeQueue: Promise<unknown> = Promise.resolve();
 
   constructor(dataDir: string) {
     this.dataDir = path.resolve(dataDir);
-    fs.mkdirSync(this.dataDir, { recursive: true });
+    fs.mkdirSync(this.dataDir, { recursive: true, mode: 0o700 });
     this.workspaceFile = path.join(this.dataDir, "slotone_workspace_v3.json");
     this.firebase = new FirebaseCloudClient(this.dataDir);
     this.snapshot = this.loadLocal();
+  }
+
+  private withWriteLock<T>(fn: () => Promise<T> | T): Promise<T> {
+    const run = this.writeQueue.then(() => fn());
+    this.writeQueue = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
   }
 
   private loadLocal(): WorkspaceSnapshot {
@@ -75,8 +87,11 @@ export class WorkspaceStore {
   }
 
   private saveLocal(): void {
-    const tmp = `${this.workspaceFile}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(this.snapshot, null, 2), "utf8");
+    const tmp = `${this.workspaceFile}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(this.snapshot, null, 2), {
+      encoding: "utf8",
+      mode: 0o600,
+    });
     fs.renameSync(tmp, this.workspaceFile);
   }
 
@@ -91,26 +106,34 @@ export class WorkspaceStore {
     if (!force && Date.now() - this.lastPullMs < PULL_TTL_MS) {
       return this.snapshot;
     }
-    try {
-      const remote = await this.firebase.pullWorkspace();
-      if (remote.settings) {
-        this.snapshot.settings = {
-          ...this.snapshot.settings,
-          targetAttendance: remote.settings.targetAttendance,
-          semesterName: remote.settings.semesterName,
-          notificationsEnabled: false,
-        };
-      }
-      this.snapshot.subjects = remote.subjects;
-      this.snapshot.overrides = remote.overrides;
-      this.snapshot.attendance = remote.attendance;
-      this.lastPullMs = Date.now();
-      this.lastPullError = null;
-      this.saveLocal();
-    } catch (e) {
-      this.lastPullError = (e as Error).message;
+    if (this.pullInFlight) {
+      return this.pullInFlight;
     }
-    return this.snapshot;
+    this.pullInFlight = (async () => {
+      try {
+        const remote = await this.firebase.pullWorkspace();
+        if (remote.settings) {
+          this.snapshot.settings = {
+            ...this.snapshot.settings,
+            targetAttendance: remote.settings.targetAttendance,
+            semesterName: remote.settings.semesterName,
+            notificationsEnabled: false,
+          };
+        }
+        this.snapshot.subjects = remote.subjects;
+        this.snapshot.overrides = remote.overrides;
+        this.snapshot.attendance = remote.attendance;
+        this.lastPullMs = Date.now();
+        this.lastPullError = null;
+        this.saveLocal();
+      } catch (e) {
+        this.lastPullError = (e as Error).message;
+      } finally {
+        this.pullInFlight = null;
+      }
+      return this.snapshot;
+    })();
+    return this.pullInFlight;
   }
 
   public async refreshLiveFriends(): Promise<void> {
@@ -173,6 +196,59 @@ export class WorkspaceStore {
     return partial.length === 1 ? partial[0] : undefined;
   }
 
+  public requireSubject(subjectIdOrName: string): Subject {
+    const q = subjectIdOrName.trim();
+    if (!q) throw new Error("Subject ID or name is required.");
+    const exactId = this.snapshot.subjects.find((s) => s.id === q);
+    if (exactId) return exactId;
+    const lower = q.toLowerCase();
+    const exactName = this.snapshot.subjects.find((s) => s.name.toLowerCase() === lower);
+    if (exactName) return exactName;
+    const partial = this.snapshot.subjects.filter((s) => s.name.toLowerCase().includes(lower));
+    if (partial.length === 1) return partial[0];
+    if (partial.length > 1) {
+      const choices = partial.map((s) => `"${s.name}" (${s.id})`).join(", ");
+      throw new Error(`Ambiguous subject "${q}". Matching courses: ${choices}. Specify the exact name or ID.`);
+    }
+    const available = this.snapshot.subjects.map((s) => s.name).join(", ") || "(none enrolled)";
+    throw new Error(`Subject not found: "${q}". Enrolled courses: ${available}.`);
+  }
+
+  public requireFriend(friendIdOrName: string): FriendProfile {
+    const q = friendIdOrName.trim();
+    if (!q) throw new Error("Friend ID or name is required.");
+    const exactId = this.snapshot.friends.find((f) => f.id === q);
+    if (exactId) return exactId;
+    const lower = q.toLowerCase();
+    const exactName = this.snapshot.friends.find((f) => f.name.toLowerCase() === lower);
+    if (exactName) return exactName;
+    const partial = this.snapshot.friends.filter((f) => f.name.toLowerCase().includes(lower));
+    if (partial.length === 1) return partial[0];
+    if (partial.length > 1) {
+      const choices = partial.map((f) => `"${f.name}" (${f.id})`).join(", ");
+      throw new Error(`Ambiguous friend "${q}". Matches: ${choices}.`);
+    }
+    const available = this.snapshot.friends.map((f) => f.name).join(", ") || "(none saved)";
+    throw new Error(`Friend not found: "${q}". Saved friends: ${available}.`);
+  }
+
+  public requireTask(taskIdOrTitle: string): StudentTask {
+    const q = taskIdOrTitle.trim();
+    if (!q) throw new Error("Task ID or title is required.");
+    const exactId = this.snapshot.tasks.find((t) => t.id === q);
+    if (exactId) return exactId;
+    const lower = q.toLowerCase();
+    const exactTitle = this.snapshot.tasks.find((t) => t.title.toLowerCase() === lower);
+    if (exactTitle) return exactTitle;
+    const partial = this.snapshot.tasks.filter((t) => t.title.toLowerCase().includes(lower));
+    if (partial.length === 1) return partial[0];
+    if (partial.length > 1) {
+      const choices = partial.map((t) => `"${t.title}" (${t.id})`).join(", ");
+      throw new Error(`Ambiguous task "${q}". Matches: ${choices}. Specify the taskId.`);
+    }
+    throw new Error(`Task not found: "${q}".`);
+  }
+
   public async addOrUpdateSubject(params: {
     id?: string;
     name: string;
@@ -183,6 +259,7 @@ export class WorkspaceStore {
     targetAttendance?: number;
     allowConflicts?: boolean;
   }) {
+    return this.withWriteLock(async () => {
     await this.ensureFresh();
     const isNew = !params.id;
     const existing = params.id ? this.snapshot.subjects.find((s) => s.id === params.id) : undefined;
@@ -238,7 +315,7 @@ export class WorkspaceStore {
     }
     const cleanedEff: Record<string, string> = {};
     for (const [k, v] of Object.entries(effInput)) {
-      if (cleanSlots.includes(k) && v && /^\d{4}-\d{2}-\d{2}$/.test(v)) {
+      if (cleanSlots.includes(k) && v && isValidIsoDate(v)) {
         cleanedEff[k] = v;
       }
     }
@@ -307,12 +384,13 @@ export class WorkspaceStore {
       orphanedCancelsRemoved: orphanedOverrideIds.length,
       syncedToCloud,
     };
+    });
   }
 
   public async deleteSubject(subjectIdOrName: string) {
+    return this.withWriteLock(async () => {
     await this.ensureFresh();
-    const target = this.findSubject(subjectIdOrName);
-    if (!target) throw new Error(`Subject not found: ${subjectIdOrName}`);
+    const target = this.requireSubject(subjectIdOrName);
 
     const relatedOverrides = this.snapshot.overrides.filter((o) => o.subjectId === target.id);
     const relatedAttendance = this.snapshot.attendance.filter((a) => a.subjectId === target.id);
@@ -324,13 +402,11 @@ export class WorkspaceStore {
 
     let syncedToCloud = false;
     if (this.firebase.isConfigured()) {
-      await this.firebase.deleteSubject(target.id);
-      for (const ov of relatedOverrides) {
-        await this.firebase.deleteOverride(ov.id).catch(() => {});
-      }
-      for (const att of relatedAttendance) {
-        await this.firebase.deleteAttendance(att.id).catch(() => {});
-      }
+      await this.firebase.deleteSubjectCascade(
+        target.id,
+        relatedOverrides.map((o) => o.id),
+        relatedAttendance.map((a) => a.id),
+      );
       syncedToCloud = true;
     }
 
@@ -341,17 +417,18 @@ export class WorkspaceStore {
       removedAttendanceRecords: relatedAttendance.length,
       syncedToCloud,
     };
+    });
   }
 
   public async cancelClass(params: {
     subjectIdOrName: string;
     date: string;
-    periodId: PeriodId;
+    periodId?: PeriodId;
     reason?: string;
   }) {
+    return this.withWriteLock(async () => {
     await this.ensureFresh();
-    const subject = this.findSubject(params.subjectIdOrName);
-    if (!subject) throw new Error(`Subject not found: ${params.subjectIdOrName}`);
+    const subject = this.requireSubject(params.subjectIdOrName);
 
     const daySessions = resolveSessionsForDate(
       params.date,
@@ -361,21 +438,32 @@ export class WorkspaceStore {
       this.snapshot.calendarOverrides,
       this.snapshot.settings.respectAcademicCalendar,
     );
-    const match = daySessions.find(
-      (s) => s.subject.id === subject.id && s.periodId === params.periodId && s.state === "SCHEDULED",
+    const candidates = daySessions.filter(
+      (s) =>
+        s.subject.id === subject.id &&
+        s.state === "SCHEDULED" &&
+        (!params.periodId || s.periodId === params.periodId),
     );
-    if (!match) {
+    if (candidates.length === 0) {
       throw new Error(
-        `No scheduled regular class found for ${subject.name} on ${params.date} at ${params.periodId}.`,
+        `No scheduled regular class found for ${subject.name} on ${params.date}${params.periodId ? ` at ${params.periodId}` : ""}.`,
       );
     }
+    if (candidates.length > 1) {
+      const periods = candidates.map((c) => c.periodId).join(", ");
+      throw new Error(
+        `${subject.name} has multiple scheduled classes on ${params.date} (${periods}). Specify periodId.`,
+      );
+    }
+    const match = candidates[0];
+    const resolvedPeriodId = match.periodId;
 
     const existingCancels = this.snapshot.overrides.filter(
       (ov) =>
         ov.type === "CANCEL" &&
         ov.subjectId === subject.id &&
         ov.originalDate === params.date &&
-        ov.originalPeriodId === params.periodId,
+        ov.originalPeriodId === resolvedPeriodId,
     );
     const removedAtt = this.snapshot.attendance.find(
       (a) => a.id === match.instanceId && a.status !== "CANCELED",
@@ -386,7 +474,7 @@ export class WorkspaceStore {
       type: "CANCEL",
       subjectId: subject.id,
       originalDate: params.date,
-      originalPeriodId: params.periodId,
+      originalPeriodId: resolvedPeriodId,
       originalSlotCode: match.slotCode,
       newDate: "",
       newPeriodId: null,
@@ -415,6 +503,7 @@ export class WorkspaceStore {
     }
 
     return { canceled: true, override, syncedToCloud };
+    });
   }
 
   public async restoreClass(params: {
@@ -423,23 +512,29 @@ export class WorkspaceStore {
     date?: string;
     periodId?: PeriodId;
   }) {
+    return this.withWriteLock(async () => {
     await this.ensureFresh();
     let target: ScheduleOverride | undefined;
     if (params.overrideId) {
       target = this.snapshot.overrides.find(
         (o) => o.id === params.overrideId && o.type === "CANCEL",
       );
-    } else if (params.subjectIdOrName && params.date && params.periodId) {
-      const sub = this.findSubject(params.subjectIdOrName);
-      if (sub) {
-        target = this.snapshot.overrides.find(
-          (o) =>
-            o.type === "CANCEL" &&
-            o.subjectId === sub.id &&
-            o.originalDate === params.date &&
-            o.originalPeriodId === params.periodId,
+    } else if (params.subjectIdOrName && params.date) {
+      const sub = this.requireSubject(params.subjectIdOrName);
+      const matches = this.snapshot.overrides.filter(
+        (o) =>
+          o.type === "CANCEL" &&
+          o.subjectId === sub.id &&
+          o.originalDate === params.date &&
+          (!params.periodId || o.originalPeriodId === params.periodId),
+      );
+      if (matches.length > 1) {
+        const periods = matches.map((m) => m.originalPeriodId).join(", ");
+        throw new Error(
+          `Multiple canceled classes for ${sub.name} on ${params.date} (${periods}). Specify periodId or overrideId.`,
         );
       }
+      target = matches[0];
     }
     if (!target) throw new Error("Matching cancel override not found.");
 
@@ -470,6 +565,7 @@ export class WorkspaceStore {
     }
 
     return { restored: true, removedOverride: target, syncedToCloud };
+    });
   }
 
   public async addExtraClass(params: {
@@ -479,9 +575,9 @@ export class WorkspaceStore {
     reason?: string;
     allowOverlap?: boolean;
   }) {
+    return this.withWriteLock(async () => {
     await this.ensureFresh();
-    const subject = this.findSubject(params.subjectIdOrName);
-    if (!subject) throw new Error(`Subject not found: ${params.subjectIdOrName}`);
+    const subject = this.requireSubject(params.subjectIdOrName);
 
     const overlap = checkExtraClassOverlap(
       subject.id,
@@ -539,9 +635,11 @@ export class WorkspaceStore {
       canonicalSlotLabel: overlap.canonicalSlotLabel,
       syncedToCloud,
     };
+    });
   }
 
   public async deleteExtraClass(overrideId: string) {
+    return this.withWriteLock(async () => {
     await this.ensureFresh();
     const target = this.snapshot.overrides.find(
       (o) => o.id === overrideId && o.type === "EXTRA",
@@ -569,42 +667,65 @@ export class WorkspaceStore {
     }
 
     return { deleted: true, removedOverride: target, syncedToCloud };
+    });
   }
 
   public async markAttendance(params: {
     subjectIdOrName: string;
     date: string;
-    periodId: PeriodId;
+    periodId?: PeriodId;
     status: AttendanceStatus;
     slotCode?: string;
     note?: string;
   }) {
+    return this.withWriteLock(async () => {
     await this.ensureFresh();
-    const subject = this.findSubject(params.subjectIdOrName);
-    if (!subject) throw new Error(`Subject not found: ${params.subjectIdOrName}`);
+    const subject = this.requireSubject(params.subjectIdOrName);
 
-    // Auto-detect slotCode from resolved session if omitted
-    let slotCode = params.slotCode?.trim() || "";
-    if (!slotCode) {
-      const sessions = resolveSessionsForDate(
-        params.date,
-        this.snapshot.subjects,
-        this.snapshot.overrides,
-        this.snapshot.attendance,
-        this.snapshot.calendarOverrides,
-        this.snapshot.settings.respectAcademicCalendar,
+    const sessions = resolveSessionsForDate(
+      params.date,
+      this.snapshot.subjects,
+      this.snapshot.overrides,
+      this.snapshot.attendance,
+      this.snapshot.calendarOverrides,
+      this.snapshot.settings.respectAcademicCalendar,
+    );
+
+    let resolvedPeriodId = params.periodId;
+    let matchedSession = resolvedPeriodId
+      ? sessions.find((s) => s.subject.id === subject.id && s.periodId === resolvedPeriodId)
+      : undefined;
+
+    if (!resolvedPeriodId) {
+      const activeForSub = sessions.filter(
+        (s) => s.subject.id === subject.id && s.state !== "CANCELED",
       );
-      const found = sessions.find(
-        (s) => s.subject.id === subject.id && s.periodId === params.periodId,
-      );
-      slotCode = found?.slotCode || subject.slots[0] || "SLOT";
+      if (activeForSub.length === 1) {
+        matchedSession = activeForSub[0];
+        resolvedPeriodId = matchedSession.periodId;
+      } else if (activeForSub.length > 1) {
+        const periods = activeForSub.map((s) => s.periodId).join(", ");
+        throw new Error(
+          `${subject.name} has multiple classes on ${params.date} (${periods}). Specify periodId.`,
+        );
+      } else {
+        throw new Error(
+          `No scheduled or extra class found for ${subject.name} on ${params.date}. Pass periodId explicitly if marking an ad-hoc record.`,
+        );
+      }
     }
 
+    const slotCode =
+      params.slotCode?.trim() ||
+      matchedSession?.slotCode ||
+      subject.slots[0] ||
+      "SLOT";
+
     const record: AttendanceRecord = {
-      id: buildAttendanceRecordId(params.date, params.periodId, subject.id),
+      id: buildAttendanceRecordId(params.date, resolvedPeriodId, subject.id),
       subjectId: subject.id,
       date: params.date,
-      periodId: params.periodId,
+      periodId: resolvedPeriodId,
       slotCode: slotCode.slice(0, 16),
       status: params.status,
       note: (params.note ?? "").trim().slice(0, 160),
@@ -626,6 +747,80 @@ export class WorkspaceStore {
     }
 
     return { saved: true, record, subjectName: subject.name, syncedToCloud };
+    });
+  }
+
+  public async markDayAttendance(params: {
+    date: string;
+    status: AttendanceStatus;
+    excludeSubjects?: string[];
+    onlyUnmarked?: boolean;
+    note?: string;
+  }) {
+    return this.withWriteLock(async () => {
+      await this.ensureFresh();
+      const sessions = resolveSessionsForDate(
+        params.date,
+        this.snapshot.subjects,
+        this.snapshot.overrides,
+        this.snapshot.attendance,
+        this.snapshot.calendarOverrides,
+        this.snapshot.settings.respectAcademicCalendar,
+      );
+      const excludeIds = new Set<string>();
+      for (const ex of params.excludeSubjects ?? []) {
+        const sub = this.requireSubject(ex);
+        excludeIds.add(sub.id);
+      }
+
+      const targets = sessions.filter((s) => {
+        if (s.state === "CANCELED") return false;
+        if (excludeIds.has(s.subject.id)) return false;
+        if (params.onlyUnmarked && s.attendance !== null) return false;
+        return true;
+      });
+
+      const nowIso = new Date().toISOString();
+      const written: AttendanceRecord[] = [];
+      for (const s of targets) {
+        const record: AttendanceRecord = {
+          id: buildAttendanceRecordId(params.date, s.periodId, s.subject.id),
+          subjectId: s.subject.id,
+          date: params.date,
+          periodId: s.periodId,
+          slotCode: (s.slotCode || s.subject.slots[0] || "SLOT").slice(0, 16),
+          status: params.status,
+          note: (params.note ?? "").trim().slice(0, 160),
+          updatedAt: nowIso,
+        };
+        const idx = this.snapshot.attendance.findIndex((a) => a.id === record.id);
+        if (idx >= 0) this.snapshot.attendance[idx] = record;
+        else this.snapshot.attendance.push(record);
+        written.push(record);
+      }
+
+      if (written.length > 0) {
+        this.saveLocal();
+      }
+
+      let syncedToCloud = false;
+      if (written.length > 0 && this.firebase.isConfigured()) {
+        await this.firebase.upsertAttendanceBatch(written);
+        syncedToCloud = true;
+      }
+
+      const subjectNames = new Map(this.snapshot.subjects.map((s) => [s.id, s.name]));
+      return {
+        date: params.date,
+        status: params.status,
+        markedCount: written.length,
+        records: written.map((r) => ({
+          ...r,
+          subjectName: subjectNames.get(r.subjectId) ?? r.subjectId,
+        })),
+        syncedToCloud,
+      };
+    });
   }
 
   public async clearAttendance(params: {
@@ -634,14 +829,28 @@ export class WorkspaceStore {
     date?: string;
     periodId?: PeriodId;
   }) {
+    return this.withWriteLock(async () => {
     await this.ensureFresh();
     let recId = params.recordId?.trim();
-    if (!recId && params.subjectIdOrName && params.date && params.periodId) {
-      const sub = this.findSubject(params.subjectIdOrName);
-      if (!sub) throw new Error(`Subject not found: ${params.subjectIdOrName}`);
-      recId = buildAttendanceRecordId(params.date, params.periodId, sub.id);
+    if (!recId && params.subjectIdOrName && params.date) {
+      const sub = this.requireSubject(params.subjectIdOrName);
+      if (params.periodId) {
+        recId = buildAttendanceRecordId(params.date, params.periodId, sub.id);
+      } else {
+        const matches = this.snapshot.attendance.filter(
+          (a) => a.subjectId === sub.id && a.date === params.date,
+        );
+        if (matches.length === 1) {
+          recId = matches[0].id;
+        } else if (matches.length > 1) {
+          const periods = matches.map((m) => m.periodId).join(", ");
+          throw new Error(
+            `Multiple attendance records for ${sub.name} on ${params.date} (${periods}). Specify periodId or recordId.`,
+          );
+        }
+      }
     }
-    if (!recId) throw new Error("Provide recordId, or subjectIdOrName + date + periodId.");
+    if (!recId) throw new Error("Provide recordId, or subjectIdOrName + date (+ optional periodId).");
 
     const existing = this.snapshot.attendance.find((a) => a.id === recId);
     if (!existing) throw new Error(`Attendance record not found: ${recId}`);
@@ -656,6 +865,7 @@ export class WorkspaceStore {
     }
 
     return { deleted: true, removedRecord: existing, syncedToCloud };
+    });
   }
 
   public setCalendarOverride(params: {
@@ -692,18 +902,22 @@ export class WorkspaceStore {
     notes?: string;
     dueDate?: string | null;
     dueTime?: string | null;
+    reminderMinutesBefore?: number | null;
     subjectIdOrName?: string | null;
     category?: TaskCategory;
     priority?: TaskPriority;
   }): StudentTask {
-    const sub = params.subjectIdOrName ? this.findSubject(params.subjectIdOrName) : undefined;
+    const sub = params.subjectIdOrName ? this.requireSubject(params.subjectIdOrName) : undefined;
     const task: StudentTask = {
       id: `task_${Date.now()}_${crypto.randomUUID().slice(0, 4)}`,
       title: params.title.trim().slice(0, 160),
       notes: (params.notes ?? "").trim().slice(0, 600),
       dueDate: params.dueDate?.trim() || null,
       dueTime: params.dueDate && params.dueTime?.trim() ? params.dueTime.trim() : null,
-      reminderMinutesBefore: null,
+      reminderMinutesBefore:
+        params.dueDate && params.reminderMinutesBefore != null
+          ? Math.max(0, Math.min(10080, Math.round(params.reminderMinutesBefore)))
+          : null,
       subjectId: sub?.id ?? null,
       category: params.category ?? "GENERAL",
       priority: params.priority ?? "NORMAL",
@@ -717,25 +931,26 @@ export class WorkspaceStore {
   }
 
   public updateTask(
-    taskId: string,
+    taskIdOrTitle: string,
     patch: {
       title?: string;
       notes?: string;
       dueDate?: string | null;
       dueTime?: string | null;
+      reminderMinutesBefore?: number | null;
       subjectIdOrName?: string | null;
       category?: TaskCategory;
       priority?: TaskPriority;
       completed?: boolean;
     },
   ): StudentTask {
-    const idx = this.snapshot.tasks.findIndex((t) => t.id === taskId);
-    if (idx < 0) throw new Error(`Task not found: ${taskId}`);
+    const existing = this.requireTask(taskIdOrTitle);
+    const idx = this.snapshot.tasks.findIndex((t) => t.id === existing.id);
     const cur = this.snapshot.tasks[idx];
     let nextSubjectId = cur.subjectId;
     if (patch.subjectIdOrName !== undefined) {
       nextSubjectId = patch.subjectIdOrName
-        ? this.findSubject(patch.subjectIdOrName)?.id ?? null
+        ? this.requireSubject(patch.subjectIdOrName).id
         : null;
     }
     const nextDueDate = patch.dueDate !== undefined ? patch.dueDate : cur.dueDate;
@@ -751,6 +966,12 @@ export class WorkspaceStore {
           : patch.dueTime !== undefined
             ? patch.dueTime
             : cur.dueTime,
+      reminderMinutesBefore:
+        nextDueDate === null
+          ? null
+          : patch.reminderMinutesBefore !== undefined
+            ? patch.reminderMinutesBefore
+            : cur.reminderMinutesBefore,
       subjectId: nextSubjectId,
       category: patch.category ?? cur.category,
       priority: patch.priority ?? cur.priority,
@@ -767,15 +988,15 @@ export class WorkspaceStore {
     return updated;
   }
 
-  public deleteTask(taskId: string) {
-    const existing = this.snapshot.tasks.find((t) => t.id === taskId);
-    if (!existing) throw new Error(`Task not found: ${taskId}`);
-    this.snapshot.tasks = this.snapshot.tasks.filter((t) => t.id !== taskId);
+  public deleteTask(taskIdOrTitle: string) {
+    const existing = this.requireTask(taskIdOrTitle);
+    this.snapshot.tasks = this.snapshot.tasks.filter((t) => t.id !== existing.id);
     this.saveLocal();
     return existing;
   }
 
   public async addFriendFromQr(rawQr: string): Promise<FriendProfile> {
+    return this.withWriteLock(async () => {
     const decoded = decodeFriendPayload(rawQr);
     if (decoded.shareKey && this.firebase.isConfigured()) {
       try {
@@ -797,20 +1018,18 @@ export class WorkspaceStore {
     this.snapshot.friends.push(decoded);
     this.saveLocal();
     return decoded;
+    });
   }
 
   public removeFriend(friendIdOrName: string) {
-    const q = friendIdOrName.trim().toLowerCase();
-    const target = this.snapshot.friends.find(
-      (f) => f.id === friendIdOrName.trim() || f.name.toLowerCase() === q,
-    );
-    if (!target) throw new Error(`Friend not found: ${friendIdOrName}`);
+    const target = this.requireFriend(friendIdOrName);
     this.snapshot.friends = this.snapshot.friends.filter((f) => f.id !== target.id);
     this.saveLocal();
     return target;
   }
 
   public async updateSettings(patch: Partial<UserSettings>) {
+    return this.withWriteLock(async () => {
     await this.ensureFresh();
     const prev = this.snapshot.settings;
     const next: UserSettings = {
@@ -827,6 +1046,22 @@ export class WorkspaceStore {
         patch.respectAcademicCalendar !== undefined
           ? patch.respectAcademicCalendar
           : prev.respectAcademicCalendar,
+      preferredBusStop:
+        patch.preferredBusStop !== undefined
+          ? patch.preferredBusStop.trim().slice(0, 60)
+          : prev.preferredBusStop,
+      preferredMessCode:
+        patch.preferredMessCode !== undefined
+          ? patch.preferredMessCode.trim().slice(0, 24)
+          : prev.preferredMessCode,
+      preferredCraveboxId:
+        patch.preferredCraveboxId !== undefined
+          ? patch.preferredCraveboxId.trim().slice(0, 32)
+          : prev.preferredCraveboxId,
+      preferredLaundryLocation:
+        patch.preferredLaundryLocation !== undefined
+          ? patch.preferredLaundryLocation.trim().slice(0, 32)
+          : prev.preferredLaundryLocation,
       notificationsEnabled: false,
     };
     this.snapshot.settings = next;
@@ -841,6 +1076,11 @@ export class WorkspaceStore {
       syncedToCloud = true;
     }
     return { settings: next, syncedToCloud };
+    });
+  }
+
+  public exportBackup(): WorkspaceSnapshot {
+    return structuredClone(this.snapshot);
   }
 
   public importBackup(rawJson: string) {

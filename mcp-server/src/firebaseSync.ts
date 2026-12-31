@@ -37,6 +37,14 @@ export const FIREBASE_CONFIG = {
 const DOC_ROOT_PATH = `projects/${FIREBASE_CONFIG.projectId}/databases/${FIREBASE_CONFIG.databaseId}/documents`;
 const FIRESTORE_BASE = `https://firestore.googleapis.com/v1/${DOC_ROOT_PATH}`;
 const FIRESTORE_COMMIT = `https://firestore.googleapis.com/v1/${DOC_ROOT_PATH}:commit`;
+const FIREBASE_TIMEOUT_MS = 15_000;
+
+function fetchFirebase(url: string, init: RequestInit = {}): Promise<Response> {
+  return fetch(url, {
+    ...init,
+    signal: init.signal ?? AbortSignal.timeout(FIREBASE_TIMEOUT_MS),
+  });
+}
 
 export interface ServiceAccountCredentials {
   client_email: string;
@@ -278,7 +286,7 @@ export class FirebaseCloudClient {
     if (!cleanToken) throw new Error("refreshToken is required");
 
     // Exchange immediately to verify validity & resolve UID + email
-    const tokenRes = await fetch(
+    const tokenRes = await fetchFirebase(
       `https://securetoken.googleapis.com/v1/token?key=${FIREBASE_CONFIG.apiKey}`,
       {
         method: "POST",
@@ -304,7 +312,7 @@ export class FirebaseCloudClient {
     let email = params.email ?? "";
     let displayName = params.displayName ?? "";
     try {
-      const lookupRes = await fetch(
+      const lookupRes = await fetchFirebase(
         `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FIREBASE_CONFIG.apiKey}`,
         {
           method: "POST",
@@ -379,22 +387,22 @@ export class FirebaseCloudClient {
     if (!this.config) return;
     const dir = path.dirname(this.authFilePath);
     fs.mkdirSync(dir, { recursive: true });
-    const tmp = `${this.authFilePath}.tmp`;
+    const tmp = `${this.authFilePath}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(this.config, null, 2), { mode: 0o600 });
     fs.renameSync(tmp, this.authFilePath);
   }
 
-  private async getAccessToken(): Promise<string> {
+  private async getAccessToken(forceRefresh = false): Promise<string> {
     if (!this.config) {
       throw new Error("Firebase is not connected. Sign in first via /setup or configure credentials.");
     }
-    if (this.cachedToken && Date.now() < this.cachedToken.expiresAtMs) {
+    if (!forceRefresh && this.cachedToken && Date.now() < this.cachedToken.expiresAtMs) {
       return this.cachedToken.token;
     }
 
     if (this.config.mode === "refresh_token") {
       if (!this.config.refreshToken) throw new Error("Missing refreshToken in auth config.");
-      const res = await fetch(
+      const res = await fetchFirebase(
         `https://securetoken.googleapis.com/v1/token?key=${FIREBASE_CONFIG.apiKey}`,
         {
           method: "POST",
@@ -450,7 +458,7 @@ export class FirebaseCloudClient {
     const sig = signer.sign(sa.private_key).toString("base64url");
     const assertion = `${unsigned}.${sig}`;
 
-    const res = await fetch(tokenUri, {
+    const res = await fetchFirebase(tokenUri, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
@@ -483,7 +491,7 @@ export class FirebaseCloudClient {
 
     // For service accounts, list users collection to auto-select if there is 1 user
     if (this.config?.mode === "service_account") {
-      const res = await fetch(`${FIRESTORE_BASE}/users?pageSize=10`, {
+      const res = await fetchFirebase(`${FIRESTORE_BASE}/users?pageSize=10`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
@@ -504,18 +512,30 @@ export class FirebaseCloudClient {
     throw new Error("Could not determine SlotOne UID. Sign in with Google or set SLOTONE_UID.");
   }
 
+  private async authorizedFetch(url: string, init: RequestInit = {}): Promise<Response> {
+    let token = await this.getAccessToken(false);
+    const buildHeaders = (t: string): Record<string, string> => {
+      const base = (init.headers as Record<string, string> | undefined) ?? {};
+      return { ...base, Authorization: `Bearer ${t}` };
+    };
+    let res = await fetchFirebase(url, { ...init, headers: buildHeaders(token) });
+    if (res.status === 401) {
+      // Token may have just expired or been revoked; refresh once and retry.
+      this.cachedToken = null;
+      token = await this.getAccessToken(true);
+      res = await fetchFirebase(url, { ...init, headers: buildHeaders(token) });
+    }
+    return res;
+  }
+
   private async queryOwnedCollection(
-    token: string,
     uid: string,
     collectionId: string,
   ): Promise<FirestoreDocument[]> {
     const url = `${FIRESTORE_BASE}/users/${encodeURIComponent(uid)}:runQuery`;
-    const res = await fetch(url, {
+    const res = await this.authorizedFetch(url, {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         structuredQuery: {
           from: [{ collectionId }],
@@ -538,17 +558,14 @@ export class FirebaseCloudClient {
   }
 
   public async pullWorkspace(): Promise<FirebasePullResult> {
-    const token = await this.getAccessToken();
     const uid = await this.ensureUid();
 
     // Fetch user settings doc + 3 subcollections in parallel
     const [settingsRes, subjectDocs, overrideDocs, attendanceDocs] = await Promise.all([
-      fetch(`${FIRESTORE_BASE}/users/${encodeURIComponent(uid)}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      }),
-      this.queryOwnedCollection(token, uid, "subjects"),
-      this.queryOwnedCollection(token, uid, "overrides"),
-      this.queryOwnedCollection(token, uid, "attendance"),
+      this.authorizedFetch(`${FIRESTORE_BASE}/users/${encodeURIComponent(uid)}`),
+      this.queryOwnedCollection(uid, "subjects"),
+      this.queryOwnedCollection(uid, "overrides"),
+      this.queryOwnedCollection(uid, "attendance"),
     ]);
 
     let settings: { targetAttendance: number; semesterName: string } | null = null;
@@ -632,20 +649,21 @@ export class FirebaseCloudClient {
   }
 
   private async commitWrites(writes: unknown[]): Promise<void> {
-    const token = await this.getAccessToken();
-    const res = await fetch(FIRESTORE_COMMIT, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ writes }),
-    });
-    if (!res.ok) {
-      const txt = await res.text();
-      const msg = `Firestore commit failed (${res.status}): ${txt.slice(0, 350)}`;
-      this.lastError = msg;
-      throw new Error(msg);
+    if (writes.length === 0) return;
+    // Firestore commit supports up to 500 writes per batch; chunk safely at 400.
+    for (let i = 0; i < writes.length; i += 400) {
+      const chunk = writes.slice(i, i + 400);
+      const res = await this.authorizedFetch(FIRESTORE_COMMIT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ writes: chunk }),
+      });
+      if (!res.ok) {
+        const txt = await res.text();
+        const msg = `Firestore commit failed (${res.status}): ${txt.slice(0, 350)}`;
+        this.lastError = msg;
+        throw new Error(msg);
+      }
     }
     this.lastError = null;
   }
@@ -734,6 +752,24 @@ export class FirebaseCloudClient {
     }
   }
 
+  public async deleteSubjectCascade(
+    subjectId: string,
+    overrideIds: string[],
+    attendanceIds: string[],
+  ): Promise<void> {
+    const uid = await this.ensureUid();
+    const writes: unknown[] = [
+      { delete: `${DOC_ROOT_PATH}/users/${uid}/subjects/${subjectId}` },
+      ...overrideIds.map((id) => ({
+        delete: `${DOC_ROOT_PATH}/users/${uid}/overrides/${id}`,
+      })),
+      ...attendanceIds.map((id) => ({
+        delete: `${DOC_ROOT_PATH}/users/${uid}/attendance/${id}`,
+      })),
+    ];
+    await this.commitWrites(writes);
+  }
+
   public async deleteSubject(subjectId: string): Promise<void> {
     const uid = await this.ensureUid();
     await this.commitWrites([
@@ -777,8 +813,7 @@ export class FirebaseCloudClient {
     ]);
   }
 
-  public async upsertAttendance(record: AttendanceRecord): Promise<void> {
-    const uid = await this.ensureUid();
+  private buildAttendanceWrite(uid: string, record: AttendanceRecord) {
     const docName = `${DOC_ROOT_PATH}/users/${uid}/attendance/${record.id}`;
     const statusWire =
       record.status === "PRESENT"
@@ -788,24 +823,33 @@ export class FirebaseCloudClient {
           : record.status === "NOT_TAKEN"
             ? "not_taken"
             : "canceled";
-    await this.commitWrites([
-      {
-        update: {
-          name: docName,
-          fields: {
-            id: toStringValue(record.id.slice(0, 96)),
-            ownerId: toStringValue(uid),
-            subjectId: toStringValue(record.subjectId.slice(0, 64)),
-            date: toStringValue(record.date),
-            periodId: toStringValue(record.periodId),
-            slotCode: toStringValue((record.slotCode || "SLOT").slice(0, 16)),
-            status: toStringValue(statusWire),
-            note: toStringValue(record.note.slice(0, 160)),
-          },
+    return {
+      update: {
+        name: docName,
+        fields: {
+          id: toStringValue(record.id.slice(0, 96)),
+          ownerId: toStringValue(uid),
+          subjectId: toStringValue(record.subjectId.slice(0, 64)),
+          date: toStringValue(record.date),
+          periodId: toStringValue(record.periodId),
+          slotCode: toStringValue((record.slotCode || "SLOT").slice(0, 16)),
+          status: toStringValue(statusWire),
+          note: toStringValue(record.note.slice(0, 160)),
         },
-        updateTransforms: [{ fieldPath: "updatedAt", setToServerValue: "REQUEST_TIME" }],
       },
-    ]);
+      updateTransforms: [{ fieldPath: "updatedAt", setToServerValue: "REQUEST_TIME" }],
+    };
+  }
+
+  public async upsertAttendance(record: AttendanceRecord): Promise<void> {
+    const uid = await this.ensureUid();
+    await this.commitWrites([this.buildAttendanceWrite(uid, record)]);
+  }
+
+  public async upsertAttendanceBatch(records: AttendanceRecord[]): Promise<void> {
+    if (records.length === 0) return;
+    const uid = await this.ensureUid();
+    await this.commitWrites(records.map((r) => this.buildAttendanceWrite(uid, r)));
   }
 
   public async deleteAttendance(recordId: string): Promise<void> {
@@ -818,10 +862,9 @@ export class FirebaseCloudClient {
   public async fetchLiveFriendShare(
     shareKey: string,
   ): Promise<{ schedule: SharedSchedule | null; updatedAt: string | null; stopped: boolean }> {
-    const token = await this.getAccessToken();
-    const res = await fetch(`${FIRESTORE_BASE}/slotOneShares/${encodeURIComponent(shareKey)}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const res = await this.authorizedFetch(
+      `${FIRESTORE_BASE}/slotOneShares/${encodeURIComponent(shareKey)}`,
+    );
     if (res.status === 404) {
       return { schedule: null, updatedAt: null, stopped: true };
     }

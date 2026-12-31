@@ -6,6 +6,13 @@ import { FIREBASE_CONFIG } from "./firebaseSync.js";
  * and see the exact OpenBot MCP connector URL & token.
  */
 export function renderSetupHtml(params: {
+  version: string;
+  capabilities: {
+    tools: number;
+    resources: number;
+    resourceTemplates: number;
+    prompts: number;
+  };
   status: {
     connected: boolean;
     mode: string | null;
@@ -133,8 +140,8 @@ export function renderSetupHtml(params: {
   <div class="header">
     <div class="logo"><span>1</span><span></span><span></span><span></span></div>
     <div>
-      <h1>SlotOne MCP Server</h1>
-      <div class="sub">NIT Calicut Slot System 1 · OpenBot Connector</div>
+      <h1>SlotOne MCP Server <span class="pill pill-ok" style="margin-left:6px;vertical-align:middle">v${esc(params.version)}</span></h1>
+      <div class="sub">NITC Slot System 1 · Campus Tools · ${params.capabilities.tools} Tools · ${params.capabilities.resources + params.capabilities.resourceTemplates} Resources · ${params.capabilities.prompts} Prompts</div>
     </div>
   </div>
 

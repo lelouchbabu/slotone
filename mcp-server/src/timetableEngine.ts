@@ -6,6 +6,7 @@ import {
   DAY_LABELS,
   DayKey,
   DayScheduleBundle,
+  DaySummaryStats,
   ExtraClassOverlapCheck,
   FriendProfile,
   MatchingExtraTransition,
@@ -16,10 +17,13 @@ import {
   ScheduleOverride,
   SlotConflict,
   StandardTimetableCell,
+  StudentTask,
   Subject,
   SubjectAttendanceStats,
+  TaskBuckets,
   WeekScheduleBundle,
   WeekdayKey,
+  WeeklyLoadInsights,
   toWeekdayOrNull,
 } from "./models.js";
 import {
@@ -38,6 +42,18 @@ import {
 
 const DATE_ISO_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const IST_TIMEZONE = "Asia/Kolkata";
+
+export function isValidIsoDate(dateStr: string): boolean {
+  if (!DATE_ISO_REGEX.test(dateStr)) return false;
+  const [y, m, d] = dateStr.split("-").map(Number);
+  if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return (
+    dt.getUTCFullYear() === y &&
+    dt.getUTCMonth() === m - 1 &&
+    dt.getUTCDate() === d
+  );
+}
 
 export function todayIsoIst(now: Date = new Date()): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -725,4 +741,107 @@ export function findLiveAndNextClass(
     currentClass: currentClass ? formatSessionSummary(currentClass) : null,
     nextClass: nextClass ? formatSessionSummary(nextClass) : null,
   };
+}
+
+export function sessionDurationMinutes(session: ResolvedClassSession): number {
+  const startMeta = PERIOD_MAP[session.periodId];
+  const endIdx = Math.min(startMeta.index + session.spanPeriods - 1, ALL_PERIODS.length - 1);
+  const endMeta = ALL_PERIODS[endIdx];
+  return Math.max(50, endMeta.endMinutes - startMeta.startMinutes);
+}
+
+export function computeDaySummary(
+  dateStr: string,
+  sessions: ResolvedClassSession[],
+  tasks: StudentTask[],
+): DaySummaryStats {
+  const active = sessions.filter((s) => s.state !== "CANCELED");
+  const canceledClasses = sessions.length - active.length;
+  const extraClasses = sessions.filter((s) => s.state === "EXTRA").length;
+  const markedCount = active.filter(
+    (s) => s.attendance !== null && s.attendance.status !== "CANCELED",
+  ).length;
+  const openDueToday = tasks.filter((t) => !t.completed && t.dueDate === dateStr);
+  return {
+    date: dateStr,
+    totalClasses: sessions.length,
+    activeClasses: active.length,
+    canceledClasses,
+    extraClasses,
+    markedCount,
+    openTasksDue: openDueToday.length,
+    highPriorityTasksDue: openDueToday.filter((t) => t.priority === "HIGH").length,
+    totalClassMinutes: active.reduce((sum, s) => sum + sessionDurationMinutes(s), 0),
+  };
+}
+
+export function computeWeeklyLoad(
+  week: WeekScheduleBundle,
+  tasks: StudentTask[],
+): WeeklyLoadInsights {
+  const weekDates = new Set(Array.from({ length: 7 }, (_, i) => addDaysIso(week.mondayIso, i)));
+  const allSessions = week.days.flatMap((d) => d.sessions);
+  const activeSessions = allSessions.filter((s) => s.state !== "CANCELED");
+
+  const labSessionCount = activeSessions.filter(
+    (s) => s.spanPeriods > 1 || SLOT_MAP[s.slotCode]?.category === "LAB",
+  ).length;
+
+  let busiestDayLabel: string | null = null;
+  let busiestDayCount = 0;
+  for (const d of week.days) {
+    const count = d.sessions.filter((s) => s.state !== "CANCELED").length;
+    if (count > busiestDayCount) {
+      busiestDayCount = count;
+      busiestDayLabel = DAY_LABELS[d.day].fullLabel;
+    }
+  }
+
+  const totalClassMinutes = activeSessions.reduce((sum, s) => sum + sessionDurationMinutes(s), 0);
+  const tasksDueThisWeek = tasks.filter(
+    (t) => !t.completed && t.dueDate !== null && weekDates.has(t.dueDate),
+  ).length;
+
+  return {
+    mondayIso: week.mondayIso,
+    totalActiveSessions: activeSessions.length,
+    totalClassMinutes,
+    totalClassHours: Math.round((totalClassMinutes / 60) * 10) / 10,
+    labSessionCount,
+    busiestDayLabel,
+    busiestDayCount,
+    tasksDueThisWeek,
+    canceledCount: allSessions.filter((s) => s.state === "CANCELED").length,
+    extraCount: allSessions.filter((s) => s.state === "EXTRA").length,
+  };
+}
+
+export function bucketTasks(tasks: StudentTask[], todayIso: string): TaskBuckets {
+  const overdue: StudentTask[] = [];
+  const today: StudentTask[] = [];
+  const upcoming: StudentTask[] = [];
+  const anytime: StudentTask[] = [];
+  const completed: StudentTask[] = [];
+
+  for (const t of tasks) {
+    if (t.completed) {
+      completed.push(t);
+    } else if (!t.dueDate) {
+      anytime.push(t);
+    } else if (t.dueDate < todayIso) {
+      overdue.push(t);
+    } else if (t.dueDate === todayIso) {
+      today.push(t);
+    } else {
+      upcoming.push(t);
+    }
+  }
+  const byDue = (a: StudentTask, b: StudentTask) =>
+    (a.dueDate ?? "").localeCompare(b.dueDate ?? "") ||
+    (a.dueTime ?? "99:99").localeCompare(b.dueTime ?? "99:99");
+  overdue.sort(byDue);
+  today.sort(byDue);
+  upcoming.sort(byDue);
+
+  return { overdue, today, upcoming, anytime, completed };
 }

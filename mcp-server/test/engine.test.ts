@@ -16,14 +16,28 @@ import {
 import {
   buildAttendanceRecordId,
   checkExtraClassOverlap,
+  computeDaySummary,
   computeSubjectAttendance,
+  computeWeeklyLoad,
   detectSlotConflicts,
   findMatchingExtraOverridesForSlots,
   getNextMondayIso,
+  isValidIsoDate,
   resolveSessionsForDate,
   resolveWeekSessions,
 } from "../src/timetableEngine.js";
+import {
+  cycleDayForMess,
+  getBusStopsInfo,
+  getCraveboxStock,
+  getNextBuses,
+  isPureVegMess,
+  listCraveboxMachines,
+  searchMessDishes,
+} from "../src/campusTools.js";
 import { decodeFriendPayload, encodeMySchedule } from "../src/friendQrCodec.js";
+import { SLOTONE_TOOL_COUNT } from "../src/mcpTools.js";
+import { SERVER_VERSION } from "../src/version.js";
 import type { AttendanceRecord, ScheduleOverride, Subject } from "../src/models.js";
 
 const sampleSubjects: Subject[] = [
@@ -249,7 +263,68 @@ test("Friend QR codec round-trips identically to Android", () => {
   assert.equal(decoded.courses[0].color, "COBALT");
 });
 
-test("End-to-end Streamable HTTP MCP server enforces auth and executes SlotOne tools", async () => {
+test("Strict ISO date validation rejects impossible dates", () => {
+  assert.equal(isValidIsoDate("2027-03-29"), true);
+  assert.equal(isValidIsoDate("2028-02-29"), true);
+  assert.equal(isValidIsoDate("2027-02-29"), false);
+  assert.equal(isValidIsoDate("2027-02-30"), false);
+  assert.equal(isValidIsoDate("2027-13-01"), false);
+  assert.equal(isValidIsoDate("2027-04-31"), false);
+});
+
+test("Day summary and weekly load insights match expected totals", () => {
+  const week = resolveWeekSessions("2027-01-04", sampleSubjects, [], []);
+  const monSummary = computeDaySummary("2027-01-04", week.days[0].sessions, []);
+  assert.equal(monSummary.activeClasses, 3); // OS (A1), DBMS (B1), Lab (P1)
+  assert.equal(monSummary.totalClassMinutes, 50 + 50 + 170);
+
+  const load = computeWeeklyLoad(week, []);
+  assert.equal(load.labSessionCount, 1);
+  assert.ok(load.totalActiveSessions >= 7);
+  assert.ok(load.totalClassHours > 6);
+});
+
+test("NITC Campus Tools: Bus, per-mess rotations, Pure Veg, and Cravebox", () => {
+  const stops = getBusStopsInfo();
+  assert.ok(stops.stops.includes("Mega Boys Hostel"));
+  assert.ok(stops.tripCountsByStop["Mega Boys Hostel"] > 20);
+
+  // Weekday next bus from alias "MBH"
+  const weekdayBus = getNextBuses({ from: "MBH", date: "2027-01-04", at: "07:25", limit: 3 });
+  assert.equal(weekdayBus.isWeekend, false);
+  assert.equal(weekdayBus.from, "Mega Boys Hostel");
+  assert.equal(weekdayBus.next?.departAt, "07:30");
+
+  // Weekend rolls service date forward to Monday
+  const satBus = getNextBuses({ from: "East", date: "2027-01-09", at: "08:00" });
+  assert.equal(satBus.isWeekend, true);
+  assert.equal(satBus.next, null);
+  assert.equal(satBus.nextServiceDate, "2027-01-11");
+
+  // Mess rotations differ per mess & Pure Veg messes are detected
+  assert.equal(cycleDayForMess("A", "2027-01-04"), 1); // Monday -> Cycle 1
+  assert.equal(cycleDayForMess("MBH2-1", "2027-01-04"), 6); // Monday -> Cycle 6
+  assert.equal(isPureVegMess("E"), true);
+  assert.equal(isPureVegMess("MBH2-3"), true);
+  assert.equal(isPureVegMess("MBH2-1"), false);
+
+  const dosaHits = searchMessDishes({ query: "Dosa", messCode: "MBH2-1" });
+  assert.ok(dosaHits.matchCount > 0);
+
+  // Cravebox machines & stock
+  const machines = listCraveboxMachines();
+  assert.equal(machines.count, 8);
+  const mbh2Stock = getCraveboxStock({ machine: "mbh2" });
+  assert.ok("items" in mbh2Stock && Array.isArray(mbh2Stock.items) && mbh2Stock.items.length > 0);
+  const snackSearch = getCraveboxStock({ machine: "all", query: "cake", maxPrice: 50 });
+  assert.ok(
+    "machinesMatched" in snackSearch &&
+      typeof snackSearch.machinesMatched === "number" &&
+      snackSearch.machinesMatched > 0,
+  );
+});
+
+test("End-to-end Streamable HTTP MCP server v2 enforces auth, resources, prompts, tools & concurrency", async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "slotone-mcp-test-"));
   const port = 13847 + Math.floor(Math.random() * 1000);
   const token = "test-secret-token-123";
@@ -268,12 +343,12 @@ test("End-to-end Streamable HTTP MCP server enforces auth and executes SlotOne t
 
   try {
     // Wait for /health
-    let healthy = false;
+    let healthBody: Record<string, unknown> | null = null;
     for (let i = 0; i < 40; i++) {
       try {
         const res = await fetch(`http://127.0.0.1:${port}/health`);
         if (res.ok) {
-          healthy = true;
+          healthBody = (await res.json()) as Record<string, unknown>;
           break;
         }
       } catch {
@@ -281,7 +356,13 @@ test("End-to-end Streamable HTTP MCP server enforces auth and executes SlotOne t
       }
       await new Promise((r) => setTimeout(r, 100));
     }
-    assert.equal(healthy, true, "MCP HTTP server failed to start");
+    assert.ok(healthBody, "MCP HTTP server failed to start");
+    assert.equal(healthBody.version, SERVER_VERSION);
+    assert.equal((healthBody.capabilities as { tools: number }).tools, SLOTONE_TOOL_COUNT);
+
+    // HEAD /health must return 200
+    const headRes = await fetch(`http://127.0.0.1:${port}/health`, { method: "HEAD" });
+    assert.equal(headRes.status, 200);
 
     // Unauthorized request must be rejected with 401
     const unauthRes = await fetch(`http://127.0.0.1:${port}/mcp`, {
@@ -290,6 +371,28 @@ test("End-to-end Streamable HTTP MCP server enforces auth and executes SlotOne t
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
     });
     assert.equal(unauthRes.status, 401);
+
+    // Invalid JSON must return 400 JSON-RPC -32700
+    const badJsonRes = await fetch(`http://127.0.0.1:${port}/mcp`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        Authorization: `Bearer ${token}`,
+      },
+      body: "{not-json",
+    });
+    assert.equal(badJsonRes.status, 400);
+    const badJsonBody = (await badJsonRes.json()) as { error: { code: number } };
+    assert.equal(badJsonBody.error.code, -32700);
+
+    // GET /mcp must return 405 with Allow header
+    const getMcpRes = await fetch(`http://127.0.0.1:${port}/mcp`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(getMcpRes.status, 405);
+    assert.equal(getMcpRes.headers.get("allow"), "POST, OPTIONS");
 
     async function callMcp(id: number, method: string, params: Record<string, unknown>) {
       const res = await fetch(`http://127.0.0.1:${port}/mcp`, {
@@ -314,17 +417,61 @@ test("End-to-end Streamable HTTP MCP server enforces auth and executes SlotOne t
       return JSON.parse(text);
     }
 
-    // List tools
-    const listResp = await callMcp(1, "tools/list", {});
-    const toolNames = (listResp.result.tools as Array<{ name: string }>).map((t) => t.name);
-    assert.ok(toolNames.includes("get_today_overview"));
-    assert.ok(toolNames.includes("add_subject"));
-    assert.ok(toolNames.includes("mark_attendance"));
-    assert.ok(toolNames.includes("find_free_together"));
-    assert.ok(toolNames.length >= 24, `Expected >=24 tools, got ${toolNames.length}`);
+    // Initialize handshake: instructions + capabilities
+    const initResp = await callMcp(1, "initialize", {
+      protocolVersion: "2025-03-26",
+      capabilities: {},
+      clientInfo: { name: "slotone-test", version: "1.0.0" },
+    });
+    assert.equal(initResp.result.serverInfo.version, SERVER_VERSION);
+    assert.ok(typeof initResp.result.instructions === "string" && initResp.result.instructions.includes("NITC"));
 
-    // Add a course
-    const addResp = await callMcp(2, "tools/call", {
+    // JSON-RPC notifications (e.g. notifications/initialized) must be accepted cleanly (202)
+    const notifRes = await fetch(`http://127.0.0.1:${port}/mcp`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized", params: {} }),
+    });
+    assert.equal(notifRes.status, 202);
+
+    // List tools + check count & annotations
+    const listResp = await callMcp(2, "tools/list", {});
+    const tools = listResp.result.tools as Array<{
+      name: string;
+      title?: string;
+      annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean };
+    }>;
+    assert.equal(tools.length, SLOTONE_TOOL_COUNT);
+    const todayTool = tools.find((t) => t.name === "get_today_overview");
+    assert.equal(todayTool?.annotations?.readOnlyHint, true);
+    const delTool = tools.find((t) => t.name === "delete_subject");
+    assert.equal(delTool?.annotations?.destructiveHint, true);
+    assert.ok(tools.some((t) => t.name === "get_next_bus"));
+    assert.ok(tools.some((t) => t.name === "get_mess_menu"));
+    assert.ok(tools.some((t) => t.name === "get_laundry_status"));
+    assert.ok(tools.some((t) => t.name === "get_cravebox_stock"));
+    assert.ok(tools.some((t) => t.name === "mark_day_attendance"));
+
+    // List resources, resource templates, and prompts
+    const resList = await callMcp(3, "resources/list", {});
+    assert.ok((resList.result.resources as unknown[]).length >= 12);
+    const tplList = await callMcp(4, "resources/templates/list", {});
+    assert.equal((tplList.result.resourceTemplates as unknown[]).length, 3);
+    const promptList = await callMcp(5, "prompts/list", {});
+    assert.equal((promptList.result.prompts as unknown[]).length, 5);
+
+    const promptGet = await callMcp(6, "prompts/get", {
+      name: "daily-briefing",
+      arguments: { includeCampus: "yes" },
+    });
+    assert.ok(promptGet.result.messages[0].content.text.includes("get_today_overview"));
+
+    // Add courses
+    const addResp = await callMcp(7, "tools/call", {
       name: "add_subject",
       arguments: { name: "Operating Systems", slots: ["A1", "A1+"], instructor: "Dr. Priya" },
     });
@@ -332,34 +479,99 @@ test("End-to-end Streamable HTTP MCP server enforces auth and executes SlotOne t
     assert.equal(added.saved, true);
     assert.equal(added.subject.name, "Operating Systems");
 
-    // Check Friday-TT swap day schedule (2027-03-29)
-    const swapResp = await callMcp(3, "tools/call", {
+    await callMcp(8, "tools/call", {
+      name: "add_subject",
+      arguments: { name: "Operating Research", slots: ["B1"] },
+    });
+
+    // Ambiguous partial name must return helpful disambiguation error
+    const ambigResp = await callMcp(9, "tools/call", {
+      name: "get_attendance_summary",
+      arguments: { subjectIdOrName: "Operating" },
+    });
+    assert.equal(ambigResp.result.isError, true);
+    assert.ok(ambigResp.result.content[0].text.includes("Ambiguous"));
+
+    // Check Friday-TT swap day schedule (2027-03-29) via tool AND resource template
+    const swapResp = await callMcp(10, "tools/call", {
       name: "get_day_schedule",
       arguments: { date: "2027-03-29" },
     });
     const swapData = JSON.parse(swapResp.result.content[0].text);
     assert.equal(swapData.academicDay.isTimetableSwap, true);
     assert.equal(swapData.sessions[0].periodId, "P3");
+    assert.equal(swapData.summary.activeClasses, 2);
 
-    // Mark attendance & check summary
-    await callMcp(4, "tools/call", {
-      name: "mark_attendance",
-      arguments: { subjectIdOrName: "Operating Systems", date: "2027-01-04", periodId: "P2", status: "PRESENT" },
+    const resRead = await callMcp(11, "resources/read", {
+      uri: "slotone://schedule/2027-03-29",
     });
-    const attResp = await callMcp(5, "tools/call", {
+    const resSwap = JSON.parse(resRead.result.contents[0].text);
+    assert.equal(resSwap.academicDay.isTimetableSwap, true);
+
+    // Auto-resolved periodId on mark_attendance (no periodId passed!)
+    const autoMark = await callMcp(12, "tools/call", {
+      name: "mark_attendance",
+      arguments: { subjectIdOrName: "Operating Systems", date: "2027-01-04", status: "PRESENT" },
+    });
+    const autoMarked = JSON.parse(autoMark.result.content[0].text);
+    assert.equal(autoMarked.saved, true);
+    assert.equal(autoMarked.record.periodId, "P2");
+
+    // Batch mark_day_attendance on Thursday 2027-01-07 (OS at P3, OR at P4) with excludeSubjects
+    const dayMark = await callMcp(13, "tools/call", {
+      name: "mark_day_attendance",
+      arguments: {
+        date: "2027-01-07",
+        status: "PRESENT",
+        excludeSubjects: ["Operating Research"],
+      },
+    });
+    const dayMarked = JSON.parse(dayMark.result.content[0].text);
+    assert.equal(dayMarked.markedCount, 1);
+    assert.equal(dayMarked.records[0].subjectName, "Operating Systems");
+    assert.equal(dayMarked.records[0].periodId, "P4");
+
+    // Concurrent parallel writes must not race or corrupt workspace file
+    const parallelWrites = await Promise.all(
+      ["2027-01-11", "2027-01-12", "2027-01-13", "2027-01-14"].map((d, idx) =>
+        callMcp(20 + idx, "tools/call", {
+          name: "mark_attendance",
+          arguments: { subjectIdOrName: "Operating Systems", date: d, periodId: "P2", status: "PRESENT" },
+        }),
+      ),
+    );
+    for (const r of parallelWrites) {
+      assert.equal(JSON.parse(r.result.content[0].text).saved, true);
+    }
+    const attResp = await callMcp(30, "tools/call", {
       name: "get_attendance_summary",
-      arguments: {},
+      arguments: { subjectIdOrName: "Operating Systems" },
     });
     const att = JSON.parse(attResp.result.content[0].text);
-    assert.equal(att.present, 1);
+    assert.equal(att.present, 6);
     assert.equal(att.percentage, 100);
 
-    // Add task & list
-    await callMcp(6, "tools/call", {
+    // Campus tool calls over MCP
+    const busResp = await callMcp(31, "tools/call", {
+      name: "get_next_bus",
+      arguments: { from: "MBH", date: "2027-01-04", at: "08:00", limit: 2 },
+    });
+    const busData = JSON.parse(busResp.result.content[0].text);
+    assert.equal(busData.upcoming.length, 2);
+
+    const craveResp = await callMcp(32, "tools/call", {
+      name: "get_cravebox_stock",
+      arguments: { machine: "mbh2", query: "cake" },
+    });
+    const craveData = JSON.parse(craveResp.result.content[0].text);
+    assert.ok(craveData.returnedCount > 0);
+
+    // Add task & check upcoming deadlines
+    await callMcp(33, "tools/call", {
       name: "add_task",
       arguments: { title: "Submit OS Assignment", dueDate: "2027-01-12", category: "ASSIGNMENT", priority: "HIGH" },
     });
-    const tasksResp = await callMcp(7, "tools/call", {
+    const tasksResp = await callMcp(34, "tools/call", {
       name: "list_tasks",
       arguments: { filter: "pending" },
     });

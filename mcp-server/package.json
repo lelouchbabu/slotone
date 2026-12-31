@@ -1,7 +1,7 @@
 {
   "name": "slotone-mcp-server",
-  "version": "1.0.0",
-  "description": "MCP Server for SlotOne (NIT Calicut Slot System 1 Timetable, Academic Calendar, Attendance, Tasks & Friends) with live Firebase Cloud Sync for OpenBot and MCP clients.",
+  "version": "2.0.0",
+  "description": "MCP Server for SlotOne (NIT Calicut Slot System 1 Timetable, Academic Calendar, Attendance, Tasks, Friends & NITC Campus Tools: Bus, Mess, Laundry, Cravebox) with live Firebase Cloud Sync for OpenBot and MCP clients.",
   "type": "module",
   "main": "dist/src/index.js",
   "bin": {

@@ -187,6 +187,10 @@ export interface UserSettings {
   notificationsEnabled: boolean;
   respectAcademicCalendar: boolean;
   semesterName: string;
+  preferredBusStop: string;
+  preferredMessCode: string;
+  preferredCraveboxId: string;
+  preferredLaundryLocation: string;
 }
 
 export interface SharedScheduleCourse {
@@ -354,6 +358,39 @@ export interface WeekScheduleBundle {
   days: DayScheduleBundle[];
 }
 
+export interface DaySummaryStats {
+  date: string;
+  totalClasses: number;
+  activeClasses: number;
+  canceledClasses: number;
+  extraClasses: number;
+  markedCount: number;
+  openTasksDue: number;
+  highPriorityTasksDue: number;
+  totalClassMinutes: number;
+}
+
+export interface WeeklyLoadInsights {
+  mondayIso: string;
+  totalActiveSessions: number;
+  totalClassMinutes: number;
+  totalClassHours: number;
+  labSessionCount: number;
+  busiestDayLabel: string | null;
+  busiestDayCount: number;
+  tasksDueThisWeek: number;
+  canceledCount: number;
+  extraCount: number;
+}
+
+export interface TaskBuckets {
+  overdue: StudentTask[];
+  today: StudentTask[];
+  upcoming: StudentTask[];
+  anytime: StudentTask[];
+  completed: StudentTask[];
+}
+
 export function defaultSettings(): UserSettings {
   return {
     themeMode: "LIGHT",
@@ -361,6 +398,10 @@ export function defaultSettings(): UserSettings {
     notificationsEnabled: false,
     respectAcademicCalendar: true,
     semesterName: "Winter Semester 2026–27 · NITC",
+    preferredBusStop: "Mega Boys Hostel",
+    preferredMessCode: "MBH2-1",
+    preferredCraveboxId: "mbh2",
+    preferredLaundryLocation: "all",
   };
 }
 
