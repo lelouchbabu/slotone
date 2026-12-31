@@ -22,18 +22,18 @@ import com.nitc.slotone.ui.theme.SlotOneColors
 @Composable
 internal fun CampusShuttle() {
     val c = SlotOneColors
-    val sky = c.AccentSoft
-    val distant = if (c.dark) Color(0xFF424B42) else Color(0xFFD4E6FC)
-    val near = if (c.dark) Color(0xFF617363) else Color(0xFFA6C8F6)
-    val ink = if (c.dark) Color(0xFF161D1A) else Color(0xFF223E72)
-    val paint = if (c.dark) Color(0xFFD59B59) else Color(0xFF316EE9)
-    val glass = if (c.dark) Color(0xFFFFDE99) else Color(0xFFDBEFFF)
+    val sky = if (c.dark) c.Surface else c.AccentSoft
+    val distant = if (c.dark) Color(0xFF232328) else Color(0xFFD4E6FC)
+    val near = if (c.dark) Color(0xFF33333A) else Color(0xFFA6C8F6)
+    val ink = if (c.dark) Color(0xFF080809) else Color(0xFF223E72)
+    val paint = if (c.dark) Color(0xFFFF6B3D) else Color(0xFF316EE9)
+    val glass = if (c.dark) Color(0xFFF4F4F6) else Color(0xFFDBEFFF)
     Canvas(Modifier.fillMaxWidth().aspectRatio(360f / 105f)) {
         scale(size.width / 360f, pivot = Offset.Zero) {
             fun block(x: Float, y: Float, w: Float, h: Float, color: Color, r: Float = 0f) =
                 drawRoundRect(color, Offset(x, y), Size(w, h), CornerRadius(r))
             fun dot(x: Float, y: Float, r: Float, color: Color) = drawCircle(color, r, Offset(x, y))
-            dot(289f, 29f, 18f, if (c.dark) Color(0xFFFFE9B5) else Color(0xFFFFBD5C))
+            dot(289f, 29f, 18f, if (c.dark) Color(0xFFFFFFFF) else Color(0xFFFFBD5C))
             if (c.dark) {
                 dot(282f, 23f, 15f, sky)
                 for (i in 0..11) dot(12f + i * 29f, 8f + i * 17f % 33f, 1f, glass)

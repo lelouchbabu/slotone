@@ -1,9 +1,8 @@
 package com.nitc.slotone.ui.screens
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,13 +10,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -112,50 +110,137 @@ internal fun SharingArtwork() {
 @Composable
 internal fun TaskProgress(done: Int, total: Int, overdue: Int, onToggleDone: () -> Unit) {
     val c = SlotOneColors
-    val progress = animateFloatAsState(done.toFloat() / total, tween(350), label = "Task completion")
-    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp).clip(RoundedCornerShape(18.dp))
-        .clickable(onClick = onToggleDone).padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Box(Modifier.size(54.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxSize()) {
-                val segments = total.coerceIn(1, 28)
-                val sweep = 360f / segments
-                val gap = if (segments == 1) 0f else minOf(7f, sweep * .2f)
-                val pad = 4.dp.toPx()
-                val arc = Size(size.width - 2 * pad, size.height - 2 * pad)
-                val stroke = Stroke(6.dp.toPx(), cap = if (segments == 1) StrokeCap.Round else StrokeCap.Butt)
-                repeat(segments) { i ->
-                    val start = -90f + sweep * i + gap / 2
-                    drawArc(c.SurfaceHighlight, start, sweep - gap, false, Offset(pad, pad), arc, style = stroke)
-                    val fill = (progress.value * segments - i).coerceIn(0f, 1f)
-                    if (fill > 0) drawArc(c.Safe, start, (sweep - gap) * fill, false, Offset(pad, pad), arc, style = stroke)
-                }
+    val remaining = (total - done).coerceAtLeast(0)
+    Column(
+        Modifier.fillMaxWidth()
+            .padding(horizontal = 18.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(c.Surface)
+            .border(1.dp, c.Hairline, RoundedCornerShape(18.dp))
+            .clickable(onClick = onToggleDone)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = "$done",
+                    fontSize = 30.sp,
+                    lineHeight = 32.sp,
+                    letterSpacing = (-1.2).sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (done > 0) c.Safe else c.InkPrimary,
+                )
+                Text(
+                    text = "/ $total",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = c.InkMuted,
+                    modifier = Modifier.padding(bottom = 3.dp),
+                )
+                Text(
+                    text = "done",
+                    fontSize = 14.sp,
+                    color = c.InkMuted,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 3.dp),
+                )
             }
-            Icon(Icons.Rounded.Check, null, Modifier.size(25.dp), tint = if (done > 0) c.Safe else c.InkMuted)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = when {
+                        done == total && total > 0 -> "All clear"
+                        overdue > 0 -> "$overdue overdue"
+                        remaining == 1 -> "1 left"
+                        else -> "$remaining left"
+                    },
+                    color = if (overdue > 0) c.Danger else c.InkMuted,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Icon(Icons.Rounded.ChevronRight, "Toggle completed tasks", Modifier.size(18.dp), tint = c.InkMuted)
+            }
         }
-        Column(Modifier.weight(1f)) {
-            Text("$done of $total complete", fontWeight = FontWeight.Bold, fontSize = 19.sp)
-            Text(when {
-                done == total -> "All tasks finished"
-                overdue > 0 -> "$overdue overdue"
-                total - done == 1 -> "1 task left"
-                else -> "${total - done} tasks left"
-            }, color = if (overdue > 0) c.Danger else c.InkMuted, fontSize = 14.sp)
+        // Mechanical punch-track bar: one tactile square cell per task
+        Canvas(Modifier.fillMaxWidth().height(10.dp)) {
+            val cells = total.coerceIn(1, 20)
+            val gap = 3.dp.toPx()
+            val cellW = ((size.width - gap * (cells - 1)) / cells).coerceAtLeast(3.dp.toPx())
+            val filledCells = if (total <= 20) done else ((done.toFloat() / total) * cells).toInt()
+            val overdueCells = if (overdue > 0) (if (total <= 20) overdue else 1).coerceAtMost(cells - filledCells) else 0
+            for (i in 0 until cells) {
+                val x = i * (cellW + gap)
+                val color = when {
+                    i < filledCells -> c.Safe
+                    i < filledCells + overdueCells -> c.Danger
+                    else -> c.SurfaceMuted
+                }
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(x, 0f),
+                    size = Size(cellW, size.height),
+                    cornerRadius = CornerRadius(2.5.dp.toPx()),
+                )
+            }
         }
-        Icon(Icons.Rounded.ChevronRight, "Toggle completed tasks", tint = c.InkMuted)
     }
 }
 
 @Composable
 internal fun RecentMarks(records: List<AttendanceRecord>) {
     val c = SlotOneColors
-    Row(Modifier.padding(start = 18.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        records.forEach { record ->
-            val present = record.status == AttendanceStatus.PRESENT
-            Icon(if (present) Icons.Rounded.Check else Icons.Rounded.Close,
-                "${record.date}, ${record.periodId.startTime}, ${if (present) "present" else "absent"}",
-                Modifier.size(18.dp).background(if (present) c.SafeSoft else c.DangerSoft, RoundedCornerShape(5.dp))
-                    .padding(2.dp), tint = if (present) c.Safe else c.Danger)
+    val streak = remember(records) {
+        var count = 0
+        for (i in records.lastIndex downTo 0) {
+            if (records[i].status == AttendanceStatus.PRESENT) count++ else break
+        }
+        count
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        // Hardware punch-card cells: solid square = Present, hollow X-framed = Absent
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            records.forEach { record ->
+                val present = record.status == AttendanceStatus.PRESENT
+                Canvas(Modifier.size(11.dp)) {
+                    val r = CornerRadius(2.5.dp.toPx())
+                    if (present) {
+                        drawRoundRect(color = c.Safe, size = size, cornerRadius = r)
+                    } else {
+                        drawRoundRect(
+                            color = c.Danger,
+                            size = size,
+                            cornerRadius = r,
+                            style = Stroke(width = 1.4.dp.toPx()),
+                        )
+                        val pad = 3.dp.toPx()
+                        drawLine(c.Danger, Offset(pad, pad), Offset(size.width - pad, size.height - pad), 1.3.dp.toPx(), StrokeCap.Round)
+                        drawLine(c.Danger, Offset(size.width - pad, pad), Offset(pad, size.height - pad), 1.3.dp.toPx(), StrokeCap.Round)
+                    }
+                }
+            }
+        }
+        if (streak >= 2) {
+            Text(
+                text = "${streak}×",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = c.Safe,
+            )
         }
     }
 }

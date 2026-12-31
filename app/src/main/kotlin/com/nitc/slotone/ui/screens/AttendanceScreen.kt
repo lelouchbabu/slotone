@@ -3,7 +3,10 @@ package com.nitc.slotone.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -62,10 +65,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -76,6 +81,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nitc.slotone.data.NitcSlots
 import com.nitc.slotone.engine.TimetableEngine
 import com.nitc.slotone.model.AcademicCalendarOverride
 import com.nitc.slotone.model.AttendanceHealth
@@ -245,33 +251,133 @@ fun AttendanceScreen(
     ) {
         if (overall.perSubject.isNotEmpty()) item(key = "overview") {
             val c = SlotOneColors
-            Row(Modifier.fillMaxWidth().background(c.Surface, RoundedCornerShape(24.dp))
-                .padding(12.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                OpenArcAttendanceGauge(
-                    percentage = overall.percentage,
-                    animatedPercent = { gaugeAnim.value },
-                    targetPercent = globalTarget,
-                    arcColor = c.Accent,
-                    size = 134.dp,
-                    strokeWidth = 11.dp,
-                    notchOverhang = 5.dp,
-                    showBigPercent = true,
-                )
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("${overall.present} of ${overall.conducted} attended", fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold, lineHeight = 21.sp)
-                    Text(summary, color = if (shortageCount > 0) c.Danger else c.InkSecondary,
-                        fontSize = 14.sp, lineHeight = 18.sp)
-                    if (unmarkedPast.isNotEmpty()) {
-                        Text("${unmarkedPast.size} unmarked", Modifier.clip(RoundedCornerShape(10.dp))
-                            .background(c.WarningSoft).bounceClick(haptic = true) { unmarkedSheetOpen = true }
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
-                            fontSize = 13.sp, color = c.Warning, fontWeight = FontWeight.Bold)
+            val heroSignal = when {
+                overall.conducted == 0 -> c.Accent
+                shortageCount > 0 || (overall.percentage != null && overall.percentage < globalTarget) -> c.Danger
+                borderlineCount > 0 -> c.Warning
+                else -> c.Safe
+            }
+            val pctNumber = overall.percentage?.let {
+                if (it % 1.0 == 0.0) it.toInt().toString() else it.toString()
+            } ?: "—"
+            SurfaceCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f).padding(end = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            // Oversized Swiss Editorial Display Percentage
+                            Row(verticalAlignment = Alignment.Top) {
+                                Text(
+                                    text = pctNumber,
+                                    fontSize = 54.sp,
+                                    lineHeight = 54.sp,
+                                    letterSpacing = (-2.6).sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = c.InkPrimary,
+                                    maxLines = 1,
+                                )
+                                if (overall.percentage != null) {
+                                    Text(
+                                        text = "%",
+                                        fontSize = 22.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = heroSignal,
+                                        modifier = Modifier.padding(top = 6.dp, start = 2.dp),
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "${overall.present} / ${overall.conducted} attended · Target $globalTarget%",
+                                fontSize = 12.5.sp,
+                                fontFamily = FontFamily.Monospace,
+                                color = c.InkMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = summary,
+                                color = if (shortageCount > 0) c.Danger else if (borderlineCount > 0) c.Warning else c.Safe,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            // Tactile stadium-tick breakdown (not a flat SaaS progress bar)
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("$safeCount safe", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.Safe)
+                                if (borderlineCount > 0) {
+                                    Text("$borderlineCount close", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.Warning)
+                                }
+                                if (shortageCount > 0) {
+                                    Text("$shortageCount low", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.Danger)
+                                }
+                            }
+                        }
+
+                        // 100-Dot Hardware LED Matrix (1 dot = 1%, horizontal target laser line)
+                        AttendanceDotMatrix(
+                            animatedPercent = { gaugeAnim.value },
+                            hasData = overall.percentage != null,
+                            targetPercent = globalTarget,
+                            litColor = heroSignal,
+                        )
                     }
-                    Text("Plan a trip", Modifier.clip(RoundedCornerShape(10.dp))
-                        .bounceClick(haptic = true) { tripPlannerOpen = true }.padding(vertical = 6.dp),
-                        fontSize = 14.sp, color = c.Accent, fontWeight = FontWeight.Bold)
+
+                    // Clean architectural hairline action strip (zero chunky bordered pill buttons)
+                    HorizontalDivider(thickness = 0.75.dp, color = c.Hairline)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        if (unmarkedPast.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .bounceClick(haptic = true) { unmarkedSheetOpen = true }
+                                    .padding(vertical = 4.dp, horizontal = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Box(Modifier.size(7.dp).clip(CircleShape).background(c.Warning))
+                                Text(
+                                    text = "${unmarkedPast.size} unmarked",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = c.Warning,
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = "All past classes marked",
+                                fontSize = 12.5.sp,
+                                color = c.InkMuted,
+                            )
+                        }
+                        Text(
+                            text = "Trip planner ↗",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = c.Accent,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .bounceClick(haptic = true) { tripPlannerOpen = true }
+                                .padding(vertical = 4.dp, horizontal = 4.dp),
+                        )
+                    }
                 }
             }
         }
@@ -584,8 +690,8 @@ fun AttendanceScreen(
 }
 
 /**
- * 270° Open-Arc Attendance Gauge (135° start, 270° sweep) with optional ghost baseline arc,
- * 2dp target threshold notch extending beyond the arc, and smooth animated tabular readout.
+ * 270° Calibrated Open-Arc Attendance Dial (135° start, 270° sweep) with outer precision ticks,
+ * optional ghost baseline arc, luminous leading-edge orb, and target threshold pin.
  */
 @Composable
 private fun OpenArcAttendanceGauge(
@@ -598,10 +704,13 @@ private fun OpenArcAttendanceGauge(
     notchOverhang: Dp,
     showBigPercent: Boolean,
     ghostPercent: Float? = null,
+    showTicks: Boolean = false,
 ) {
     val trackColor = SlotOneColors.SurfaceMuted
     val notchColor = SlotOneColors.InkPrimary
+    val tickBase = SlotOneColors.HairlineStrong
     val ghostColor = SlotOneColors.InkMuted.copy(alpha = 0.34f)
+    val surfaceColor = SlotOneColors.Surface
 
     Box(
         modifier = Modifier.size(size),
@@ -610,11 +719,41 @@ private fun OpenArcAttendanceGauge(
         Canvas(modifier = Modifier.fillMaxSize()) {
             val strokePx = strokeWidth.toPx()
             val overhangPx = notchOverhang.toPx()
-            val pad = strokePx / 2f + overhangPx + 2.dp.toPx()
+            val tickAllowance = if (showTicks) 8.dp.toPx() else 2.dp.toPx()
+            val pad = strokePx / 2f + overhangPx + tickAllowance
             val arcSize = Size(this.size.width - pad * 2f, this.size.height - pad * 2f)
             val topLeft = Offset(pad, pad)
             val startAngle = 135f
             val totalSweep = 270f
+            val cx = this.size.width / 2f
+            val cy = this.size.height / 2f
+            val radius = arcSize.width / 2f
+
+            val progress = animatedPercent().coerceIn(0f, 100f)
+
+            // Outer calibrated precision tick ring
+            if (showTicks) {
+                val steps = 20
+                for (i in 0..steps) {
+                    val pctStep = i * (100f / steps)
+                    val angleDeg = startAngle + (i.toFloat() / steps) * totalSweep
+                    val rad = angleDeg * (PI / 180.0)
+                    val cosA = cos(rad).toFloat()
+                    val sinA = sin(rad).toFloat()
+                    val major = i % 5 == 0
+                    val rStart = radius + strokePx / 2f + 2.5.dp.toPx()
+                    val rEnd = rStart + (if (major) 5.dp else 2.5.dp).toPx()
+                    val lit = percentage != null && pctStep <= progress + 0.5f
+                    drawLine(
+                        color = if (lit) arcColor.copy(alpha = if (major) 0.9f else 0.52f)
+                        else tickBase.copy(alpha = if (major) 0.85f else 0.45f),
+                        start = Offset(cx + rStart * cosA, cy + rStart * sinA),
+                        end = Offset(cx + rEnd * cosA, cy + rEnd * sinA),
+                        strokeWidth = (if (major) 1.6.dp else 1.dp).toPx(),
+                        cap = StrokeCap.Round,
+                    )
+                }
+            }
 
             // Track arc
             drawArc(
@@ -641,13 +780,22 @@ private fun OpenArcAttendanceGauge(
                 )
             }
 
-            val progress = animatedPercent()
             if (percentage != null && progress > 0.2f) {
-                val sweep = (progress.coerceIn(0f, 100f) / 100f) * totalSweep
+                val sweep = (progress / 100f) * totalSweep
+                // Subtle soft under-glow behind active sweep
+                drawArc(
+                    color = arcColor.copy(alpha = 0.20f),
+                    startAngle = startAngle,
+                    sweepAngle = sweep,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokePx + 5.dp.toPx(), cap = StrokeCap.Round),
+                )
                 drawArc(
                     brush = Brush.sweepGradient(
                         0.0f to arcColor,
-                        0.5f to arcColor.copy(alpha = 0.85f),
+                        0.5f to arcColor.copy(alpha = 0.88f),
                         1.0f to arcColor,
                     ),
                     startAngle = startAngle,
@@ -657,15 +805,20 @@ private fun OpenArcAttendanceGauge(
                     size = arcSize,
                     style = Stroke(width = strokePx, cap = StrokeCap.Round),
                 )
+                // Luminous leading-edge indicator orb
+                val tipRad = (startAngle + sweep) * (PI / 180.0)
+                val tipOffset = Offset(
+                    cx + radius * cos(tipRad).toFloat(),
+                    cy + radius * sin(tipRad).toFloat(),
+                )
+                drawCircle(color = surfaceColor, radius = strokePx * 0.34f, center = tipOffset)
+                drawCircle(color = arcColor, radius = strokePx * 0.18f, center = tipOffset)
             }
 
-            // Target threshold notch (2dp wide extending notchOverhang beyond outer arc edge)
+            // Target threshold notch extending beyond arc
             val targetAngleDeg = startAngle + (targetPercent.coerceIn(0, 100) / 100f) * totalSweep
             val rad = targetAngleDeg * (PI / 180.0)
-            val cx = this.size.width / 2f
-            val cy = this.size.height / 2f
-            val radius = arcSize.width / 2f
-            val innerR = radius - strokePx / 2f - 1.5.dp.toPx()
+            val innerR = radius - strokePx / 2f - 2.dp.toPx()
             val outerR = radius + strokePx / 2f + overhangPx
             val cosA = cos(rad).toFloat()
             val sinA = sin(rad).toFloat()
@@ -673,7 +826,7 @@ private fun OpenArcAttendanceGauge(
                 color = notchColor,
                 start = Offset(cx + innerR * cosA, cy + innerR * sinA),
                 end = Offset(cx + outerR * cosA, cy + outerR * sinA),
-                strokeWidth = 2.dp.toPx(),
+                strokeWidth = 2.2.dp.toPx(),
                 cap = StrokeCap.Round,
             )
         }
@@ -687,9 +840,9 @@ private fun OpenArcAttendanceGauge(
                 if (it % 1.0 == 0.0) "${it.toInt()}%" else "${it}%"
             } ?: "—"
             if (showBigPercent) {
-                BasicText(pctLabel, Modifier.widthIn(max = 85.dp),
+                BasicText(pctLabel, Modifier.widthIn(max = 82.dp),
                     style = MaterialTheme.typography.headlineMedium.copy(color = SlotOneColors.InkPrimary),
-                    autoSize = TextAutoSize.StepBased(14.sp, 27.sp, 1.sp), maxLines = 1)
+                    autoSize = TextAutoSize.StepBased(14.sp, 26.sp, 1.sp), maxLines = 1)
             } else AnimatedCounterText(
                 text = pctLabel,
                 color = SlotOneColors.InkPrimary,
@@ -699,12 +852,202 @@ private fun OpenArcAttendanceGauge(
             )
             BasicText(
                 text = if (showBigPercent) "Target $targetPercent%" else "$targetPercent%",
-                modifier = Modifier.widthIn(max = if (showBigPercent) 78.dp else 50.dp),
+                modifier = Modifier.widthIn(max = if (showBigPercent) 76.dp else 50.dp),
                 style = MaterialTheme.typography.labelMedium.copy(color = SlotOneColors.InkMuted),
-                autoSize = TextAutoSize.StepBased(8.sp, if (showBigPercent) 12.sp else 8.5.sp, .5.sp),
+                autoSize = TextAutoSize.StepBased(8.sp, if (showBigPercent) 11.5.sp else 8.5.sp, .5.sp),
                 maxLines = 1,
             )
         }
+    }
+}
+
+/**
+ * 10×10 Hardware LED Dot Matrix (100 micro-dots = 1% each) filling bottom-to-top,
+ * with a razor-sharp horizontal calibration line across the target percentage threshold.
+ */
+@Composable
+private fun AttendanceDotMatrix(
+    animatedPercent: () -> Float,
+    hasData: Boolean,
+    targetPercent: Int,
+    litColor: Color,
+) {
+    val c = SlotOneColors
+    Canvas(modifier = Modifier.size(104.dp)) {
+        val cols = 10
+        val rows = 10
+        val pad = 4.dp.toPx()
+        val usableW = size.width - pad * 2f
+        val usableH = size.height - pad * 2f
+        val stepX = usableW / (cols - 1)
+        val stepY = usableH / (rows - 1)
+        val dotR = 2.8.dp.toPx()
+        val litCount = if (hasData) animatedPercent().coerceIn(0f, 100f).toInt() else 0
+
+        for (i in 0 until 100) {
+            val rowFromBottom = i / cols
+            val col = i % cols
+            val cx = pad + col * stepX
+            val cy = size.height - pad - rowFromBottom * stepY
+            val isLit = i < litCount
+            drawCircle(
+                color = if (isLit) litColor else c.SurfaceMuted,
+                radius = if (isLit) dotR else dotR * 0.78f,
+                center = Offset(cx, cy),
+            )
+        }
+
+        // Calibration threshold line at targetPercent (e.g. 80% = between row 7 & row 8)
+        val targetFrac = (targetPercent / 100f).coerceIn(0.05f, 0.95f)
+        val targetY = size.height - pad - usableH * targetFrac
+        drawLine(
+            color = c.InkPrimary.copy(alpha = 0.85f),
+            start = Offset(0f, targetY),
+            end = Offset(size.width, targetY),
+            strokeWidth = 1.4.dp.toPx(),
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+/**
+ * Braun / Camera-Lens Vernier Caliper Scale (41 machined ticks across 0..100%).
+ * Active ticks rise taller in the subject's health color; a machined downward triangle (▼)
+ * and vertical calibration needle mark the exact target threshold.
+ */
+@Composable
+private fun AttendanceCaliperScale(
+    percentage: Double?,
+    targetPercent: Int,
+    maxPossiblePercent: Double?,
+    activeColor: Color,
+) {
+    val c = SlotOneColors
+    val fillFrac by animateFloatAsState(
+        targetValue = ((percentage ?: 0.0) / 100.0).toFloat().coerceIn(0f, 1f),
+        animationSpec = tween(420, easing = FastOutSlowInEasing),
+        label = "caliperFill",
+    )
+    val targetFrac = (targetPercent / 100f).coerceIn(0f, 1f)
+    val maxFrac = maxPossiblePercent?.let { (it / 100.0).toFloat().coerceIn(0f, 1f) } ?: 1f
+
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(34.dp),
+    ) {
+        val ticks = 40
+        val topPad = 8.dp.toPx()
+        val bottomY = size.height - 2.dp.toPx()
+        val fullH = bottomY - topPad
+        val stepX = size.width / ticks
+
+        for (i in 0..ticks) {
+            val frac = i.toFloat() / ticks
+            val x = i * stepX
+            val major = i % 10 == 0
+            val lit = percentage != null && frac <= fillFrac + 0.004f
+            val unreachable = frac > maxFrac + 0.005f
+
+            val h = when {
+                lit -> if (major) fullH else fullH * 0.78f
+                major -> fullH * 0.62f
+                else -> fullH * 0.36f
+            }
+            val color = when {
+                lit -> activeColor
+                unreachable -> c.Hairline.copy(alpha = 0.55f)
+                major -> c.HairlineStrong
+                else -> c.HairlineStrong.copy(alpha = 0.65f)
+            }
+            val strokeW = when {
+                lit -> 2.4.dp.toPx()
+                major -> 1.5.dp.toPx()
+                else -> 1.1.dp.toPx()
+            }
+            drawLine(
+                color = color,
+                start = Offset(x, bottomY - h),
+                end = Offset(x, bottomY),
+                strokeWidth = strokeW,
+                cap = StrokeCap.Round,
+            )
+        }
+
+        // Machined Target Pointer (inverted triangle ▼ + full-height calibration needle)
+        val tx = (size.width * targetFrac).coerceIn(4.dp.toPx(), size.width - 4.dp.toPx())
+        val tri = Path().apply {
+            moveTo(tx - 4.dp.toPx(), 0f)
+            lineTo(tx + 4.dp.toPx(), 0f)
+            lineTo(tx, 5.5.dp.toPx())
+            close()
+        }
+        drawPath(tri, color = c.InkPrimary)
+        drawLine(
+            color = c.InkPrimary,
+            start = Offset(tx, 5.dp.toPx()),
+            end = Offset(tx, bottomY + 1.dp.toPx()),
+            strokeWidth = 1.6.dp.toPx(),
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+/**
+ * Tactile notched bunk coupons (for safe margin) or hollow recovery blocks (for shortage).
+ */
+@Composable
+private fun BunkCouponStrip(
+    stat: SubjectAttendanceStats,
+    healthColor: Color,
+) {
+    val c = SlotOneColors
+    val label = when {
+        stat.conducted == 0 -> "No records yet"
+        stat.mustAttend > 0 -> "Need +${stat.mustAttend} in a row"
+        stat.canMiss > 0 -> "${stat.canMiss} free ${if (stat.canMiss == 1) "bunk" else "bunks"}"
+        else -> "On ${stat.target}% edge"
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (stat.canMiss > 0) {
+            val stubs = stat.canMiss.coerceAtMost(4)
+            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                repeat(stubs) {
+                    Canvas(Modifier.size(width = 14.dp, height = 10.dp)) {
+                        drawRoundRect(
+                            color = c.Safe,
+                            size = size,
+                            cornerRadius = CornerRadius(2.dp.toPx()),
+                        )
+                        // Punched side notches like a real transit coupon
+                        drawCircle(color = c.Surface, radius = 2.dp.toPx(), center = Offset(0f, size.height / 2f))
+                        drawCircle(color = c.Surface, radius = 2.dp.toPx(), center = Offset(size.width, size.height / 2f))
+                    }
+                }
+            }
+        } else if (stat.mustAttend > 0) {
+            val slots = stat.mustAttend.coerceAtMost(5)
+            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                repeat(slots) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 9.dp, height = 9.dp)
+                            .border(1.4.dp, c.Danger, RoundedCornerShape(2.5.dp)),
+                    )
+                }
+            }
+        }
+        Text(
+            text = label,
+            fontSize = 13.sp,
+            color = if (stat.conducted == 0) c.InkMuted else healthColor,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -720,45 +1063,131 @@ private fun SubjectAttendanceCard(
     onToggleExpand: () -> Unit,
     onUpdateSim: (attendNext: Int, missNext: Int) -> Unit,
 ) {
+    val c = SlotOneColors
     val pal = subject.color.palette()
-    val margin = when {
-        stat.conducted == 0 -> "No records"
-        stat.mustAttend > 0 -> "Attend next ${stat.mustAttend}"
-        stat.canMiss > 0 -> "Can miss ${stat.canMiss}"
-        else -> "Attend the next class"
-    }
-    Column(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().clickable(onClick = onToggleExpand).padding(horizontal = 3.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(9.dp).background(pal.accent, CircleShape))
-                Text(subject.name, Modifier.weight(1f).padding(horizontal = 9.dp), fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text(stat.percentage?.let { "${it.toString().removeSuffix(".0")}%" } ?: "—", fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            }
-            if (marks.isNotEmpty()) RecentMarks(marks)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).padding(start = 18.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(margin, fontSize = 14.sp, color = healthColor(stat.health), fontWeight = FontWeight.Medium)
-                    Text("${stat.present}/${stat.conducted} attended  ·  Target ${stat.target}%",
-                        fontSize = 13.sp, color = SlotOneColors.InkMuted)
-                    if (projection != null && projection.remainingClasses > 0) {
-                        val projText = when {
-                            !projection.isRecoverable ->
-                                "${projection.remainingClasses} left · max ${projection.maxPossiblePercentage?.toString()?.removeSuffix(".0") ?: "—"}% (shortage)"
-                            stat.conducted == 0 ->
-                                "${projection.remainingClasses} classes left this sem · ${projection.totalSafeBunksRemaining} total bunks"
-                            else ->
-                                "${projection.remainingClasses} left · max ${projection.maxPossiblePercentage?.toString()?.removeSuffix(".0") ?: "—"}% · ${projection.totalSafeBunksRemaining} sem bunks"
-                        }
-                        Text(
-                            text = projText,
-                            fontSize = 12.sp,
-                            color = if (!projection.isRecoverable) SlotOneColors.Danger else SlotOneColors.InkMuted,
-                        )
-                    }
+    val hColor = healthColor(stat.health)
+    val shortLabel = remember(subject.name) { NitcSlots.getShortSubjectLabel(subject.name) }
+    val pctText = stat.percentage?.let { "${it.toString().removeSuffix(".0")}%" } ?: "—"
+
+    SurfaceCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        borderColor = if (stat.health == AttendanceHealth.SHORTAGE) c.DangerBorder else c.Hairline,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onToggleExpand)
+                .padding(15.dp),
+            verticalArrangement = Arrangement.spacedBy(11.dp),
+        ) {
+            // Header: Geometric Course Stamp + Title + Sculptural Oversized Percentage
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(pal.fill)
+                        .border(1.dp, pal.border, RoundedCornerShape(8.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = shortLabel.take(3),
+                        fontSize = 10.5.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        color = pal.onFill,
+                        maxLines = 1,
+                    )
                 }
-                Text(if (expanded) "Close" else if (attendNext + missNext > 0) "Simulating" else "What if?",
-                    color = SlotOneColors.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(1.dp),
+                ) {
+                    Text(
+                        text = subject.name,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = c.InkPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "${stat.present}/${stat.conducted} · Target ${stat.target}%",
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = c.InkMuted,
+                        maxLines = 1,
+                    )
+                }
+                Text(
+                    text = pctText,
+                    fontSize = 27.sp,
+                    lineHeight = 29.sp,
+                    letterSpacing = (-1.1).sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (stat.conducted == 0) c.InkMuted else hColor,
+                )
+            }
+
+            // Centerpiece: Precision Vernier Caliper Scale
+            AttendanceCaliperScale(
+                percentage = stat.percentage,
+                targetPercent = stat.target,
+                maxPossiblePercent = projection?.maxPossiblePercentage,
+                activeColor = if (stat.conducted == 0) pal.accent else hColor,
+            )
+
+            // Middle Row: Notched Bunk Coupons / Recovery Slots + Punch-Card History
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    BunkCouponStrip(stat = stat, healthColor = hColor)
+                }
+                if (marks.isNotEmpty()) {
+                    RecentMarks(marks)
+                }
+            }
+
+            // Minimal Architectural Hairline Footer
+            HorizontalDivider(thickness = 0.65.dp, color = c.Hairline)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val projText = when {
+                    projection == null || projection.remainingClasses <= 0 -> "Semester complete"
+                    !projection.isRecoverable ->
+                        "${projection.remainingClasses} left · max ${projection.maxPossiblePercentage?.toString()?.removeSuffix(".0") ?: "—"}% (shortage)"
+                    stat.conducted == 0 ->
+                        "${projection.remainingClasses} left · ${projection.totalSafeBunksRemaining} sem bunks"
+                    else ->
+                        "${projection.remainingClasses} left · max ${projection.maxPossiblePercentage?.toString()?.removeSuffix(".0") ?: "—"}% · ${projection.totalSafeBunksRemaining} bunks"
+                }
+                Text(
+                    text = projText,
+                    fontSize = 11.5.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = if (projection != null && !projection.isRecoverable) c.Danger else c.InkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                )
+                val simulating = attendNext + missNext > 0
+                Text(
+                    text = if (expanded) "Close ↗" else if (simulating) "Simulating ↘" else "What if ↘",
+                    color = c.Accent,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                )
             }
         }
         AnimatedVisibility(
@@ -773,7 +1202,6 @@ private fun SubjectAttendanceCard(
                 onUpdateSim = onUpdateSim,
             )
         }
-        HorizontalDivider(Modifier.padding(top = 8.dp), color = SlotOneColors.Hairline)
     }
 }
 

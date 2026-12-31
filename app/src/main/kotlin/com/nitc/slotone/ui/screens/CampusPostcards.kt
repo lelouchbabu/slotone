@@ -2,6 +2,7 @@ package com.nitc.slotone.ui.screens
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,7 +43,12 @@ import kotlin.math.sin
 @Composable
 internal fun FreeDay(onAdd: () -> Unit) {
     val c = SlotOneColors
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(c.AccentSoft)) {
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(if (c.dark) c.Surface else c.AccentSoft)
+            .border(1.dp, if (c.dark) c.Hairline else c.AccentBorder, RoundedCornerShape(22.dp)),
+    ) {
         Row(Modifier.fillMaxWidth().padding(start = 17.dp, end = 8.dp, top = 9.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text("No classes scheduled", Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -59,16 +65,36 @@ internal fun FreeDay(onAdd: () -> Unit) {
 internal fun SemesterFlight(day: Int) {
     val total = NitcAcademicCalendar.TOTAL_INSTRUCTIONAL_DAYS
     val progress = (day.toFloat() / total).coerceIn(0f, 1f)
+    val pct = (progress * 100f).toInt()
     val c = SlotOneColors
-    Column(Modifier.padding(horizontal = 18.dp, vertical = 6.dp)
-        .clip(RoundedCornerShape(23.dp)).background(c.AccentSoft)
-        .semantics(mergeDescendants = true) { progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f) }) {
+    Column(
+        Modifier.padding(horizontal = 18.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(23.dp))
+            .background(if (c.dark) c.Surface else c.AccentSoft)
+            .border(1.dp, if (c.dark) c.Hairline else c.AccentBorder, RoundedCornerShape(23.dp))
+            .semantics(mergeDescendants = true) { progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f) },
+    ) {
         Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Teaching days", color = c.InkSecondary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                Text("$day of $total", fontSize = 26.sp, lineHeight = 32.sp, letterSpacing = (-.8).sp,
-                    fontWeight = FontWeight.Bold)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("$day of $total", fontSize = 26.sp, lineHeight = 32.sp, letterSpacing = (-.8).sp,
+                        fontWeight = FontWeight.Bold)
+                    Text(
+                        "$pct%",
+                        Modifier.clip(RoundedCornerShape(8.dp))
+                            .background(c.Surface.copy(alpha = if (c.dark) 0.72f else 0.85f))
+                            .border(0.75.dp, c.AccentBorder, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                        color = c.Accent,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
             Text(when (total - day) {
                 0 -> "Complete"
@@ -84,20 +110,20 @@ internal fun SemesterFlight(day: Int) {
 @Composable
 private fun Hills(flight: Float? = null) {
     val c = SlotOneColors
-    val far = if (c.dark) Color(0xFF4C5147) else Color(0xFFBAD8FA)
-    val mid = if (c.dark) Color(0xFF3B544B) else Color(0xFF7EC8C8)
-    val near = if (c.dark) Color(0xFF293B33) else Color(0xFF3B9FA3)
-    val ink = if (c.dark) Color(0xFF19221E) else Color(0xFF176175)
-    val sun = if (c.dark) Color(0xFFFFE9B2) else Color(0xFFFFBC58)
+    val far = if (c.dark) Color(0xFF28282D) else Color(0xFFBAD8FA)
+    val mid = if (c.dark) Color(0xFF1F1F23) else Color(0xFF7EC8C8)
+    val near = if (c.dark) Color(0xFF17171A) else Color(0xFF3B9FA3)
+    val ink = if (c.dark) Color(0xFF0A0A0B) else Color(0xFF176175)
+    val sun = if (c.dark) Color(0xFFFFFFFF) else Color(0xFFFFBC58)
     Canvas(Modifier.fillMaxWidth().aspectRatio(360f / 106f)) {
         scale(size.width / 360f, pivot = Offset.Zero) {
             val x = if (flight == null) 84f else 281f
-            drawCircle(sun.copy(alpha = .15f), 24f, Offset(x, 56f))
+            drawCircle(sun.copy(alpha = .12f), 24f, Offset(x, 56f))
             drawCircle(sun, 17f, Offset(x, 56f))
             if (c.dark) {
-                drawCircle(c.AccentSoft, 15f, Offset(x - 6, 51f))
+                drawCircle(c.Surface, 15f, Offset(x - 6, 51f))
                 repeat(20) { i ->
-                    drawCircle(c.Accent.copy(alpha = .58f), .85f, Offset(10f + i * 53 % 340, 5f + i * 29 % 48))
+                    drawCircle(Color.White.copy(alpha = .45f), .85f, Offset(10f + i * 53 % 340, 5f + i * 29 % 48))
                 }
             } else {
                 drawLine(Color.White, Offset(33f, 38f), Offset(78f, 38f), 5f, StrokeCap.Round)
@@ -134,7 +160,7 @@ private fun Hills(flight: Float? = null) {
                     moveTo(117f, 41f)
                     quadraticTo(181f, 78f, 244f, 41f)
                     quadraticTo(181f, 111f, 117f, 41f)
-                }, if (c.dark) c.Warning else Color(0xFFE16B42))
+                }, if (c.dark) Color(0xFFFF7A4D) else Color(0xFFE16B42))
                 drawPath(Path().apply {
                     moveTo(117f, 41f)
                     quadraticTo(181f, 95f, 244f, 41f)
@@ -155,7 +181,7 @@ private fun Hills(flight: Float? = null) {
                     rotate(-13f, Offset.Zero) {
                         drawPath(Path().apply {
                             moveTo(-18f, -10f); lineTo(19f, 0f); lineTo(-16f, 13f); lineTo(-9f, 1f); close()
-                        }, if (c.dark) Color(0xFFFFF0D9) else Color(0xFF6297FC))
+                        }, if (c.dark) Color(0xFFFFFFFF) else Color(0xFF6297FC))
                         drawPath(Path().apply {
                             moveTo(-9f, 1f); lineTo(19f, 0f); lineTo(-16f, 13f); close()
                         }, c.AccentButton)

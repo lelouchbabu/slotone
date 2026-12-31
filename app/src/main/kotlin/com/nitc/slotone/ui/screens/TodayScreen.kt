@@ -44,7 +44,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -79,6 +81,7 @@ import com.nitc.slotone.model.SessionState
 import com.nitc.slotone.model.StudentTask
 import com.nitc.slotone.model.Subject
 import com.nitc.slotone.model.TaskPriority
+import com.nitc.slotone.ui.components.LivePulseDot
 import com.nitc.slotone.ui.components.TactileCheckbox
 import com.nitc.slotone.ui.components.bounceClick
 import com.nitc.slotone.ui.components.currentMinute
@@ -310,8 +313,14 @@ fun TodayScreen(
                     }
                 }
                 val c = SlotOneColors
-                Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 3.dp)
-                    .background(c.Surface, RoundedCornerShape(23.dp)).padding(5.dp)) {
+                Row(
+                    Modifier.fillMaxWidth()
+                        .padding(top = 6.dp, bottom = 3.dp)
+                        .clip(RoundedCornerShape(23.dp))
+                        .background(c.Surface)
+                        .border(1.dp, c.Hairline, RoundedCornerShape(23.dp))
+                        .padding(5.dp),
+                ) {
                     weekStripDays.forEach { day ->
                         val active = day.iso == selectedDate
                         val today = day.iso == todayIso
@@ -553,17 +562,53 @@ fun TodayScreen(
                             }
                             if (pageIso == todayIso && allTodayClassesDone && tomorrowPreview != null) {
                                 val (info, first) = tomorrowPreview
-                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                                    .background(SlotOneColors.AccentSoft).clickable { onJumpToDate(tomorrowIso) }
-                                    .padding(horizontal = 15.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text("Tomorrow" + (first?.let { "  ·  ${it.periodId.startTime}" } ?: ""),
-                                            fontSize = 13.sp, fontWeight = FontWeight.Bold, color = SlotOneColors.Accent)
-                                        Text(first?.subject?.name ?: if (info.hasRegularClasses) "No classes" else info.title,
-                                            fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                                val firstPal = first?.subject?.color?.palette()
+                                val c = SlotOneColors
+                                Row(
+                                    Modifier.fillMaxWidth()
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(if (c.dark) c.Surface else c.AccentSoft)
+                                        .border(1.dp, if (c.dark) c.Hairline else c.AccentBorder, RoundedCornerShape(18.dp))
+                                        .clickable { onJumpToDate(tomorrowIso) }
+                                        .padding(horizontal = 15.dp, vertical = 13.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    if (firstPal != null) {
+                                        Box(
+                                            Modifier.width(3.5.dp).height(32.dp)
+                                                .clip(CircleShape)
+                                                .background(firstPal.accent),
+                                        )
                                     }
-                                    Icon(Icons.Rounded.ChevronRight, null, tint = SlotOneColors.Accent)
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            "Tomorrow" + (first?.let { "  ·  ${it.periodId.startTime}" } ?: ""),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = c.Accent,
+                                        )
+                                        Text(
+                                            first?.subject?.name ?: if (info.hasRegularClasses) "No classes" else info.title,
+                                            fontSize = 15.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = c.InkPrimary,
+                                        )
+                                    }
+                                    if (first != null && firstPal != null) {
+                                        Text(
+                                            text = if (first.state == SessionState.EXTRA) "EXTRA" else first.slotCode,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = firstPal.onFill,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(firstPal.fill)
+                                                .border(0.75.dp, firstPal.border, RoundedCornerShape(6.dp))
+                                                .padding(horizontal = 7.dp, vertical = 3.dp),
+                                        )
+                                    }
+                                    Icon(Icons.Rounded.ChevronRight, null, tint = c.InkMuted)
                                 }
                             }
                         }
@@ -629,22 +674,58 @@ private fun ScheduleRow(
     val backdrop = if (featured) {
         Modifier.background(pal.soft)
             .border(1.dp, pal.border, shape)
-    } else Modifier.background(c.Surface)
+    } else Modifier.background(c.Surface).border(1.dp, c.Hairline, shape)
     Column(Modifier.fillMaxWidth().clip(shape).then(backdrop).clickable(onClick = onClick)
         .padding(horizontal = if (featured) 18.dp else 12.dp, vertical = if (featured) 15.dp else 10.dp)) {
         if (featured) {
+            val liveProgress = if (live) {
+                ((nowMinutes - session.periodId.startMinutes).toFloat() /
+                    (end.endMinutes - session.periodId.startMinutes).coerceAtLeast(1)).coerceIn(0f, 1f)
+            } else 0f
             val label = if (live) "Now  ·  ${formatDurationCompact(end.endMinutes - nowMinutes)} left"
                 else "Up next  ·  in ${formatDurationCompact(session.periodId.startMinutes - nowMinutes)}"
-            Row(Modifier.padding(top = 5.dp, bottom = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(top = 4.dp, bottom = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                    Text(label, fontSize = 14.sp, color = pal.onFill, fontWeight = FontWeight.Bold)
-                    Text(session.subject.name, Modifier.padding(vertical = 5.dp), fontSize = 26.sp,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        if (live) {
+                            LivePulseDot(color = pal.accent, size = 6.dp)
+                        }
+                        Text(label, fontSize = 13.5.sp, color = pal.onFill, fontWeight = FontWeight.Bold)
+                    }
+                    Text(session.subject.name, Modifier.padding(vertical = 5.dp), fontSize = 25.sp,
                         lineHeight = 29.sp, letterSpacing = (-0.9).sp, fontWeight = FontWeight.Bold)
-                    if (details.isNotEmpty()) Text(details, fontSize = 14.sp, color = pal.onFill)
+                    if (details.isNotEmpty()) Text(details, fontSize = 13.5.sp, color = pal.onFill)
                 }
-                ClassClock(if (live) nowMinutes else session.periodId.startMinutes,
-                    if (live) (nowMinutes - session.periodId.startMinutes).toFloat() /
-                        (end.endMinutes - session.periodId.startMinutes) else 0f, pal.accent)
+                ClassClock(
+                    minutes = if (live) nowMinutes else session.periodId.startMinutes,
+                    progress = liveProgress,
+                    accent = pal.accent,
+                )
+            }
+            if (live) {
+                // 20-segment discrete hardware LED minute-bar
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp)
+                        .height(7.dp),
+                ) {
+                    val segs = 20
+                    val gap = 2.5.dp.toPx()
+                    val segW = (size.width - gap * (segs - 1)) / segs
+                    val lit = (liveProgress * segs).toInt().coerceIn(0, segs)
+                    for (i in 0 until segs) {
+                        drawRoundRect(
+                            color = if (i < lit) pal.accent else pal.border.copy(alpha = 0.5f),
+                            topLeft = Offset(i * (segW + gap), 0f),
+                            size = Size(segW, size.height),
+                            cornerRadius = CornerRadius(1.8.dp.toPx()),
+                        )
+                    }
+                }
             }
             HorizontalDivider(color = pal.border)
             Row(Modifier.fillMaxWidth().padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -660,12 +741,19 @@ private fun ScheduleRow(
             }
         } else {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.width(57.dp)
-                    .background(if (canceled) c.SurfaceMuted else pal.fill, RoundedCornerShape(13.dp))
-                    .padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    Modifier.width(3.5.dp).height(38.dp)
+                        .clip(CircleShape)
+                        .background(if (canceled) c.HairlineStrong else pal.accent),
+                )
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.width(56.dp)
+                    .background(if (canceled) c.SurfaceMuted else pal.fill, RoundedCornerShape(12.dp))
+                    .border(0.75.dp, if (canceled) c.Hairline else pal.border, RoundedCornerShape(12.dp))
+                    .padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     val tint = if (canceled) c.InkMuted else pal.onFill
-                    Text(time, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, color = tint)
-                    Text(end.endTime, fontSize = 12.sp, lineHeight = 17.sp, color = tint)
+                    Text(time, fontSize = 13.5.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, color = tint)
+                    Text(end.endTime, fontSize = 11.5.sp, lineHeight = 15.sp, color = tint)
                 }
                 Column(Modifier.weight(1f).padding(start = 11.dp, end = 5.dp)) {
                     Text(session.subject.name, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold,

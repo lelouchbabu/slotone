@@ -23,77 +23,77 @@ import com.nitc.slotone.model.SubjectColorId
 
 @Immutable
 class SlotPalette(val dark: Boolean) {
-    // Neutral surfaces step up in brightness (Canvas < SurfaceSubtle < Surface < SurfaceElevated < SurfaceMuted)
-    val Canvas = if (dark) Color(0xFF101110) else Color(0xFFF8FAFC)
-    val SurfaceSubtle = if (dark) Color(0xFF171817) else Color(0xFFEEF2F7)
-    val Surface = if (dark) Color(0xFF1D1E1C) else Color(0xFFFFFFFF)
-    val SurfaceElevated = if (dark) Color(0xFF262724) else Color(0xFFFFFFFF)
-    val SurfaceMuted = if (dark) Color(0xFF30312E) else Color(0xFFF1F5F9)
-    val SurfaceHighlight = if (dark) Color(0xFF393A35) else Color(0xFFE5EDF9)
+    // Pure studio OLED monochrome ladder (zero blue fog, zero olive/beige mud)
+    val Canvas = if (dark) Color(0xFF000000) else Color(0xFFF8FAFC)
+    val SurfaceSubtle = if (dark) Color(0xFF0C0C0D) else Color(0xFFEEF2F7)
+    val Surface = if (dark) Color(0xFF141416) else Color(0xFFFFFFFF)
+    val SurfaceElevated = if (dark) Color(0xFF1D1D20) else Color(0xFFFFFFFF)
+    val SurfaceMuted = if (dark) Color(0xFF27272B) else Color(0xFFF1F5F9)
+    val SurfaceHighlight = if (dark) Color(0xFF333338) else Color(0xFFE5EDF9)
 
-    // Perimeter Borders & Gridlines
-    val Hairline = if (dark) Color(0xFF30312E) else Color(0xFFE8EDF4)
-    val HairlineStrong = if (dark) Color(0xFF4D4E49) else Color(0xFFCBD5E1)
-    val GridLine = if (dark) Color(0xFF282926) else Color(0xFFE5ECF5)
-    val SheetScrim = if (dark) Color(0xAD050504) else Color(0x520F172A)
+    // Architectural Hairlines & Gridlines
+    val Hairline = if (dark) Color(0xFF222226) else Color(0xFFE8EDF4)
+    val HairlineStrong = if (dark) Color(0xFF3D3D44) else Color(0xFFCBD5E1)
+    val GridLine = if (dark) Color(0xFF1C1C20) else Color(0xFFE5ECF5)
+    val SheetScrim = if (dark) Color(0xC2000000) else Color(0x520F172A)
 
-    val InkPrimary = if (dark) Color(0xFFF5F3EB) else Color(0xFF0F172A)
-    val InkSecondary = if (dark) Color(0xFFD4D3C9) else Color(0xFF475569)
-    val InkMuted = if (dark) Color(0xFFB7B7AD) else Color(0xFF58687E)
-    val InkSubtle = if (dark) Color(0xFFA5A59B) else Color(0xFF5E6F84)
+    val InkPrimary = if (dark) Color(0xFFFFFFFF) else Color(0xFF0F172A)
+    val InkSecondary = if (dark) Color(0xFFC9C9CF) else Color(0xFF475569)
+    val InkMuted = if (dark) Color(0xFF9E9EA6) else Color(0xFF58687E)
+    val InkSubtle = if (dark) Color(0xFF909099) else Color(0xFF5E6F84)
 
-    // Sand highlights for dark surfaces and cobalt on light surfaces.
-    val Action = if (dark) Color(0xFFE8C795) else Color(0xFF0F172A)
-    val OnAction = if (dark) Canvas else Color.White
+    // Stark monochrome controls + Swiss Signal Vermilion hardware accent on OLED black.
+    val Action = if (dark) Color(0xFFFFFFFF) else Color(0xFF0F172A)
+    val OnAction = if (dark) Color(0xFF000000) else Color.White
     val Selection = Action
-    val DateFill = if (dark) Color(0xFFF0D7AF) else Color(0xFF245BE0)
-    val OnDate = if (dark) Color(0xFF211D16) else Color.White
-    val TabFill = if (dark) Color(0xFF393832) else Color(0xFFE2ECFF)
-    val TabInk = if (dark) Color(0xFFF2DFBE) else Color(0xFF1749BE)
+    val DateFill = if (dark) Color(0xFFFFFFFF) else Color(0xFF245BE0)
+    val OnDate = if (dark) Color(0xFF000000) else Color.White
+    val TabFill = if (dark) Color(0xFF26262B) else Color(0xFFE2ECFF)
+    val TabInk = if (dark) Color(0xFFFFFFFF) else Color(0xFF1749BE)
 
-    val Accent = if (dark) Color(0xFFE8C795) else Color(0xFF2058D6)
-    val AccentSoft = if (dark) Color(0xFF25251F) else Color(0xFFEFF6FF)
-    val AccentBorder = if (dark) Color(0xFF484337) else Color(0xFFBFDBFE)
-    val AccentButton = if (dark) Color(0xFFE8C795) else Color(0xFF2563EB)
-    val OnAccent = OnAction
+    val Accent = if (dark) Color(0xFFFF7A4D) else Color(0xFF2058D6)
+    val AccentSoft = if (dark) Color(0xFF22120D) else Color(0xFFEFF6FF)
+    val AccentBorder = if (dark) Color(0xFF4A2519) else Color(0xFFBFDBFE)
+    val AccentButton = if (dark) Color(0xFFC93D16) else Color(0xFF2563EB)
+    val OnAccent = Color.White
 
-    val Safe = if (dark) Color(0xFF9CD4AD) else Color(0xFF12743B)
-    val OnSafe = if (dark) Color(0xFF132319) else Color.White
-    val SafeSoft = if (dark) Color(0xFF203127) else Color(0xFFECFDF5)
-    val SafeBorder = if (dark) Color(0xFF375440) else Color(0xFFA7F3D0)
-    val SafeButton = if (dark) Color(0xFF316D49) else Color(0xFF047853)
+    val Safe = if (dark) Color(0xFF47E68A) else Color(0xFF12743B)
+    val OnSafe = if (dark) Color(0xFF041C0E) else Color.White
+    val SafeSoft = if (dark) Color(0xFF0C2014) else Color(0xFFECFDF5)
+    val SafeBorder = if (dark) Color(0xFF1A452C) else Color(0xFFA7F3D0)
+    val SafeButton = if (dark) Color(0xFF157D40) else Color(0xFF047853)
     val OnSafeButton = Color.White
 
-    val Danger = if (dark) Color(0xFFF6A18A) else Color(0xFFCA2432)
-    val OnDanger = if (dark) Color(0xFF2E0B0E) else Color.White
-    val DangerSoft = if (dark) Color(0xFF372521) else Color(0xFFFEF2F2)
-    val DangerBorder = if (dark) Color(0xFF654238) else Color(0xFFFECACA)
-    val DangerButton = if (dark) Color(0xFFAB4433) else Color(0xFFCA2432)
+    val Danger = if (dark) Color(0xFFFF6678) else Color(0xFFCA2432)
+    val OnDanger = if (dark) Color(0xFF24040A) else Color.White
+    val DangerSoft = if (dark) Color(0xFF260E12) else Color(0xFFFEF2F2)
+    val DangerBorder = if (dark) Color(0xFF521C25) else Color(0xFFFECACA)
+    val DangerButton = if (dark) Color(0xFFC01734) else Color(0xFFCA2432)
     val OnDangerButton = Color.White
 
-    val Warning = if (dark) Color(0xFFEDB878) else Color(0xFFA84B08)
-    val OnWarning = if (dark) Color(0xFF2B1907) else Color.White
-    val WarningSoft = if (dark) Color(0xFF30281D) else Color(0xFFFFFBEB)
-    val WarningBorder = if (dark) Color(0xFF564327) else Color(0xFFFDE68A)
+    val Warning = if (dark) Color(0xFFFFC845) else Color(0xFFA84B08)
+    val OnWarning = if (dark) Color(0xFF221602) else Color.White
+    val WarningSoft = if (dark) Color(0xFF241B0A) else Color(0xFFFFFBEB)
+    val WarningBorder = if (dark) Color(0xFF4C3812) else Color(0xFFFDE68A)
 
-    val Exam = if (dark) Color(0xFFEBA07C) else Color(0xFFC2410C)
-    val ExamSoft = if (dark) Color(0xFF31251E) else Color(0xFFFFF7ED)
-    val ExamBorder = if (dark) Color(0xFF523123) else Color(0xFFFED7AA)
+    val Exam = if (dark) Color(0xFFFF8852) else Color(0xFFC2410C)
+    val ExamSoft = if (dark) Color(0xFF26150C) else Color(0xFFFFF7ED)
+    val ExamBorder = if (dark) Color(0xFF522B17) else Color(0xFFFED7AA)
 
-    val Fest = if (dark) Color(0xFFC9B5E2) else Color(0xFF7C3AED)
-    val FestSoft = if (dark) Color(0xFF2A2531) else Color(0xFFF5F3FF)
-    val FestBorder = if (dark) Color(0xFF4B4158) else Color(0xFFDDD6FE)
+    val Fest = if (dark) Color(0xFFC794FF) else Color(0xFF7C3AED)
+    val FestSoft = if (dark) Color(0xFF1D122B) else Color(0xFFF5F3FF)
+    val FestBorder = if (dark) Color(0xFF402460) else Color(0xFFDDD6FE)
 
-    val Buffer = if (dark) Color(0xFF89CFC5) else Color(0xFF0F766E)
-    val BufferSoft = if (dark) Color(0xFF1C302D) else Color(0xFFF0FDFA)
-    val BufferBorder = if (dark) Color(0xFF324E47) else Color(0xFF99F6E4)
+    val Buffer = if (dark) Color(0xFF3CE3C8) else Color(0xFF0F766E)
+    val BufferSoft = if (dark) Color(0xFF0B211E) else Color(0xFFF0FDFA)
+    val BufferBorder = if (dark) Color(0xFF194740) else Color(0xFF99F6E4)
 
-    val Enrollment = if (dark) Color(0xFFE3CB8B) else Color(0xFF935B06)
-    val EnrollmentSoft = if (dark) Color(0xFF302A20) else Color(0xFFFEFCE8)
+    val Enrollment = if (dark) Color(0xFFFFE04D) else Color(0xFF935B06)
+    val EnrollmentSoft = if (dark) Color(0xFF241F0A) else Color(0xFFFEFCE8)
 
     // Sheet & Matrix Header Surfaces
-    val SheetHeaderBg = if (dark) Color(0xFF171817) else Color(0xFFF4F7FB)
-    val SheetTodayBg = if (dark) Color(0xFF333025) else Color(0xFFEBF3FF)
+    val SheetHeaderBg = if (dark) Color(0xFF0C0C0D) else Color(0xFFF4F7FB)
+    val SheetTodayBg = if (dark) Color(0xFF1E1E22) else Color(0xFFEBF3FF)
 }
 
 data class SubjectPalette(
@@ -121,21 +121,21 @@ fun SubjectColorId.palette(): SubjectPalette = subjectPaletteFor(this, SlotOneCo
 
 private val darkSubjects = SubjectColorId.entries.associateWith {
     val accent = when (it) {
-        SubjectColorId.COBALT -> Color(0xFF8CB9D9)
-        SubjectColorId.ORANGE -> Color(0xFFE99C73)
-        SubjectColorId.AMBER -> Color(0xFFE8C96F)
-        SubjectColorId.ROSE -> Color(0xFFE09BAB)
-        SubjectColorId.EMERALD -> Color(0xFF94C8A2)
-        SubjectColorId.INDIGO -> Color(0xFFB7A2D6)
-        SubjectColorId.TEAL -> Color(0xFF72BEB7)
-        SubjectColorId.SLATE -> Color(0xFFB2B8C0)
+        SubjectColorId.COBALT -> Color(0xFF6CB4FF)
+        SubjectColorId.ORANGE -> Color(0xFFFF8A4C)
+        SubjectColorId.AMBER -> Color(0xFFFFD046)
+        SubjectColorId.ROSE -> Color(0xFFFF6B9D)
+        SubjectColorId.EMERALD -> Color(0xFF47E68A)
+        SubjectColorId.INDIGO -> Color(0xFFB48CFF)
+        SubjectColorId.TEAL -> Color(0xFF3CE3C8)
+        SubjectColorId.SLATE -> Color(0xFFA6ACB8)
     }
     SubjectPalette(
-        fill = lerp(darkPalette.Surface, accent, .18f),
-        onFill = lerp(accent, Color.White, .56f),
-        soft = lerp(darkPalette.Surface, accent, .09f),
+        fill = lerp(darkPalette.Surface, accent, .15f),
+        onFill = lerp(accent, Color.White, .62f),
+        soft = lerp(darkPalette.Surface, accent, .08f),
         accent = accent,
-        border = lerp(darkPalette.Surface, accent, .28f),
+        border = lerp(darkPalette.Surface, accent, .32f),
     )
 }
 

@@ -1086,6 +1086,109 @@ fun CalendarScreen(
             else -> {
                 item(key = "progress") { SemesterFlight(semesterCurrentDay) }
 
+                val nextMilestone = milestoneStatuses.firstOrNull { !it.isPast }
+                if (nextMilestone != null) {
+                    item(key = "next_milestone_spotlight") {
+                        val m = nextMilestone.milestone
+                        val tone = m.category.tone(isSwap = nextMilestone.isSwap)
+                        val daysNum = ChronoUnit.DAYS.between(todayDate, LocalDate.parse(m.startDate)).toInt().coerceAtLeast(0)
+                        val countLabel = when {
+                            nextMilestone.isActiveNow -> "NOW"
+                            daysNum == 1 -> "DAY"
+                            else -> "DAYS"
+                        }
+                        val countNumber = if (nextMilestone.isActiveNow) "00" else daysNum.toString().padStart(2, '0')
+                        val dateRangeLabel = if (m.endDate != null) {
+                            "${TimetableEngine.formatShortDate(m.startDate)} – ${TimetableEngine.formatShortDate(m.endDate)}"
+                        } else {
+                            TimetableEngine.formatShortDate(m.startDate)
+                        }
+                        val c = SlotOneColors
+                        SurfaceCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp),
+                            shape = RoundedCornerShape(20.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .bounceClick(haptic = true) {
+                                        selectDateAndNavigate(m.startDate, true)
+                                    }
+                                    .padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                // Mechanical Split-Flap Departure-Board Countdown Tile
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(width = 58.dp, height = 46.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(c.SurfaceElevated)
+                                            .border(1.dp, c.HairlineStrong, RoundedCornerShape(10.dp)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = countNumber,
+                                            fontSize = 24.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 1.sp,
+                                            color = tone.fg,
+                                        )
+                                        // Center split-flap hinge seam + side rivets
+                                        Canvas(Modifier.fillMaxSize()) {
+                                            val cy = size.height / 2f
+                                            drawLine(
+                                                color = c.Canvas.copy(alpha = 0.78f),
+                                                start = androidx.compose.ui.geometry.Offset(0f, cy),
+                                                end = androidx.compose.ui.geometry.Offset(size.width, cy),
+                                                strokeWidth = 1.6.dp.toPx(),
+                                            )
+                                            drawCircle(c.HairlineStrong, 2.dp.toPx(), androidx.compose.ui.geometry.Offset(4.dp.toPx(), cy))
+                                            drawCircle(c.HairlineStrong, 2.dp.toPx(), androidx.compose.ui.geometry.Offset(size.width - 4.dp.toPx(), cy))
+                                        }
+                                    }
+                                    Text(
+                                        text = countLabel,
+                                        fontSize = 9.5.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 1.1.sp,
+                                        color = c.InkMuted,
+                                    )
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        text = m.title,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = c.InkPrimary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = listOfNotNull(dateRangeLabel, m.detail.takeIf { it.isNotBlank() }).joinToString(" · "),
+                                        fontSize = 12.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = c.InkMuted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Full NITC Winter 2026-27 Timeline with Upcoming / Full Semester toggle
                 item(key = "key_dates_list") {
                     val displayedMilestones = remember(milestoneStatuses, showAllMilestones) {

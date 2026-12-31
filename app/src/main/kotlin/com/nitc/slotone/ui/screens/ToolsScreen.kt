@@ -349,8 +349,8 @@ private fun BusToolsContent(
                 val c = SlotOneColors
                 val cardShape = RoundedCornerShape(24.dp)
                 Column(
-                    Modifier.fillMaxWidth().clip(cardShape).background(c.AccentSoft)
-                        .then(if (c.dark) Modifier.border(1.dp, c.AccentBorder.copy(alpha = 0.6f), cardShape) else Modifier),
+                    Modifier.fillMaxWidth().clip(cardShape).background(if (c.dark) c.Surface else c.AccentSoft)
+                        .then(if (c.dark) Modifier.border(1.dp, c.Hairline, cardShape) else Modifier),
                 ) {
                     Column(Modifier.padding(start = 20.dp, top = 18.dp, end = 20.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -428,7 +428,7 @@ private fun TicketRoute(next: ResolvedBusTrip) {
                     drawLine(c.Accent, Offset(x, if (index == 0) y else 0f),
                         Offset(x, if (index == stops.lastIndex) y else size.height), 2.dp.toPx())
                     drawCircle(c.Accent, (if (endpoint) 5.dp else 4.dp).toPx(), Offset(x, y))
-                    if (!endpoint) drawCircle(c.AccentSoft, 2.dp.toPx(), Offset(x, y))
+                    if (!endpoint) drawCircle(if (c.dark) c.Surface else c.AccentSoft, 2.dp.toPx(), Offset(x, y))
                 }.padding(start = 24.dp, top = 5.dp, bottom = 5.dp),
                     fontSize = 14.sp, color = if (endpoint) c.InkPrimary else c.InkSecondary,
                     fontWeight = if (endpoint) FontWeight.Bold else FontWeight.Medium)

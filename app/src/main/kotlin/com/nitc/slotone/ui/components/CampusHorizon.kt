@@ -17,13 +17,14 @@ import com.nitc.slotone.ui.theme.SlotOneColors
 @Composable
 internal fun CampusHorizon(modifier: Modifier = Modifier) {
     val c = SlotOneColors
-    val sky = if (c.dark) Color(0xFF3C423F) else Color(0xFFCEE6FF)
-    val far = if (c.dark) Color(0xFF515A52) else Color(0xFFABCDF6)
-    val hill = if (c.dark) Color(0xFF323934) else Color(0xFF81ADE7)
-    val wall = if (c.dark) Color(0xFF242A27) else Color(0xFF598ACC)
-    val shade = if (c.dark) Color(0xFF171B19) else Color(0xFF2E5D9F)
-    val trim = if (c.dark) Color(0xFF8F9F8E) else Color(0xFFE7F3FF)
-    val sun = if (c.dark) Color(0xFFFFE7B2) else Color(0xFFFFB74D)
+    val sky = if (c.dark) Color(0xFF141416) else Color(0xFFCEE6FF)
+    val far = if (c.dark) Color(0xFF26262B) else Color(0xFFABCDF6)
+    val hill = if (c.dark) Color(0xFF1A1A1E) else Color(0xFF81ADE7)
+    val wall = if (c.dark) Color(0xFF222226) else Color(0xFF598ACC)
+    val shade = if (c.dark) Color(0xFF0A0A0C) else Color(0xFF2E5D9F)
+    val trim = if (c.dark) Color(0xFF7A7A84) else Color(0xFFE7F3FF)
+    val sun = if (c.dark) Color(0xFFFFFFFF) else Color(0xFFFFB74D)
+    val windowGlow = if (c.dark) Color(0xFFFF7A4D) else shade
     Canvas(modifier) {
         val unit = minOf(size.width / 220f, size.height / 96f)
         translate(size.width - unit * 220f, size.height - unit * 96f) {
@@ -32,14 +33,14 @@ internal fun CampusHorizon(modifier: Modifier = Modifier) {
                     drawRect(color, Offset(x, y), Size(w, h))
                 drawRect(Brush.verticalGradient(listOf(c.Canvas, sky, sky), endY = 88f), size = Size(220f, 96f))
                 val light = Offset(77f, 32f)
-                drawCircle(sun.copy(alpha = .10f), 24f, light)
-                drawCircle(sun.copy(alpha = .16f), 18f, light)
+                drawCircle(sun.copy(alpha = .08f), 24f, light)
+                drawCircle(sun.copy(alpha = .14f), 18f, light)
                 drawCircle(sun, 13f, light)
                 if (c.dark) {
-                    drawCircle(Color(0xFF303531), 11.8f, Offset(72f, 28f))
+                    drawCircle(Color(0xFF131315), 11.8f, Offset(72f, 28f))
                     repeat(16) { i ->
                         val point = Offset(30f + i * 43 % 138, 9f + i * 23 % 36)
-                        if ((point - light).getDistance() > 20f) drawCircle(trim, if (i % 4 == 0) 1.1f else .65f, point)
+                        if ((point - light).getDistance() > 20f) drawCircle(trim.copy(alpha = .75f), if (i % 4 == 0) 1.15f else .65f, point)
                     }
                 } else {
                     drawLine(Color.White, Offset(115f, 31f), Offset(145f, 31f), 3.5f, StrokeCap.Round)
@@ -61,10 +62,10 @@ internal fun CampusHorizon(modifier: Modifier = Modifier) {
                 block(71f, 57f, 99f, 30f, wall)
                 repeat(3) { floor ->
                     val y = 57f + floor * 9
-                    block(68f, y, 105f, 1.5f, trim)
+                    block(68f, y, 105f, 1.5f, trim.copy(alpha = if (c.dark) .55f else 1f))
                     repeat(14) { bay ->
                         val lit = c.dark && (bay * 5 + floor * 3) % 7 < 2
-                        block(73f + bay * 7, y + 2, 4.8f, 5f, if (lit) sun else shade)
+                        block(73f + bay * 7, y + 2, 4.8f, 5f, if (lit) windowGlow else shade)
                     }
                 }
                 block(102f, 41f, 21f, 44f, wall)
