@@ -11,22 +11,29 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.auth.FirebaseAuth
 import com.nitc.slotone.BuildConfig
+import com.nitc.slotone.data.AppDownloadProgress
 import com.nitc.slotone.data.AppReleaseInfo
 import com.nitc.slotone.data.AppUpdater
 import com.nitc.slotone.data.FirebaseCloudSync
 import com.nitc.slotone.data.FriendQrCodec
+import com.nitc.slotone.data.InstallLaunchResult
 import com.nitc.slotone.data.SignInCancelledException
 import com.nitc.slotone.data.WorkspaceRepository
 import com.nitc.slotone.engine.TimetableEngine
 import com.nitc.slotone.model.AcademicCalendarOverride
 import com.nitc.slotone.model.AcademicDayKind
+import com.nitc.slotone.model.ArchivedSubjectStat
 import com.nitc.slotone.model.AttendanceRecord
 import com.nitc.slotone.model.AttendanceStatus
+import com.nitc.slotone.model.ExamKind
+import com.nitc.slotone.model.ExamScheduleEntry
+import com.nitc.slotone.model.ExamSessionSlot
 import com.nitc.slotone.model.FriendProfile
 import com.nitc.slotone.model.OverrideType
 import com.nitc.slotone.model.PeriodId
 import com.nitc.slotone.model.ResolvedClassSession
 import com.nitc.slotone.model.ScheduleOverride
+import com.nitc.slotone.model.SemesterArchive
 import com.nitc.slotone.model.SessionState
 import com.nitc.slotone.model.StudentTask
 import com.nitc.slotone.model.Subject
@@ -98,13 +105,15 @@ data class SlotOneUiState(
     val calendarOverrides: List<AcademicCalendarOverride> = emptyList(),
     val friends: List<FriendProfile> = emptyList(),
     val tasks: List<StudentTask> = emptyList(),
+    val examSchedule: List<ExamScheduleEntry> = emptyList(),
+    val archivedSemesters: List<SemesterArchive> = emptyList(),
     val cloudUser: CloudUserProfile? = null,
     val authPending: Boolean = false,
     val syncStatus: CloudSyncStatus = CloudSyncStatus.LOCAL,
     val cloudError: String? = null,
     val availableUpdate: AppReleaseInfo? = null,
     val checkingUpdate: Boolean = false,
-    val updateDownloadProgress: Float? = null,
+    val updateDownloadProgress: AppDownloadProgress? = null,
     val downloadedApk: File? = null,
     val updateError: String? = null,
     val updateBannerDismissed: Boolean = false,
@@ -120,6 +129,8 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
     val uiState: StateFlow<SlotOneUiState> = _uiState.asStateFlow()
 
     private var toastDismissJob: Job? = null
+    private var updateDownloadJob: Job? = null
+    private var pendingInstallAfterPermission: Boolean = false
     private var cloudUnsubscribe: (() -> Unit)? = null
     private var authListener: FirebaseAuth.AuthStateListener? = null
 
@@ -168,6 +179,8 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
                     calendarOverrides = loaded.calendarOverrides,
                     friends = loaded.friends,
                     tasks = loaded.tasks,
+                    examSchedule = loaded.examSchedule,
+                    archivedSemesters = loaded.archivedSemesters,
                 )
             }
             launch {
@@ -192,6 +205,20 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
                             if (task.id == id) task.copy(completed = true, completedAt = completedAt) else task
                         })
                     }
+                }
+            }
+            launch {
+                com.nitc.slotone.background.TodayWidget.attendanceMarks.collect { record ->
+                    _uiState.update { state ->
+                        val exists = state.attendance.any { it.id == record.id }
+                        val next = if (exists) {
+                            state.attendance.map { if (it.id == record.id) record else it }
+                        } else {
+                            state.attendance + record
+                        }
+                        state.copy(attendance = next)
+                    }
+                    runCloudWrite { uid -> FirebaseCloudSync.upsertAttendance(appContext, uid, record) }
                 }
             }
             attachFirebaseAuthListener()
@@ -355,6 +382,8 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
             calendarOverrides = current.calendarOverrides,
             friends = current.friends,
             tasks = current.tasks,
+            examSchedule = current.examSchedule,
+            archivedSemesters = current.archivedSemesters,
         )
     }
 
@@ -790,6 +819,187 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
         showToast("Attendance Cleared", "Session reset to unmarked.", ToastTone.NEUTRAL)
     }
 
+    fun markMultipleAttendance(sessions: List<ResolvedClassSession>, status: AttendanceStatus) {
+        val eligible = sessions.filter { it.state != SessionState.CANCELED }
+        if (eligible.isEmpty()) return
+
+        val previousMap = eligible.associate { s ->
+            s.instanceId to _uiState.value.attendance.find { it.id == s.instanceId }
+        }
+        val nowIso = Instant.now().toString()
+        val newRecords = eligible.map { s ->
+            AttendanceRecord(
+                id = s.instanceId,
+                subjectId = s.subject.id,
+                date = s.date,
+                periodId = s.periodId,
+                slotCode = s.slotCode,
+                status = status,
+                note = "",
+                updatedAt = nowIso,
+            )
+        }
+        val newById = newRecords.associateBy { it.id }
+
+        _uiState.update { state ->
+            val updated = state.attendance.map { newById[it.id] ?: it }
+            val existingIds = state.attendance.mapTo(mutableSetOf()) { it.id }
+            val added = newRecords.filterNot { it.id in existingIds }
+            state.copy(attendance = updated + added)
+        }
+        persistCurrent()
+        runCloudWrite { uid ->
+            newRecords.forEach { rec ->
+                runCatching { FirebaseCloudSync.upsertAttendance(appContext, uid, rec) }
+            }
+        }
+
+        val label = when (status) {
+            AttendanceStatus.PRESENT -> "present"
+            AttendanceStatus.ABSENT -> "absent"
+            AttendanceStatus.NOT_TAKEN -> "not taken"
+            AttendanceStatus.CANCELED -> "canceled"
+        }
+        showToast(
+            title = "Marked ${eligible.size} ${if (eligible.size == 1) "class" else "classes"} $label",
+            body = eligible.take(2).joinToString(" · ") { it.subject.name },
+            tone = if (status == AttendanceStatus.PRESENT) ToastTone.SUCCESS else ToastTone.NEUTRAL,
+            undo = {
+                _uiState.update { state ->
+                    val restored = state.attendance.mapNotNull { rec ->
+                        if (rec.id in previousMap) previousMap[rec.id] else rec
+                    }
+                    state.copy(attendance = restored)
+                }
+                persistCurrent()
+                runCloudWrite { uid ->
+                    previousMap.forEach { (id, prev) ->
+                        runCatching {
+                            if (prev == null) FirebaseCloudSync.deleteAttendance(appContext, uid, id)
+                            else FirebaseCloudSync.upsertAttendance(appContext, uid, prev)
+                        }
+                    }
+                }
+            },
+        )
+    }
+
+    // -----------------------------------------------------------------------
+    // Slot-Based Exam Schedule
+    // -----------------------------------------------------------------------
+
+    fun saveExamEntry(
+        id: String?,
+        slotCode: String,
+        kind: ExamKind,
+        date: String,
+        session: ExamSessionSlot,
+        venue: String,
+    ) {
+        val cleanSlot = slotCode.trim().uppercase()
+        if (cleanSlot.isEmpty() || date.isBlank()) return
+        val resolvedId = id?.takeIf { it.isNotBlank() }
+            ?: "exam_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(4)}"
+        val entry = ExamScheduleEntry(
+            id = resolvedId,
+            slotCode = cleanSlot,
+            kind = kind,
+            date = date,
+            session = session,
+            venue = venue.trim().take(60),
+        )
+        _uiState.update { state ->
+            val filtered = state.examSchedule.filterNot {
+                it.id == resolvedId || (it.slotCode.equals(cleanSlot, true) && it.kind == kind)
+            }
+            state.copy(examSchedule = (filtered + entry).sortedWith(compareBy({ it.date }, { it.session.ordinal })))
+        }
+        persistCurrent()
+        showToast(
+            title = "${kind.label} · Slot $cleanSlot",
+            body = "${TimetableEngine.formatShortDate(date)} · ${session.label} (${session.timeRange})",
+            tone = ToastTone.SUCCESS,
+        )
+    }
+
+    fun deleteExamEntry(id: String) {
+        _uiState.update { state ->
+            state.copy(examSchedule = state.examSchedule.filterNot { it.id == id })
+        }
+        persistCurrent()
+    }
+
+    // -----------------------------------------------------------------------
+    // Semester Archive & Rollover
+    // -----------------------------------------------------------------------
+
+    fun archiveAndStartNewSemester(newSemesterName: String) {
+        val current = _uiState.value
+        val overall = TimetableEngine.computeOverallAttendance(
+            subjects = current.subjects,
+            attendanceRecords = current.attendance,
+            overrides = current.overrides,
+            globalTarget = current.settings.targetAttendance,
+            calendarOverrides = current.calendarOverrides,
+            respectAcademicCalendar = current.settings.respectAcademicCalendar,
+        )
+        val statById = overall.perSubject.associateBy { it.subjectId }
+        val archive = SemesterArchive(
+            id = "arch_${System.currentTimeMillis()}",
+            semesterName = current.settings.semesterName.ifBlank { "Archived Semester" },
+            archivedAt = TimetableEngine.todayIso(),
+            overallPercentage = overall.percentage,
+            totalPresent = overall.present,
+            totalConducted = overall.conducted,
+            subjects = current.subjects.map { sub ->
+                val st = statById[sub.id]
+                ArchivedSubjectStat(
+                    name = sub.name,
+                    slots = sub.slots,
+                    present = st?.present ?: 0,
+                    conducted = st?.conducted ?: 0,
+                    percentage = st?.percentage,
+                    target = sub.targetAttendance,
+                )
+            },
+        )
+
+        val subjectIds = current.subjects.map { it.id }
+        val overrideIds = current.overrides.map { it.id }
+        val attendanceIds = current.attendance.map { it.id }
+        val cleanNextName = newSemesterName.trim().ifBlank { "Monsoon Semester 2027–28 · NITC" }
+
+        _uiState.update { state ->
+            state.copy(
+                archivedSemesters = listOf(archive) + state.archivedSemesters,
+                settings = state.settings.copy(semesterName = cleanNextName),
+                subjects = emptyList(),
+                overrides = emptyList(),
+                attendance = emptyList(),
+                examSchedule = emptyList(),
+            )
+        }
+        persistCurrent()
+        runCloudWrite { uid ->
+            overrideIds.forEach { runCatching { FirebaseCloudSync.deleteOverride(appContext, uid, it) } }
+            attendanceIds.forEach { runCatching { FirebaseCloudSync.deleteAttendance(appContext, uid, it) } }
+            subjectIds.forEach { runCatching { FirebaseCloudSync.deleteSubject(appContext, uid, it) } }
+            FirebaseCloudSync.saveSettings(appContext, uid, _uiState.value.settings)
+        }
+        showToast(
+            title = "Semester Archived",
+            body = "Saved ${archive.semesterName}. Ready for $cleanNextName.",
+            tone = ToastTone.SUCCESS,
+        )
+    }
+
+    fun deleteSemesterArchive(archiveId: String) {
+        _uiState.update { state ->
+            state.copy(archivedSemesters = state.archivedSemesters.filterNot { it.id == archiveId })
+        }
+        persistCurrent()
+    }
+
     fun saveCalendarOverride(
         date: String,
         kind: AcademicDayKind,
@@ -1111,10 +1321,15 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
             val result = AppUpdater.checkForUpdate(BuildConfig.VERSION_NAME)
             result.fold(
                 onSuccess = { release ->
+                    val cachedApk = release?.let { AppUpdater.findCachedValidApk(appContext, it) }
+                    if (release == null) {
+                        AppUpdater.cleanupOldApks(appContext, keepVersionName = null)
+                    }
                     _uiState.update {
                         it.copy(
                             checkingUpdate = false,
                             availableUpdate = release,
+                            downloadedApk = cachedApk,
                             updateBannerDismissed = if (release != null && !silent) false else it.updateBannerDismissed,
                         )
                     }
@@ -1122,7 +1337,7 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
                         if (release != null) {
                             showToast(
                                 title = "Update Available · v${release.versionName}",
-                                body = "Tap to download and install the latest SlotOne.",
+                                body = if (cachedApk != null) "Ready to install." else "Tap to download the latest SlotOne.",
                                 tone = ToastTone.EXTRA,
                             )
                         } else {
@@ -1153,24 +1368,61 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun downloadAndInstallUpdate(activity: Activity) {
-        val release = _uiState.value.availableUpdate ?: return
-        val existingApk = _uiState.value.downloadedApk
-        if (existingApk != null && existingApk.exists()) {
-            val launched = AppUpdater.launchApkInstaller(activity, existingApk)
-            if (!launched) {
+    fun cancelUpdateDownload() {
+        updateDownloadJob?.cancel()
+        updateDownloadJob = null
+        _uiState.update { it.copy(updateDownloadProgress = null, updateError = null) }
+    }
+
+    fun resumePendingInstallIfAllowed(activity: Activity) {
+        if (!pendingInstallAfterPermission) return
+        val apk = _uiState.value.downloadedApk
+        if (apk != null && apk.exists() && activity.packageManager.canRequestPackageInstalls()) {
+            pendingInstallAfterPermission = false
+            handleInstallLaunchResult(AppUpdater.launchApkInstaller(activity, apk))
+        }
+    }
+
+    private fun handleInstallLaunchResult(result: InstallLaunchResult) {
+        when (result) {
+            InstallLaunchResult.Launched -> {
+                pendingInstallAfterPermission = false
+                _uiState.update { it.copy(updateError = null) }
+            }
+            InstallLaunchResult.NeedsPermission -> {
+                pendingInstallAfterPermission = true
                 showToast(
                     title = "Allow App Installs",
-                    body = "Enable 'Allow from this source', then tap Install again.",
+                    body = "Enable 'Allow from this source' — install will resume automatically when you return.",
                     tone = ToastTone.EXTRA,
                 )
             }
+            is InstallLaunchResult.Failed -> {
+                pendingInstallAfterPermission = false
+                _uiState.update { it.copy(updateError = result.reason, downloadedApk = null) }
+                showToast("Install Issue", result.reason, ToastTone.CANCEL)
+            }
+        }
+    }
+
+    fun downloadAndInstallUpdate(activity: Activity) {
+        val release = _uiState.value.availableUpdate ?: return
+        val existingApk = _uiState.value.downloadedApk ?: AppUpdater.findCachedValidApk(appContext, release)
+        if (existingApk != null && existingApk.exists()) {
+            _uiState.update { it.copy(downloadedApk = existingApk, updateError = null) }
+            handleInstallLaunchResult(AppUpdater.launchApkInstaller(activity, existingApk))
             return
         }
 
         if (_uiState.value.updateDownloadProgress != null) return
-        viewModelScope.launch {
-            _uiState.update { it.copy(updateDownloadProgress = 0.01f, updateError = null) }
+        updateDownloadJob?.cancel()
+        updateDownloadJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    updateDownloadProgress = AppDownloadProgress(0L, release.apkSizeBytes, 0f, 0L),
+                    updateError = null,
+                )
+            }
             val result = AppUpdater.downloadApk(
                 context = appContext,
                 release = release,
@@ -1187,14 +1439,7 @@ class SlotOneViewModel(application: Application) : AndroidViewModel(application)
                             updateError = null,
                         )
                     }
-                    val launched = AppUpdater.launchApkInstaller(activity, apkFile)
-                    if (!launched) {
-                        showToast(
-                            title = "Allow App Installs",
-                            body = "Enable 'Allow from this source', then tap Install.",
-                            tone = ToastTone.EXTRA,
-                        )
-                    }
+                    handleInstallLaunchResult(AppUpdater.launchApkInstaller(activity, apkFile))
                 },
                 onFailure = { err ->
                     _uiState.update {

@@ -278,6 +278,49 @@ data class StudentTask(
 )
 
 @Serializable
+enum class ExamKind(val label: String) {
+    MID_SEM("Mid Sem"),
+    END_SEM("End Sem"),
+}
+
+@Serializable
+enum class ExamSessionSlot(val label: String, val timeRange: String) {
+    FN("FN", "09:30 – 11:30"),
+    AN("AN", "14:00 – 16:00"),
+}
+
+@Serializable
+data class ExamScheduleEntry(
+    val id: String,
+    val slotCode: String,
+    val kind: ExamKind = ExamKind.END_SEM,
+    val date: String,
+    val session: ExamSessionSlot = ExamSessionSlot.FN,
+    val venue: String = "",
+)
+
+@Serializable
+data class ArchivedSubjectStat(
+    val name: String,
+    val slots: List<String>,
+    val present: Int,
+    val conducted: Int,
+    val percentage: Double?,
+    val target: Int,
+)
+
+@Serializable
+data class SemesterArchive(
+    val id: String,
+    val semesterName: String,
+    val archivedAt: String,
+    val overallPercentage: Double?,
+    val totalPresent: Int,
+    val totalConducted: Int,
+    val subjects: List<ArchivedSubjectStat> = emptyList(),
+)
+
+@Serializable
 data class WorkspaceSnapshot(
     val version: Int = 3,
     val settings: UserSettings = UserSettings(),
@@ -288,6 +331,8 @@ data class WorkspaceSnapshot(
     val calendarOverrides: List<AcademicCalendarOverride> = emptyList(),
     val friends: List<FriendProfile> = emptyList(),
     val tasks: List<StudentTask> = emptyList(),
+    val examSchedule: List<ExamScheduleEntry> = emptyList(),
+    val archivedSemesters: List<SemesterArchive> = emptyList(),
 )
 
 enum class SessionState {
@@ -439,4 +484,46 @@ data class WeeklyLoadInsights(
     val tasksDueThisWeek: Int,
     val canceledCount: Int,
     val extraCount: Int,
+)
+
+data class SemesterAttendanceProjection(
+    val subjectId: String,
+    val remainingClasses: Int,
+    val maxPossiblePercentage: Double?,
+    val totalSafeBunksRemaining: Int,
+    val isRecoverable: Boolean,
+)
+
+data class TripBunkSubjectImpact(
+    val subject: Subject,
+    val current: SubjectAttendanceStats,
+    val missedInRange: Int,
+    val projectedPercentage: Double?,
+    val projectedHealth: AttendanceHealth,
+    val deltaPercentage: Double,
+    val canMissAfterTrip: Int,
+    val mustAttendAfterTrip: Int,
+    val isRecoverableAfterTrip: Boolean,
+)
+
+data class TripBunkPlanResult(
+    val startDate: String,
+    val endDate: String,
+    val instructionalDaysInRange: Int,
+    val totalClassesMissed: Int,
+    val impactedSubjects: List<TripBunkSubjectImpact>,
+    val newlyInShortageCount: Int,
+)
+
+data class ResolvedExamItem(
+    val entry: ExamScheduleEntry,
+    val subject: Subject?,
+)
+
+data class GroupFreeDayResult(
+    val date: String,
+    val day: DayKey,
+    val academicDay: AcademicDayInfo,
+    val freePeriods: List<PeriodId>,
+    val hasCommonLunch: Boolean,
 )

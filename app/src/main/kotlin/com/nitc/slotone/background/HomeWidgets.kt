@@ -17,13 +17,19 @@ import android.view.View
 import android.widget.RemoteViews
 import com.nitc.slotone.MainActivity
 import com.nitc.slotone.R
+import com.nitc.slotone.data.CampusToolsRepository
 import com.nitc.slotone.data.NitcAcademicCalendar
 import com.nitc.slotone.data.NitcSlots
 import com.nitc.slotone.data.WorkspaceRepository
+import com.nitc.slotone.engine.CampusToolsEngine
 import com.nitc.slotone.engine.TaskTimes
 import com.nitc.slotone.engine.TimetableEngine
 import com.nitc.slotone.model.AcademicDayKind
 import com.nitc.slotone.model.AttendanceHealth
+import com.nitc.slotone.model.AttendanceRecord
+import com.nitc.slotone.model.AttendanceStatus
+import com.nitc.slotone.model.MealTimeState
+import com.nitc.slotone.model.PeriodId
 import com.nitc.slotone.model.SessionState
 import com.nitc.slotone.model.StudentTask
 import com.nitc.slotone.model.SubjectAttendanceStats
@@ -45,7 +51,64 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-class TodayWidget : SlotWidget()
+class TodayWidget : SlotWidget() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ACTION_MARK_ATTENDANCE) {
+            val instanceId = intent.getStringExtra(EXTRA_INSTANCE_ID)
+            val subjectId = intent.getStringExtra(EXTRA_SUBJECT_ID)
+            val date = intent.getStringExtra(EXTRA_DATE)
+            val periodName = intent.getStringExtra(EXTRA_PERIOD)
+            val slotCode = intent.getStringExtra(EXTRA_SLOT).orEmpty()
+            val statusName = intent.getStringExtra(EXTRA_STATUS)
+            val period = periodName?.let { runCatching { PeriodId.valueOf(it) }.getOrNull() }
+            val status = statusName?.let { runCatching { AttendanceStatus.valueOf(it) }.getOrNull() }
+            if (!instanceId.isNullOrBlank() && !subjectId.isNullOrBlank() && !date.isNullOrBlank() && period != null && status != null) {
+                val pending = goAsync()
+                CoroutineScope(Dispatchers.IO).launch {
+                    try {
+                        val repo = WorkspaceRepository(context)
+                        val snap = repo.load()
+                        val record = AttendanceRecord(
+                            id = instanceId,
+                            subjectId = subjectId,
+                            date = date,
+                            periodId = period,
+                            slotCode = slotCode,
+                            status = status,
+                            updatedAt = Instant.now().toString(),
+                        )
+                        val exists = snap.attendance.any { it.id == record.id }
+                        val nextAtt = if (exists) {
+                            snap.attendance.map { if (it.id == record.id) record else it }
+                        } else {
+                            snap.attendance + record
+                        }
+                        repo.save(snap.copy(attendance = nextAtt))
+                        attendanceMarks.emit(record)
+                        DeviceUpdates.refresh(context)
+                    } finally {
+                        pending.finish()
+                    }
+                }
+            }
+            return
+        }
+        super.onReceive(context, intent)
+    }
+
+    companion object {
+        internal val attendanceMarks = kotlinx.coroutines.flow.MutableSharedFlow<AttendanceRecord>()
+        const val ACTION_MARK_ATTENDANCE = "com.nitc.slotone.WIDGET_MARK_ATTENDANCE"
+        const val EXTRA_INSTANCE_ID = "instance_id"
+        const val EXTRA_SUBJECT_ID = "subject_id"
+        const val EXTRA_DATE = "date"
+        const val EXTRA_PERIOD = "period"
+        const val EXTRA_SLOT = "slot"
+        const val EXTRA_STATUS = "status"
+    }
+}
+
+class CampusToolsWidget : SlotWidget()
 
 class AcademicCalendarWidget : SlotWidget()
 
@@ -108,6 +171,10 @@ data class WidgetText(val heading: String, val title: String, val detail: String
 enum class WidgetTone { COBALT, SAFE, WARNING, DANGER, EXAM, FEST, MUTED }
 
 data class TodayHeroItem(
+    val instanceId: String = "",
+    val subjectId: String = "",
+    val dateIso: String = "",
+    val periodId: PeriodId = PeriodId.P1,
     val title: String,
     val slotLabel: String,
     val statusLabel: String,
@@ -117,6 +184,15 @@ data class TodayHeroItem(
     val isExtra: Boolean,
     val progressPercent: Int,
     val color: SubjectColorId,
+    val attendanceStatus: AttendanceStatus? = null,
+)
+
+data class CampusWidgetModel(
+    val badge: String,
+    val statusLabel: String,
+    val title: String,
+    val meta: String,
+    val rows: List<Pair<String, String>>,
 )
 
 data class TodayUpcomingItem(
@@ -330,6 +406,10 @@ object HomeWidgets {
             }
             val fullMeta = if (extraTag.isNotEmpty()) "$timeSpan · $extraTag" else timeSpan
             TodayHeroItem(
+                instanceId = session.instanceId,
+                subjectId = session.subject.id,
+                dateIso = session.date,
+                periodId = session.periodId,
                 title = session.subject.name,
                 slotLabel = slotLabel,
                 statusLabel = statusLabel,
@@ -339,6 +419,7 @@ object HomeWidgets {
                 isExtra = isExtra,
                 progressPercent = progress,
                 color = session.subject.color,
+                attendanceStatus = session.attendance?.status,
             )
         }
 
@@ -797,7 +878,12 @@ object HomeWidgets {
             setInt(R.id.widget_scenery, "setImageAlpha", if (w >= 280 && h < 190) 255 else 112)
             setTextViewTextSize(R.id.widget_title, TypedValue.COMPLEX_UNIT_SP, if (w < 245 || h < 108) 16f else 21f)
             visible(R.id.widget_status, hero != null && h >= 114)
-            setTextViewText(R.id.widget_status, hero?.statusLabel)
+            val statusWithMark = when (hero?.attendanceStatus) {
+                AttendanceStatus.PRESENT -> "${hero.statusLabel}  ·  ✓ Present"
+                AttendanceStatus.ABSENT -> "${hero.statusLabel}  ·  ✕ Absent"
+                else -> hero?.statusLabel
+            }
+            setTextViewText(R.id.widget_status, statusWithMark)
             setTextViewText(R.id.widget_title, hero?.title ?: model.emptyTitle)
             setTextViewText(R.id.widget_meta, when {
                 hero == null -> model.emptySubtitle
@@ -807,12 +893,40 @@ object HomeWidgets {
             visible(R.id.widget_meta, h >= 90 || h in 55..85)
             visible(R.id.widget_progress, hero?.isLive == true && h >= 124)
             setProgressBar(R.id.widget_progress, 100, hero?.progressPercent ?: 0, false)
-            for (item in model.upcoming.take(((h - 154) / 36).coerceAtLeast(0))) {
+            val showQuickAtt = hero != null && hero.attendanceStatus == null && h >= 142 && w >= 210
+            visible(R.id.widget_att_bar, showQuickAtt)
+            if (showQuickAtt) {
+                setOnClickPendingIntent(
+                    R.id.widget_mark_present,
+                    markTodayAttendanceIntent(context, hero, AttendanceStatus.PRESENT, 501),
+                )
+                setOnClickPendingIntent(
+                    R.id.widget_mark_absent,
+                    markTodayAttendanceIntent(context, hero, AttendanceStatus.ABSENT, 502),
+                )
+            }
+            val rowTopReserve = if (showQuickAtt) 186 else 154
+            for (item in model.upcoming.take(((h - rowTopReserve) / 36).coerceAtLeast(0))) {
                 row(context, item.title, item.slotLabel, time = item.startTime)
             }
-            if (h >= 154) {
+            if (h >= rowTopReserve) {
                 footer(model.footerText, if (model.footerTone == WidgetTone.COBALT) WidgetTone.MUTED else model.footerTone)
                 setOnClickPendingIntent(R.id.widget_footer, launchIntent(context, MainActivity.OPEN_TASKS, 302))
+            }
+        }
+
+        val campusIds = manager.getAppWidgetIds(ComponentName(context, CampusToolsWidget::class.java))
+        if (campusIds.isNotEmpty()) {
+            val campusModel = buildCampusModel(context)
+            render(CampusToolsWidget::class.java, R.layout.widget_campus_layout, MainActivity.OPEN_TOOLS) { w, h ->
+                heading("Campus", campusModel.badge, WidgetTone.COBALT, w)
+                setTextViewText(R.id.widget_status, campusModel.statusLabel)
+                setTextViewText(R.id.widget_title, campusModel.title)
+                setTextViewText(R.id.widget_meta, campusModel.meta)
+                visible(R.id.widget_meta, h >= 92)
+                for ((label, note) in campusModel.rows.take(((h - 140) / 36).coerceAtLeast(0))) {
+                    row(context, label, note, WidgetTone.MUTED)
+                }
             }
         }
 
@@ -1122,6 +1236,98 @@ object HomeWidgets {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+
+    private fun markTodayAttendanceIntent(
+        context: Context,
+        hero: TodayHeroItem,
+        status: AttendanceStatus,
+        requestCode: Int,
+    ): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        requestCode,
+        Intent(context, TodayWidget::class.java).apply {
+            action = TodayWidget.ACTION_MARK_ATTENDANCE
+            data = android.net.Uri.fromParts("slotone-att", "${hero.instanceId}_${status.name}", null)
+            putExtra(TodayWidget.EXTRA_INSTANCE_ID, hero.instanceId)
+            putExtra(TodayWidget.EXTRA_SUBJECT_ID, hero.subjectId)
+            putExtra(TodayWidget.EXTRA_DATE, hero.dateIso)
+            putExtra(TodayWidget.EXTRA_PERIOD, hero.periodId.name)
+            putExtra(TodayWidget.EXTRA_SLOT, hero.slotLabel)
+            putExtra(TodayWidget.EXTRA_STATUS, status.name)
+        },
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    private fun buildCampusModel(context: Context): CampusWidgetModel {
+        val repo = CampusToolsRepository(context)
+        val prefs = repo.loadPreferences()
+        val istNow = LocalDateTime.now()
+            .atZone(java.time.ZoneId.systemDefault())
+            .withZoneSameInstant(java.time.ZoneId.of("Asia/Kolkata"))
+        val today = istNow.toLocalDate()
+        val nowMinutes = istNow.hour * 60 + istNow.minute
+
+        val busDataset = runCatching {
+            kotlinx.coroutines.runBlocking { repo.loadBundledBusDataset() }
+        }.getOrNull()
+        val messDataset = runCatching {
+            kotlinx.coroutines.runBlocking { repo.loadBundledMessDataset() }
+        }.getOrNull()
+        val timer = repo.loadLaundryTimer()
+        val remainingTimerMins = timer?.let {
+            ((it.endEpochMillis - System.currentTimeMillis()) / 60_000L).toInt()
+        }
+
+        val nextBus = if (busDataset != null && !CampusToolsEngine.isWeekend(today)) {
+            CampusToolsEngine.resolveBusTrips(busDataset, prefs.busStop, nowMinutes).first.firstOrNull()
+        } else null
+
+        val activeMeal = messDataset?.let { ds ->
+            val meals = CampusToolsEngine.resolveMealsForDate(ds, today, today, nowMinutes, messCode = prefs.messCode)
+            meals.firstOrNull { it.state == MealTimeState.NOW || it.state == MealTimeState.NEXT }
+                ?: meals.lastOrNull()
+        }
+        val mealSummary = activeMeal?.let { m ->
+            "${m.meal.meal} · ${m.meal.items.take(2).joinToString(", ")}"
+        } ?: "Open Tools for mess menu"
+
+        val rows = mutableListOf<Pair<String, String>>()
+        val statusLabel: String
+        val title: String
+        val meta: String
+
+        when {
+            remainingTimerMins != null && remainingTimerMins > 0 -> {
+                statusLabel = "Laundry timer active"
+                title = "${timer.label} · ${remainingTimerMins}m left"
+                meta = mealSummary
+                nextBus?.let {
+                    rows += ("Bus ${it.depart12h} → ${it.trip.destination}" to CampusToolsEngine.formatCountdown(it.minutesFromNow))
+                }
+            }
+            nextBus != null -> {
+                statusLabel = "Next bus · ${CampusToolsEngine.formatCountdown(nextBus.minutesFromNow)}"
+                title = "${nextBus.depart12h} → ${nextBus.trip.destination}"
+                meta = mealSummary
+                rows += ("${activeMeal?.meal?.meal ?: "Mess"} (${prefs.messCode})" to (activeMeal?.meal?.timeWindow ?: ""))
+            }
+            else -> {
+                statusLabel = "Mess ${prefs.messCode}"
+                title = activeMeal?.meal?.meal ?: "Campus Tools"
+                meta = activeMeal?.meal?.items?.take(3)?.joinToString(" · ") ?: "Bus, Mess, Laundry & Essentials"
+                rows += ("Bus (${CampusToolsEngine.shortStopLabel(prefs.busStop)})" to "Weekday service")
+            }
+        }
+
+        val badge = "${CampusToolsEngine.shortStopLabel(prefs.busStop)} · ${prefs.messCode}"
+        return CampusWidgetModel(
+            badge = badge,
+            statusLabel = statusLabel,
+            title = title,
+            meta = meta,
+            rows = rows,
+        )
+    }
 
     private fun toneTextColor(tone: WidgetTone): Int = when (tone) {
         WidgetTone.COBALT -> 0xFF2058D6.toInt()

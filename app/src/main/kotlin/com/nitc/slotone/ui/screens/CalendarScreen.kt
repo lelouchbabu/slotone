@@ -100,6 +100,9 @@ import com.nitc.slotone.model.AcademicMilestone
 import com.nitc.slotone.model.AttendanceRecord
 import com.nitc.slotone.model.AttendanceStatus
 import com.nitc.slotone.model.CalendarGridCell
+import com.nitc.slotone.model.ExamKind
+import com.nitc.slotone.model.ExamScheduleEntry
+import com.nitc.slotone.model.ExamSessionSlot
 import com.nitc.slotone.model.ResolvedClassSession
 import com.nitc.slotone.model.ScheduleOverride
 import com.nitc.slotone.model.SessionState
@@ -117,6 +120,7 @@ import com.nitc.slotone.ui.components.TactileCheckbox
 import com.nitc.slotone.ui.components.bounceClick
 import com.nitc.slotone.ui.components.circledDate
 import com.nitc.slotone.ui.components.currentMinute
+import com.nitc.slotone.ui.sheets.ExamScheduleSheet
 import com.nitc.slotone.ui.sheets.TaskEditorSheet
 import com.nitc.slotone.ui.sheets.formatDueTimeDisplay
 import com.nitc.slotone.ui.sheets.formatTaskDueMeta
@@ -156,10 +160,13 @@ fun CalendarScreen(
     attendance: List<AttendanceRecord>,
     calendarOverrides: List<AcademicCalendarOverride>,
     tasks: List<StudentTask>,
+    examSchedule: List<ExamScheduleEntry> = emptyList(),
     respectAcademicCalendar: Boolean,
     onJumpToDate: (String) -> Unit,
     onEditCalendarDay: (String) -> Unit,
     onSelectSession: (ResolvedClassSession) -> Unit,
+    onSaveExam: (id: String?, slotCode: String, kind: ExamKind, date: String, session: ExamSessionSlot, venue: String) -> Unit = { _, _, _, _, _, _ -> },
+    onDeleteExam: (String) -> Unit = {},
     onQuickAddTask: (title: String, dueDate: String?) -> Unit,
     onSaveTask: (
         id: String?,
@@ -227,6 +234,14 @@ fun CalendarScreen(
     var taskFilter by remember { mutableStateOf(PlannerTaskFilter.ALL) }
     var completedExpanded by remember { mutableStateOf(false) }
     var showAllMilestones by remember { mutableStateOf(false) }
+    var examSheetOpen by remember { mutableStateOf(false) }
+
+    val resolvedExams = remember(examSchedule, subjects) {
+        TimetableEngine.resolveExamsForSubjects(examSchedule, subjects)
+    }
+    val selectedDateExams = remember(resolvedExams, selectedDateIso) {
+        resolvedExams.filter { it.entry.date == selectedDateIso }
+    }
 
     // Task Editor Sheet state
     var editorOpen by remember { mutableStateOf(false) }
@@ -389,12 +404,15 @@ fun CalendarScreen(
                             }
                         }
                     }
+                    TextButton(onClick = { examSheetOpen = true }) {
+                        Text(if (examSchedule.isEmpty()) "Exams" else "Exams (${examSchedule.size})")
+                    }
                     if (awayFromToday && NitcAcademicCalendar.monthIndexForDate(todayIso) != null) {
                         TextButton(onClick = { selectDateAndNavigate(todayIso, false) }) { Text("Today") }
                     } else {
                         TextButton(onClick = { openTaskEditorNew(selectedDateIso, "", false) }) {
                             Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
-                            Text("Add task")
+                            Text("Task")
                         }
                     }
                 }
@@ -594,6 +612,69 @@ fun CalendarScreen(
                             onSelectSession = onSelectSession,
                             modifier = Modifier.padding(horizontal = 18.dp),
                         )
+                    }
+                }
+
+                if (selectedDateExams.isNotEmpty()) {
+                    item(key = "day_exams_card") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 2.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("Scheduled exams", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                TextButton(onClick = { examSheetOpen = true }) { Text("Edit slots") }
+                            }
+                            SurfaceCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(18.dp),
+                                backgroundColor = SlotOneColors.ExamSoft,
+                                borderColor = SlotOneColors.ExamBorder,
+                            ) {
+                                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    selectedDateExams.forEachIndexed { idx, ex ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        ) {
+                                            StatusPill(
+                                                text = ex.entry.slotCode,
+                                                bg = SlotOneColors.Surface,
+                                                fg = SlotOneColors.Exam,
+                                                border = SlotOneColors.ExamBorder,
+                                                mono = true,
+                                            )
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = ex.subject?.name ?: "Slot ${ex.entry.slotCode}",
+                                                    fontSize = 14.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = SlotOneColors.InkPrimary,
+                                                )
+                                                val details = listOfNotNull(
+                                                    ex.entry.kind.label,
+                                                    "${ex.entry.session.label} · ${ex.entry.session.timeRange}",
+                                                    ex.entry.venue.takeIf { it.isNotBlank() },
+                                                ).joinToString(" · ")
+                                                Text(details, fontSize = 12.sp, color = SlotOneColors.InkSecondary)
+                                            }
+                                        }
+                                        if (idx < selectedDateExams.lastIndex) {
+                                            HorizontalDivider(thickness = 0.6.dp, color = SlotOneColors.ExamBorder)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -1137,6 +1218,16 @@ fun CalendarScreen(
                 }
             }
         }
+    }
+
+    if (examSheetOpen) {
+        ExamScheduleSheet(
+            subjects = subjects,
+            examSchedule = examSchedule,
+            onSaveExam = onSaveExam,
+            onDeleteExam = onDeleteExam,
+            onDismiss = { examSheetOpen = false },
+        )
     }
 
     if (editorOpen) {

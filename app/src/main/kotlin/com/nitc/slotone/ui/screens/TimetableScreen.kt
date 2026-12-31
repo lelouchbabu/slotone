@@ -32,6 +32,8 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.QrCodeScanner
@@ -120,6 +122,8 @@ fun TimetableScreen(
     onOpenScanFriendQr: () -> Unit,
     onOpenMyQr: () -> Unit,
     onSelectFriend: (FriendProfile) -> Unit,
+    onOpenGroupFree: () -> Unit = {},
+    onOpenExportImage: () -> Unit = {},
     tasks: List<StudentTask> = emptyList(),
 ) {
     val clock = currentMinute()
@@ -221,6 +225,11 @@ fun TimetableScreen(
                             fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         if (!isCurrentWeek) Text("Jump to this week", color = SlotOneColors.Accent, fontSize = 13.sp)
                     }
+                    if (subjects.isNotEmpty()) {
+                        IconButton(onClick = onOpenExportImage) {
+                            Icon(Icons.Rounded.Image, "Export timetable image", Modifier.size(19.dp))
+                        }
+                    }
                     IconButton(onClick = { fullscreenOpen = true }) { Icon(Icons.Rounded.OpenInFull, "Landscape view", Modifier.size(19.dp)) }
                     IconButton(onClick = { onShiftWeek(-1) }) { Icon(Icons.Rounded.ChevronLeft, "Previous week") }
                     IconButton(onClick = { onShiftWeek(1) }) { Icon(Icons.Rounded.ChevronRight, "Next week") }
@@ -230,6 +239,11 @@ fun TimetableScreen(
             item(key = "slot1_header") {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("NITC Slot 1", Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    if (subjects.isNotEmpty()) {
+                        IconButton(onClick = onOpenExportImage) {
+                            Icon(Icons.Rounded.Image, "Export timetable image", Modifier.size(19.dp))
+                        }
+                    }
                     IconButton(onClick = { fullscreenOpen = true }) { Icon(Icons.Rounded.OpenInFull, "Landscape view", Modifier.size(19.dp)) }
                     androidx.compose.material3.TextButton(onClick = { showSlotCodes = !showSlotCodes }) {
                         Text(if (showSlotCodes) "Hide codes" else "Show codes")
@@ -314,6 +328,7 @@ fun TimetableScreen(
                         onScanQr = onOpenScanFriendQr,
                         onShowMyQr = onOpenMyQr,
                         onSelectFriend = onSelectFriend,
+                        onOpenGroupFree = onOpenGroupFree,
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
@@ -435,10 +450,18 @@ fun TimetableScreen(
                                                     fontWeight = FontWeight.Bold, color = pal.onFill, maxLines = 1)
                                             }
                                             Column(Modifier.weight(1f)) {
+                                                val sharedFriends = remember(sub.slots, friends) {
+                                                    sub.slots.flatMap { sl -> TimetableEngine.friendsSharingSlot(sl, friends) }
+                                                        .distinctBy { it.id }
+                                                }
+                                                val sharedTag = if (sharedFriends.isNotEmpty()) {
+                                                    val names = sharedFriends.take(2).joinToString(", ") { it.name.substringBefore(" ") }
+                                                    "With $names" + if (sharedFriends.size > 2) " +${sharedFriends.size - 2}" else ""
+                                                } else null
                                                 Text(sub.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                                                     maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                                Text(listOf(sub.slots.joinToString(", "), sub.instructor, "${sub.targetAttendance}% target")
-                                                    .filter { it.isNotBlank() }.joinToString("  ·  "),
+                                                Text(listOfNotNull(sub.slots.joinToString(", "), sub.instructor.takeIf { it.isNotBlank() }, "${sub.targetAttendance}% target", sharedTag)
+                                                    .joinToString("  ·  "),
                                                     fontSize = 13.sp, color = SlotOneColors.InkMuted)
                                             }
                                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -509,6 +532,7 @@ private fun FriendsHubSection(
     onScanQr: () -> Unit,
     onShowMyQr: () -> Unit,
     onSelectFriend: (FriendProfile) -> Unit,
+    onOpenGroupFree: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val myTodayBusy = remember(mySubjects, myOverrides, calendarOverrides, respectAcademicCalendar, todayIso) {
@@ -636,28 +660,53 @@ private fun FriendsHubSection(
                     color = SlotOneColors.InkMuted,
                 )
                 Row(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(if (freeNowCount > 0) SlotOneColors.SafeSoft else SlotOneColors.AccentSoft)
-                        .border(
-                            width = 0.75.dp,
-                            color = if (freeNowCount > 0) SlotOneColors.SafeBorder else SlotOneColors.AccentBorder,
-                            shape = CircleShape,
-                        )
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
-                    LivePulseDot(
-                        color = if (freeNowCount > 0) SlotOneColors.Safe else SlotOneColors.Accent,
-                        size = 5.5.dp,
-                    )
-                    Text(
-                        text = if (freeNowCount > 0) "$freeNowCount free right now" else "All in class",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (freeNowCount > 0) SlotOneColors.Safe else SlotOneColors.Accent,
-                    )
+                    if (friends.size >= 2) {
+                        Row(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(SlotOneColors.AccentSoft)
+                                .border(0.75.dp, SlotOneColors.AccentBorder, CircleShape)
+                                .bounceClick(haptic = true, onClick = onOpenGroupFree)
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(Icons.Rounded.Groups, null, tint = SlotOneColors.Accent, modifier = Modifier.size(13.dp))
+                            Text(
+                                text = "Group free",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = SlotOneColors.Accent,
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (freeNowCount > 0) SlotOneColors.SafeSoft else SlotOneColors.AccentSoft)
+                            .border(
+                                width = 0.75.dp,
+                                color = if (freeNowCount > 0) SlotOneColors.SafeBorder else SlotOneColors.AccentBorder,
+                                shape = CircleShape,
+                            )
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        LivePulseDot(
+                            color = if (freeNowCount > 0) SlotOneColors.Safe else SlotOneColors.Accent,
+                            size = 5.5.dp,
+                        )
+                        Text(
+                            text = if (freeNowCount > 0) "$freeNowCount free right now" else "All in class",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (freeNowCount > 0) SlotOneColors.Safe else SlotOneColors.Accent,
+                        )
+                    }
                 }
             }
 

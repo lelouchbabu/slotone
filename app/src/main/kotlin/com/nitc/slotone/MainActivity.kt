@@ -77,6 +77,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         model.refreshReminders()
+        model.resumePendingInstallIfAllowed(this)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -92,6 +93,7 @@ class MainActivity : ComponentActivity() {
             }
             OPEN_TODAY -> model.jumpToDate(TimetableEngine.todayIso(), switchToToday = true)
             HomeWidgets.ACTION_OPEN_ATTENDANCE -> model.selectTab(NavTab.ATTENDANCE)
+            OPEN_TOOLS -> model.selectTab(NavTab.TOOLS)
         }
     }
 
@@ -100,5 +102,6 @@ class MainActivity : ComponentActivity() {
         const val ADD_TASK = "com.nitc.slotone.ADD_TASK"
         const val OPEN_TASKS = "com.nitc.slotone.OPEN_TASKS"
         const val OPEN_TODAY = "com.nitc.slotone.OPEN_TODAY"
+        const val OPEN_TOOLS = "com.nitc.slotone.OPEN_TOOLS"
     }
 }

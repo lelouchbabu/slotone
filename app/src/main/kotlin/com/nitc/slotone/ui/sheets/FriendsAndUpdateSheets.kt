@@ -73,12 +73,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nitc.slotone.BuildConfig
+import com.nitc.slotone.data.AppDownloadProgress
 import com.nitc.slotone.data.AppReleaseInfo
 import com.nitc.slotone.data.AppUpdater
 import com.nitc.slotone.data.FriendQrCodec
 import com.nitc.slotone.data.LinkStatus
 import com.nitc.slotone.data.NitcSlots
 import com.nitc.slotone.data.SharingState
+import com.nitc.slotone.data.TimetableExporter
 import com.nitc.slotone.engine.TimetableEngine
 import com.nitc.slotone.model.AcademicCalendarOverride
 import com.nitc.slotone.model.DayScheduleBundle
@@ -1082,22 +1084,29 @@ private fun FreeTogetherComparisonCard(
 }
 
 // ---------------------------------------------------------------------------
-// 3. In-App Easy Auto-Updater Sheet (GitHub Releases)
+// 3. In-App Auto-Updater Sheet (GitHub Releases)
 // ---------------------------------------------------------------------------
 @Composable
 fun AppUpdateSheet(
     release: AppReleaseInfo,
-    downloadProgress: Float?,
+    downloadProgress: AppDownloadProgress?,
     downloadedApk: File?,
     errorMessage: String?,
     onDownloadOrInstall: () -> Unit,
+    onCancelDownload: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val context = LocalContext.current
+    val isDownloading = downloadProgress != null
+    val isIndeterminate = downloadProgress != null && downloadProgress.totalBytes <= 0L
     val animatedProgress by animateFloatAsState(
-        targetValue = (downloadProgress ?: 0f).coerceIn(0f, 1f),
+        targetValue = (downloadProgress?.fraction ?: 0f).coerceIn(0f, 1f),
         label = "apkProgress",
     )
+    val noteBlocks = remember(release.releaseNotes) {
+        AppUpdater.parseReleaseNotes(release.releaseNotes)
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1117,11 +1126,11 @@ fun AppUpdateSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             SheetHeaderBar(
-                title = "SlotOne Update Ready",
+                title = "Update available",
                 subtitle = buildString {
                     append("v${BuildConfig.VERSION_NAME} → v${release.versionName}")
                     val size = AppUpdater.formatFileSize(release.apkSizeBytes)
-                    if (size.isNotBlank()) append(" · $size")
+                    if (size.isNotBlank()) append("  ·  $size")
                 },
                 leading = {
                     Box(
@@ -1138,26 +1147,77 @@ fun AppUpdateSheet(
                 onClose = onDismiss,
             )
 
-            // Release Notes Card
+            // Clean structured release notes (zero raw markdown tokens)
             SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
                 backgroundColor = SlotOneColors.Surface,
                 borderColor = SlotOneColors.HairlineStrong,
             ) {
-                Column(modifier = Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = release.releaseTitle,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = SlotOneColors.InkPrimary,
-                    )
-                    Text(
-                        text = release.releaseNotes,
-                        fontSize = 12.5.sp,
-                        color = SlotOneColors.InkSecondary,
-                        lineHeight = 18.5.sp,
-                    )
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = release.releaseTitle,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = SlotOneColors.InkPrimary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (downloadedApk != null && !isDownloading) {
+                            StatusPill(
+                                text = "Ready",
+                                bg = SlotOneColors.SafeSoft,
+                                fg = SlotOneColors.Safe,
+                                border = SlotOneColors.SafeBorder,
+                            )
+                        }
+                    }
+
+                    if (noteBlocks.isEmpty()) {
+                        Text(
+                            text = release.releaseNotes,
+                            fontSize = 13.sp,
+                            color = SlotOneColors.InkSecondary,
+                            lineHeight = 19.sp,
+                        )
+                    } else {
+                        noteBlocks.forEach { block ->
+                            if (!block.heading.isNullOrBlank()) {
+                                Text(
+                                    text = block.heading,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = SlotOneColors.InkPrimary,
+                                    modifier = Modifier.padding(top = 2.dp),
+                                )
+                            }
+                            block.items.forEach { item ->
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.Top,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .padding(top = 7.dp)
+                                            .size(4.5.dp)
+                                            .clip(CircleShape)
+                                            .background(SlotOneColors.Accent),
+                                    )
+                                    Text(
+                                        text = item,
+                                        fontSize = 13.sp,
+                                        color = SlotOneColors.InkSecondary,
+                                        lineHeight = 19.sp,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -1170,9 +1230,10 @@ fun AppUpdateSheet(
                 ) {
                     Text(
                         text = errorMessage,
-                        fontSize = 12.sp,
+                        fontSize = 12.5.sp,
+                        lineHeight = 18.sp,
                         color = SlotOneColors.Danger,
-                        modifier = Modifier.padding(12.dp),
+                        modifier = Modifier.padding(13.dp),
                     )
                 }
             }
@@ -1180,37 +1241,47 @@ fun AppUpdateSheet(
             if (downloadProgress != null) {
                 SurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(18.dp),
                     backgroundColor = SlotOneColors.Surface,
                     borderColor = SlotOneColors.HairlineStrong,
                 ) {
                     Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(9.dp),
+                        modifier = Modifier.padding(15.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            val transferred = buildString {
+                                append(AppUpdater.formatFileSize(downloadProgress.bytesDownloaded).ifBlank { "Starting…" })
+                                if (downloadProgress.totalBytes > 0L) {
+                                    append(" / ")
+                                    append(AppUpdater.formatFileSize(downloadProgress.totalBytes))
+                                }
+                                val speed = AppUpdater.formatSpeed(downloadProgress.bytesPerSecond)
+                                if (speed.isNotBlank()) append("  ·  $speed")
+                            }
                             Text(
-                                text = "Downloading ${release.apkFileName}...",
+                                text = transferred,
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
+                                fontFamily = FontFamily.Monospace,
                                 color = SlotOneColors.InkSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f).padding(end = 8.dp),
                             )
                             Text(
-                                text = "${(animatedProgress * 100).toInt()}%",
-                                fontSize = 12.sp,
+                                text = if (isIndeterminate) "…" else "${(animatedProgress * 100).toInt()}%",
+                                fontSize = 12.5.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
                                 color = SlotOneColors.Accent,
                             )
                         }
                         AnimatedProgressBar(
-                            progress = animatedProgress,
+                            progress = if (isIndeterminate) 0.28f else animatedProgress,
                             color = SlotOneColors.AccentButton,
                             trackColor = SlotOneColors.SurfaceMuted,
                             height = 7.dp,
@@ -1220,41 +1291,494 @@ fun AppUpdateSheet(
                 }
             }
 
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .bounceClick(
-                        enabled = downloadProgress == null,
-                        haptic = true,
-                        onClick = onDownloadOrInstall,
-                    ),
-                shape = RoundedCornerShape(16.dp),
-                color = if (downloadProgress != null) SlotOneColors.SurfaceMuted else SlotOneColors.AccentButton,
-                tonalElevation = 0.dp,
-                border = if (downloadProgress != null) BorderStroke(0.85.dp, SlotOneColors.Hairline) else null,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Row(
-                    modifier = Modifier.padding(vertical = 15.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = if (downloadedApk != null) Icons.Rounded.InstallMobile else Icons.Rounded.Download,
-                        contentDescription = null,
-                        tint = if (downloadProgress != null) SlotOneColors.InkMuted else SlotOneColors.OnAccent,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
+                if (isDownloading) {
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .bounceClick(haptic = true, onClick = onCancelDownload),
+                        shape = RoundedCornerShape(16.dp),
+                        color = SlotOneColors.SurfaceMuted,
+                        tonalElevation = 0.dp,
+                        border = BorderStroke(0.85.dp, SlotOneColors.HairlineStrong),
+                    ) {
+                        Box(modifier = Modifier.padding(vertical = 15.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "Cancel download",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = SlotOneColors.InkPrimary,
+                            )
+                        }
+                    }
+                } else {
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .bounceClick(haptic = true, onClick = onDownloadOrInstall),
+                        shape = RoundedCornerShape(16.dp),
+                        color = SlotOneColors.AccentButton,
+                        tonalElevation = 0.dp,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(vertical = 15.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = if (downloadedApk != null) Icons.Rounded.InstallMobile else Icons.Rounded.Download,
+                                contentDescription = null,
+                                tint = SlotOneColors.OnAccent,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = when {
+                                    downloadedApk != null -> "Install v${release.versionName}"
+                                    !errorMessage.isNullOrBlank() -> "Retry download"
+                                    else -> "Download & Install v${release.versionName}"
+                                },
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = SlotOneColors.OnAccent,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Clean fallback for OEMs blocking in-app package install or slow CDN
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                TextButton(onClick = { AppUpdater.openReleaseInBrowser(context, release.htmlUrl) }) {
                     Text(
-                        text = when {
-                            downloadProgress != null -> "Downloading Update..."
-                            downloadedApk != null -> "Install v${release.versionName}"
-                            else -> "Download & Install v${release.versionName}"
-                        },
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (downloadProgress != null) SlotOneColors.InkMuted else SlotOneColors.OnAccent,
+                        text = "Open release on GitHub",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = SlotOneColors.InkMuted,
                     )
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 4. Group "Free Together" Sheet (You + 2+ Friends)
+// ---------------------------------------------------------------------------
+@Composable
+fun GroupFreeTogetherSheet(
+    friends: List<FriendProfile>,
+    mySubjects: List<Subject>,
+    myOverrides: List<ScheduleOverride>,
+    calendarOverrides: List<AcademicCalendarOverride>,
+    respectAcademicCalendar: Boolean,
+    initialMondayIso: String,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var selectedIds by remember(friends) { mutableStateOf(friends.take(5).map { it.id }.toSet()) }
+
+    val pagerState = rememberPagerState(
+        initialPage = FRIEND_WEEK_PAGER_CENTER,
+        pageCount = { FRIEND_WEEK_PAGER_CENTER * 2 + 1 },
+    )
+    val scope = rememberCoroutineScope()
+    val currentWeekOffset = (pagerState.currentPage - FRIEND_WEEK_PAGER_CENTER).toLong()
+    val currentMondayIso = remember(initialMondayIso, currentWeekOffset) {
+        TimetableEngine.addDaysIso(initialMondayIso, currentWeekOffset * 7L)
+    }
+    val currentEndIso = remember(currentMondayIso) {
+        TimetableEngine.addDaysIso(currentMondayIso, 4L)
+    }
+    val activeFriends = remember(friends, selectedIds) {
+        friends.filter { it.id in selectedIds }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = SlotOneColors.SurfaceElevated,
+        scrimColor = SlotOneColors.SheetScrim,
+        dragHandle = { SheetDragHandle() },
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 26.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            SheetHeaderBar(
+                title = "Group free together",
+                subtitle = "You + ${activeFriends.size} ${if (activeFriends.size == 1) "friend" else "friends"} selected",
+                onClose = onDismiss,
+            )
+
+            // Multi-select Friend Chips
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                friends.forEach { friend ->
+                    val picked = friend.id in selectedIds
+                    Surface(
+                        modifier = Modifier.bounceClick(haptic = true) {
+                            selectedIds = if (picked) {
+                                if (selectedIds.size > 1) selectedIds - friend.id else selectedIds
+                            } else {
+                                selectedIds + friend.id
+                            }
+                        },
+                        shape = CircleShape,
+                        color = if (picked) SlotOneColors.Action else SlotOneColors.SurfaceMuted,
+                        border = if (!picked) BorderStroke(0.8.dp, SlotOneColors.HairlineStrong) else null,
+                    ) {
+                        Text(
+                            text = friend.name.substringBefore(" "),
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (picked) SlotOneColors.OnAction else SlotOneColors.InkPrimary,
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+                        )
+                    }
+                }
+            }
+
+            // Week Navigation
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "${TimetableEngine.formatShortDate(currentMondayIso)} – ${TimetableEngine.formatShortDate(currentEndIso)}",
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = SlotOneColors.InkPrimary,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (pagerState.currentPage != FRIEND_WEEK_PAGER_CENTER) {
+                        Text(
+                            text = "This week",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = SlotOneColors.Accent,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .bounceClick(haptic = true) {
+                                    scope.launch { pagerState.animateScrollToPage(FRIEND_WEEK_PAGER_CENTER) }
+                                }
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = SlotOneColors.Surface,
+                        border = BorderStroke(0.8.dp, SlotOneColors.HairlineStrong),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .bounceClick(haptic = true) {
+                                        scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Rounded.ChevronLeft, "Previous week", tint = SlotOneColors.InkSecondary, modifier = Modifier.size(18.dp))
+                            }
+                            Box(modifier = Modifier.width(0.8.dp).height(14.dp).background(SlotOneColors.Hairline))
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .bounceClick(haptic = true) {
+                                        scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Rounded.ChevronRight, "Next week", tint = SlotOneColors.InkSecondary, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                }
+            }
+
+            HorizontalPager(
+                state = pagerState,
+                pageSpacing = 12.dp,
+                beyondViewportPageCount = 0,
+                modifier = Modifier.fillMaxWidth(),
+            ) { page ->
+                val pageOffset = (page - FRIEND_WEEK_PAGER_CENTER).toLong()
+                val pageMonday = remember(initialMondayIso, pageOffset) {
+                    TimetableEngine.addDaysIso(initialMondayIso, pageOffset * 7L)
+                }
+                val days = remember(pageMonday, activeFriends, mySubjects, myOverrides, calendarOverrides, respectAcademicCalendar) {
+                    TimetableEngine.computeGroupFreeTogether(
+                        mondayIso = pageMonday,
+                        mySubjects = mySubjects,
+                        myOverrides = myOverrides,
+                        calendarOverrides = calendarOverrides,
+                        respectAcademicCalendar = respectAcademicCalendar,
+                        selectedFriends = activeFriends,
+                    )
+                }
+                val totalFree = days.sumOf { it.freePeriods.size }
+
+                SurfaceCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    backgroundColor = SlotOneColors.Surface,
+                    borderColor = SlotOneColors.HairlineStrong,
+                ) {
+                    Column(modifier = Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Common free slots",
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = SlotOneColors.InkPrimary,
+                            )
+                            StatusPill(
+                                text = "$totalFree free hrs",
+                                bg = SlotOneColors.SafeSoft,
+                                fg = SlotOneColors.Safe,
+                                border = SlotOneColors.SafeBorder,
+                                mono = true,
+                            )
+                        }
+                        HorizontalDivider(thickness = 0.7.dp, color = SlotOneColors.Hairline)
+
+                        days.forEachIndexed { idx, day ->
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "${day.day.shortLabel} · ${TimetableEngine.formatShortDate(day.date)}",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = SlotOneColors.InkPrimary,
+                                    )
+                                    if (!day.academicDay.hasRegularClasses) {
+                                        StatusPill(
+                                            text = day.academicDay.title,
+                                            bg = SlotOneColors.SafeSoft,
+                                            fg = SlotOneColors.Safe,
+                                            border = SlotOneColors.SafeBorder,
+                                        )
+                                    } else {
+                                        Text(
+                                            text = "${day.freePeriods.size} free + lunch",
+                                            fontSize = 11.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            color = SlotOneColors.InkMuted,
+                                        )
+                                    }
+                                }
+                                if (day.academicDay.hasRegularClasses) {
+                                    if (day.freePeriods.isEmpty()) {
+                                        Text(
+                                            text = "Common lunch 12:50 – 14:00 only",
+                                            fontSize = 11.5.sp,
+                                            color = SlotOneColors.InkMuted,
+                                        )
+                                    } else {
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                                        ) {
+                                            day.freePeriods.forEach { p ->
+                                                StatusPill(
+                                                    text = p.startTime,
+                                                    bg = SlotOneColors.SafeSoft,
+                                                    fg = SlotOneColors.Safe,
+                                                    border = SlotOneColors.SafeBorder,
+                                                    mono = true,
+                                                )
+                                            }
+                                            StatusPill(
+                                                text = "12:50 Lunch",
+                                                bg = SlotOneColors.WarningSoft,
+                                                fg = SlotOneColors.Warning,
+                                                border = SlotOneColors.WarningBorder,
+                                                mono = true,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            if (idx < days.lastIndex) {
+                                HorizontalDivider(thickness = 0.6.dp, color = SlotOneColors.Hairline)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 5. Export Timetable as Crisp PNG Sheet (Lockscreen Wallpaper or Card)
+// ---------------------------------------------------------------------------
+@Composable
+fun ExportTimetableSheet(
+    subjects: List<Subject>,
+    semesterName: String,
+    onSavedToGallery: () -> Unit,
+    onError: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val defaultDark = SlotOneColors.dark
+
+    var preset by remember { mutableStateOf(TimetableExporter.ImagePreset.LOCKSCREEN) }
+    var darkTheme by remember { mutableStateOf(defaultDark) }
+    var busy by remember { mutableStateOf(false) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = SlotOneColors.SurfaceElevated,
+        scrimColor = SlotOneColors.SheetScrim,
+        dragHandle = { SheetDragHandle() },
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 26.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            SheetHeaderBar(
+                title = "Export timetable image",
+                subtitle = "High-resolution NITC Slot 1 PNG",
+                onClose = onDismiss,
+            )
+
+            SectionTabs(
+                items = listOf("Lockscreen (9:16)", "Card (16:9)"),
+                selectedIndex = if (preset == TimetableExporter.ImagePreset.LOCKSCREEN) 0 else 1,
+                onSelect = {
+                    preset = if (it == 0) TimetableExporter.ImagePreset.LOCKSCREEN else TimetableExporter.ImagePreset.CARD
+                },
+            )
+
+            SectionTabs(
+                items = listOf("Light style", "Dark style"),
+                selectedIndex = if (darkTheme) 1 else 0,
+                onSelect = { darkTheme = it == 1 },
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .bounceClick(enabled = !busy, haptic = true) {
+                            busy = true
+                            scope.launch {
+                                TimetableExporter.renderTimetablePng(context, subjects, semesterName, darkTheme, preset)
+                                    .fold(
+                                        onSuccess = { file ->
+                                            val name = "SlotOne-${preset.name.lowercase()}-${System.currentTimeMillis()}.png"
+                                            TimetableExporter.savePngToGallery(context, file, name).fold(
+                                                onSuccess = {
+                                                    busy = false
+                                                    onSavedToGallery()
+                                                    onDismiss()
+                                                },
+                                                onFailure = { e ->
+                                                    busy = false
+                                                    onError(e.message ?: "Could not save image.")
+                                                },
+                                            )
+                                        },
+                                        onFailure = { e ->
+                                            busy = false
+                                            onError(e.message ?: "Could not render image.")
+                                        },
+                                    )
+                            }
+                        },
+                    shape = RoundedCornerShape(15.dp),
+                    color = SlotOneColors.SurfaceMuted,
+                    border = BorderStroke(0.85.dp, SlotOneColors.HairlineStrong),
+                ) {
+                    Box(modifier = Modifier.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = if (busy) "Rendering…" else "Save to Gallery",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = SlotOneColors.InkPrimary,
+                        )
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .bounceClick(enabled = !busy, haptic = true) {
+                            busy = true
+                            scope.launch {
+                                TimetableExporter.renderTimetablePng(context, subjects, semesterName, darkTheme, preset)
+                                    .fold(
+                                        onSuccess = { file ->
+                                            busy = false
+                                            TimetableExporter.shareFile(context, file, "image/png", "Share NITC Timetable")
+                                            onDismiss()
+                                        },
+                                        onFailure = { e ->
+                                            busy = false
+                                            onError(e.message ?: "Could not render image.")
+                                        },
+                                    )
+                            }
+                        },
+                    shape = RoundedCornerShape(15.dp),
+                    color = SlotOneColors.AccentButton,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(vertical = 14.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.Share, null, tint = SlotOneColors.OnAccent, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(7.dp))
+                        Text(
+                            text = "Share PNG",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = SlotOneColors.OnAccent,
+                        )
+                    }
                 }
             }
         }

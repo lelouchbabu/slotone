@@ -47,7 +47,12 @@ import java.util.Locale
 
 @Composable
 internal fun PageHeader(
-    tab: NavTab, date: String, user: CloudUserProfile?, hasUpdate: Boolean, onProfile: () -> Unit,
+    tab: NavTab,
+    date: String,
+    user: CloudUserProfile?,
+    updateVersion: String?,
+    onOpenUpdate: () -> Unit,
+    onProfile: () -> Unit,
 ) {
     val title = remember(tab, date) {
         when (tab) {
@@ -58,20 +63,66 @@ internal fun PageHeader(
             NavTab.TOOLS -> "Tools"
         }
     }
-    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 21.dp, end = 14.dp, top = 12.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Text(title, Modifier.weight(1f).semantics { heading() }, fontWeight = FontWeight.Bold,
-            fontSize = 34.sp, lineHeight = 40.sp, letterSpacing = (-1.6).sp)
-        IconButton(onClick = onProfile, modifier = Modifier.semantics {
-            contentDescription = if (hasUpdate) "Profile, update available" else "Profile"
-        }) {
-            Box(Modifier.size(39.dp).background(SlotOneColors.SurfaceHighlight, CircleShape),
-                contentAlignment = Alignment.Center) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(start = 21.dp, end = 14.dp, top = 12.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            title,
+            Modifier.weight(1f).semantics { heading() },
+            fontWeight = FontWeight.Bold,
+            fontSize = 34.sp,
+            lineHeight = 40.sp,
+            letterSpacing = (-1.6).sp,
+        )
+        if (updateVersion != null) {
+            Row(
+                modifier = Modifier
+                    .padding(end = 4.dp)
+                    .clip(CircleShape)
+                    .background(SlotOneColors.AccentSoft)
+                    .border(0.85.dp, SlotOneColors.AccentBorder, CircleShape)
+                    .clickable(onClick = onOpenUpdate)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Icon(
+                    Icons.Rounded.SystemUpdate,
+                    contentDescription = "Update available",
+                    tint = SlotOneColors.Accent,
+                    modifier = Modifier.size(14.dp),
+                )
+                Text(
+                    text = "v$updateVersion",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = SlotOneColors.Accent,
+                )
+            }
+        }
+        IconButton(
+            onClick = onProfile,
+            modifier = Modifier.semantics {
+                contentDescription = if (updateVersion != null) "Profile, update available" else "Profile"
+            },
+        ) {
+            Box(
+                Modifier.size(39.dp).background(SlotOneColors.SurfaceHighlight, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
                 val initial = user?.displayName?.trim()?.take(1).orEmpty()
                 if (initial.isEmpty()) Icon(Icons.Outlined.PersonOutline, null, Modifier.size(24.dp))
                 else Text(initial.uppercase(), fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                if (hasUpdate) Box(Modifier.align(Alignment.TopEnd).size(9.dp)
-                    .background(SlotOneColors.AccentButton, CircleShape))
+                if (updateVersion != null) Box(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .size(9.dp)
+                        .background(SlotOneColors.AccentButton, CircleShape),
+                )
             }
         }
     }

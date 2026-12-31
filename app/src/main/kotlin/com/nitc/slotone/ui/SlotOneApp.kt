@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,8 +25,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nitc.slotone.data.LinkStatus
 import com.nitc.slotone.data.NitcAcademicCalendar
+import com.nitc.slotone.data.TimetableExporter
+import com.nitc.slotone.engine.CampusToolsEngine
 import com.nitc.slotone.engine.TaskTimes
+import com.nitc.slotone.engine.TimetableEngine
 import com.nitc.slotone.model.AcademicDayInfo
+import com.nitc.slotone.model.AttendanceStatus
 import com.nitc.slotone.model.FriendProfile
 import com.nitc.slotone.model.PeriodId
 import com.nitc.slotone.model.ResolvedClassSession
@@ -33,6 +38,7 @@ import com.nitc.slotone.model.Subject
 import com.nitc.slotone.ui.components.AnimatedToastOverlay
 import com.nitc.slotone.ui.components.BottomNavigation
 import com.nitc.slotone.ui.components.LiveQrScannerDialog
+import com.nitc.slotone.ui.components.currentMinute
 import com.nitc.slotone.ui.screens.AttendanceScreen
 import com.nitc.slotone.ui.screens.CalendarScreen
 import com.nitc.slotone.ui.screens.TimetableScreen
@@ -41,17 +47,22 @@ import com.nitc.slotone.ui.screens.ToolsScreen
 import com.nitc.slotone.ui.sheets.AppUpdateSheet
 import com.nitc.slotone.ui.sheets.CalendarDayOverrideSheet
 import com.nitc.slotone.ui.sheets.ClassActionSheet
+import com.nitc.slotone.ui.sheets.ExportTimetableSheet
 import com.nitc.slotone.ui.sheets.ExtraClassSheet
 import com.nitc.slotone.ui.sheets.FriendTimetableSheet
+import com.nitc.slotone.ui.sheets.GroupFreeTogetherSheet
 import com.nitc.slotone.ui.sheets.MessPickerSheet
 import com.nitc.slotone.ui.sheets.MyQrShareSheet
 import com.nitc.slotone.ui.sheets.SettingsSheet
 import com.nitc.slotone.ui.sheets.SubjectEditorSheet
 import com.nitc.slotone.ui.theme.SlotOneColors
+import com.nitc.slotone.viewmodel.CampusToolTab
 import com.nitc.slotone.viewmodel.CampusToolsViewModel
 import com.nitc.slotone.viewmodel.NavTab
 import com.nitc.slotone.viewmodel.SlotOneViewModel
 import com.nitc.slotone.viewmodel.ToastTone
+import java.time.ZoneId
+import kotlinx.coroutines.launch
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
@@ -89,8 +100,46 @@ fun SlotOneApp(
     var qrScannerOpen by remember { mutableStateOf(false) }
     var myQrSheetOpen by remember { mutableStateOf(false) }
     var selectedFriend by remember { mutableStateOf<FriendProfile?>(null) }
+    var groupFreeSheetOpen by remember { mutableStateOf(false) }
+    var exportImageSheetOpen by remember { mutableStateOf(false) }
     var updateSheetOpen by remember { mutableStateOf(false) }
     var messPickerOpen by remember { mutableStateOf(false) }
+    val appScope = rememberCoroutineScope()
+
+    // Compute subtle Today schedule-aware Campus hints (Bus + Mess lunch)
+    val nowLocal = currentMinute()
+    val istClock = remember(nowLocal) {
+        nowLocal.atZone(ZoneId.systemDefault()).withZoneSameInstant(ZoneId.of("Asia/Kolkata"))
+    }
+    val todayBusHint = remember(toolsState.busDataset, toolsState.selectedBusStop, istClock) {
+        val todayIst = istClock.toLocalDate()
+        if (CampusToolsEngine.isWeekend(todayIst)) null
+        else {
+            val nowMin = istClock.hour * 60 + istClock.minute
+            val nextTrip = CampusToolsEngine.resolveBusTrips(toolsState.busDataset, toolsState.selectedBusStop, nowMin)
+                .first.firstOrNull()
+            if (nextTrip != null && nextTrip.minutesFromNow in 0..90) {
+                val stopShort = CampusToolsEngine.shortStopLabel(nextTrip.trip.from)
+                "Next bus · ${nextTrip.depart12h} from $stopShort (${CampusToolsEngine.formatCountdown(nextTrip.minutesFromNow)})"
+            } else {
+                null
+            }
+        }
+    }
+    val todayLunchHint = remember(toolsState.messDataset, toolsState.selectedMessCode, istClock) {
+        val todayIst = istClock.toLocalDate()
+        val nowMin = istClock.hour * 60 + istClock.minute
+        val lunch = CampusToolsEngine.resolveMealsForDate(
+            dataset = toolsState.messDataset,
+            date = todayIst,
+            today = todayIst,
+            nowMinutes = nowMin,
+            messCode = toolsState.selectedMessCode,
+        ).firstOrNull { it.meal.meal.equals("Lunch", ignoreCase = true) }
+        lunch?.meal?.items?.take(2)?.takeIf { it.isNotEmpty() }?.let { items ->
+            "${toolsState.selectedMessCode} · ${items.joinToString(", ")}"
+        }
+    }
 
     LaunchedEffect(uiState.loaded, uiState.settings.campusApiBaseUrl) {
         if (uiState.loaded) {
@@ -148,7 +197,8 @@ fun SlotOneApp(
                 tab = uiState.activeTab,
                 date = uiState.selectedDate,
                 user = uiState.cloudUser,
-                hasUpdate = uiState.availableUpdate != null && !uiState.updateBannerDismissed,
+                updateVersion = uiState.availableUpdate?.takeIf { !uiState.updateBannerDismissed }?.versionName,
+                onOpenUpdate = { updateSheetOpen = true },
                 onProfile = { profileOpen = true },
             )
 
@@ -179,6 +229,17 @@ fun SlotOneApp(
                         onOpenAcademicDayDetail = { editingCalendarDay = it },
                         onToggleTask = viewModel::toggleTaskCompleted,
                         onOpenTasksTab = { showTasks = true; viewModel.selectTab(NavTab.CALENDAR) },
+                        onMarkAllPresent = { list -> viewModel.markMultipleAttendance(list, AttendanceStatus.PRESENT) },
+                        busHint = todayBusHint,
+                        lunchHint = todayLunchHint,
+                        onOpenBusTool = {
+                            toolsViewModel.selectTool(CampusToolTab.BUS)
+                            viewModel.selectTab(NavTab.TOOLS)
+                        },
+                        onOpenMessTool = {
+                            toolsViewModel.selectTool(CampusToolTab.MESS)
+                            viewModel.selectTab(NavTab.TOOLS)
+                        },
                     )
 
                     NavTab.TIMETABLE -> TimetableScreen(
@@ -205,6 +266,8 @@ fun SlotOneApp(
                         onOpenScanFriendQr = { qrScannerOpen = true },
                         onOpenMyQr = { myQrSheetOpen = true },
                         onSelectFriend = { selectedFriend = it },
+                        onOpenGroupFree = { groupFreeSheetOpen = true },
+                        onOpenExportImage = { exportImageSheetOpen = true },
                         tasks = uiState.tasks,
                     )
 
@@ -216,6 +279,7 @@ fun SlotOneApp(
                         attendance = uiState.attendance,
                         calendarOverrides = uiState.calendarOverrides,
                         tasks = uiState.tasks,
+                        examSchedule = uiState.examSchedule,
                         respectAcademicCalendar = uiState.settings.respectAcademicCalendar,
                         onJumpToDate = { dateIso -> viewModel.jumpToDate(dateIso, switchToToday = true) },
                         onEditCalendarDay = { dateIso ->
@@ -226,6 +290,8 @@ fun SlotOneApp(
                             )
                         },
                         onSelectSession = { selectedSession = it },
+                        onSaveExam = viewModel::saveExamEntry,
+                        onDeleteExam = viewModel::deleteExamEntry,
                         onQuickAddTask = { title, dueDate ->
                             viewModel.quickAddTask(title = title, dueDate = dueDate)
                         },
@@ -256,6 +322,8 @@ fun SlotOneApp(
                         respectAcademicCalendar = uiState.settings.respectAcademicCalendar,
                         globalTarget = uiState.settings.targetAttendance,
                         onClearAttendance = viewModel::clearAttendance,
+                        onMarkAttendance = { s, status -> viewModel.markAttendance(s, status) },
+                        onMarkMultipleAttendance = viewModel::markMultipleAttendance,
                         onAddCourse = { openAddSubject(null) },
                     )
 
@@ -284,6 +352,7 @@ fun SlotOneApp(
                         onCopiedVpin = { vpin ->
                             viewModel.showToast("V-Pin Copied", "Machine code $vpin copied to clipboard.", ToastTone.SUCCESS)
                         },
+                        onToggleFavoriteDish = toolsViewModel::toggleFavoriteDish,
                     )
                 }
             }
@@ -311,8 +380,12 @@ fun SlotOneApp(
     }
 
     selectedSession?.let { session ->
+        val sharedFriends = remember(session.slotCode, uiState.friends) {
+            TimetableEngine.friendsSharingSlot(session.slotCode, uiState.friends)
+        }
         ClassActionSheet(
             session = session,
+            sharedWithFriends = sharedFriends,
             onDismiss = { selectedSession = null },
             onMarkAttendance = viewModel::markAttendance,
             onClearAttendance = viewModel::clearAttendance,
@@ -414,7 +487,34 @@ fun SlotOneApp(
                     viewModel.downloadAndInstallUpdate(activity)
                 }
             },
+            onCancelDownload = viewModel::cancelUpdateDownload,
             onDismiss = { updateSheetOpen = false },
+        )
+    }
+
+    if (groupFreeSheetOpen && uiState.friends.size >= 2) {
+        GroupFreeTogetherSheet(
+            friends = uiState.friends,
+            mySubjects = uiState.subjects,
+            myOverrides = uiState.overrides,
+            calendarOverrides = uiState.calendarOverrides,
+            respectAcademicCalendar = uiState.settings.respectAcademicCalendar,
+            initialMondayIso = TimetableEngine.getMondayOfWeek(TimetableEngine.todayIso()),
+            onDismiss = { groupFreeSheetOpen = false },
+        )
+    }
+
+    if (exportImageSheetOpen && uiState.subjects.isNotEmpty()) {
+        ExportTimetableSheet(
+            subjects = uiState.subjects,
+            semesterName = uiState.settings.semesterName,
+            onSavedToGallery = {
+                viewModel.showToast("Saved to Gallery", "Timetable PNG saved to Pictures/SlotOne.", ToastTone.SUCCESS)
+            },
+            onError = { msg ->
+                viewModel.showToast("Export Failed", msg, ToastTone.CANCEL)
+            },
+            onDismiss = { exportImageSheetOpen = false },
         )
     }
 
@@ -440,11 +540,35 @@ fun SlotOneApp(
             settings = uiState.settings,
             availableUpdate = uiState.availableUpdate,
             checkingUpdate = uiState.checkingUpdate,
+            archivedSemesters = uiState.archivedSemesters,
+            hasSubjects = uiState.subjects.isNotEmpty(),
             onCheckForUpdates = { viewModel.checkForUpdates(silent = false) },
             onOpenUpdateSheet = {
                 settingsSheetOpen = false
                 updateSheetOpen = true
             },
+            onExportIcs = {
+                appScope.launch {
+                    TimetableExporter.writeSemesterIcsFile(
+                        context = context,
+                        subjects = uiState.subjects,
+                        overrides = uiState.overrides,
+                        calendarOverrides = uiState.calendarOverrides,
+                        examSchedule = uiState.examSchedule,
+                        respectAcademicCalendar = uiState.settings.respectAcademicCalendar,
+                        semesterName = uiState.settings.semesterName,
+                    ).fold(
+                        onSuccess = { file ->
+                            TimetableExporter.shareFile(context, file, "text/calendar", "Export NITC Timetable (.ics)")
+                        },
+                        onFailure = { err ->
+                            viewModel.showToast("Export Failed", err.message ?: "Could not export .ics file.", ToastTone.CANCEL)
+                        },
+                    )
+                }
+            },
+            onArchiveSemester = viewModel::archiveAndStartNewSemester,
+            onDeleteArchive = viewModel::deleteSemesterArchive,
             onDismiss = { settingsSheetOpen = false },
             onUpdateSettings = viewModel::updateSettings,
             onClearAllData = viewModel::clearAllSubjectsAndData,

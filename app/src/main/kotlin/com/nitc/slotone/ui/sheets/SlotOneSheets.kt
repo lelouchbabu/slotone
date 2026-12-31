@@ -81,10 +81,12 @@ import com.nitc.slotone.model.AcademicCalendarOverride
 import com.nitc.slotone.model.AcademicDayInfo
 import com.nitc.slotone.model.AcademicDayKind
 import com.nitc.slotone.model.AttendanceStatus
+import com.nitc.slotone.model.FriendProfile
 import com.nitc.slotone.model.NitcSlotDefinition
 import com.nitc.slotone.model.PeriodId
 import com.nitc.slotone.model.ResolvedClassSession
 import com.nitc.slotone.model.ScheduleOverride
+import com.nitc.slotone.model.SemesterArchive
 import com.nitc.slotone.model.SessionState
 import com.nitc.slotone.model.SlotCategory
 import com.nitc.slotone.model.Subject
@@ -210,6 +212,7 @@ private fun IsoDatePickerDialog(
 @Composable
 fun ClassActionSheet(
     session: ResolvedClassSession,
+    sharedWithFriends: List<FriendProfile> = emptyList(),
     onDismiss: () -> Unit,
     onMarkAttendance: (ResolvedClassSession, AttendanceStatus, String) -> Unit,
     onClearAttendance: (String) -> Unit,
@@ -270,6 +273,29 @@ fun ClassActionSheet(
                 },
                 onClose = onDismiss,
             )
+
+            // Friends sharing this exact NITC Slot 1 slot
+            if (sharedWithFriends.isNotEmpty()) {
+                val names = sharedWithFriends.take(3).joinToString(", ") { it.name.substringBefore(" ") }
+                val extra = if (sharedWithFriends.size > 3) " +${sharedWithFriends.size - 3}" else ""
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(SlotOneColors.SafeSoft)
+                        .border(0.8.dp, SlotOneColors.SafeBorder, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "Same slot (${session.slotCode}) as $names$extra",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = SlotOneColors.Safe,
+                    )
+                }
+            }
 
             // Timetable Swap info pill
             if (session.swappedFromDay != null) {
@@ -1799,14 +1825,21 @@ fun SettingsSheet(
     settings: UserSettings,
     availableUpdate: AppReleaseInfo?,
     checkingUpdate: Boolean,
+    archivedSemesters: List<SemesterArchive> = emptyList(),
+    hasSubjects: Boolean = false,
     onCheckForUpdates: () -> Unit,
     onOpenUpdateSheet: () -> Unit,
+    onExportIcs: () -> Unit = {},
+    onArchiveSemester: (String) -> Unit = {},
+    onDeleteArchive: (String) -> Unit = {},
     onDismiss: () -> Unit,
     onUpdateSettings: ((UserSettings) -> UserSettings) -> Unit,
     onClearAllData: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var confirmClear by remember { mutableStateOf(false) }
+    var archivePromptOpen by remember { mutableStateOf(false) }
+    var nextSemesterTitle by remember { mutableStateOf("Monsoon Semester 2027–28 · NITC") }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -2023,6 +2056,151 @@ fun SettingsSheet(
                                     fontWeight = FontWeight.SemiBold,
                                     color = SlotOneColors.InkPrimary,
                                 )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Semester Archive & Calendar Export (.ics)
+            SurfaceCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                backgroundColor = cardSurface,
+                borderColor = SlotOneColors.Hairline,
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = "Semester & Export",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = SlotOneColors.InkPrimary,
+                    )
+                    if (hasSubjects) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .bounceClick(haptic = true, onClick = onExportIcs),
+                            shape = RoundedCornerShape(14.dp),
+                            color = SlotOneColors.SurfaceMuted,
+                            border = BorderStroke(0.85.dp, SlotOneColors.HairlineStrong),
+                        ) {
+                            Box(modifier = Modifier.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = "Export schedule (.ics) to Calendar",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = SlotOneColors.InkPrimary,
+                                )
+                            }
+                        }
+
+                        if (!archivePromptOpen) {
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .bounceClick(haptic = true) { archivePromptOpen = true },
+                                shape = RoundedCornerShape(14.dp),
+                                color = SlotOneColors.AccentSoft,
+                                border = BorderStroke(0.85.dp, SlotOneColors.AccentBorder),
+                            ) {
+                                Box(modifier = Modifier.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "Archive & start next semester",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = SlotOneColors.Accent,
+                                    )
+                                }
+                            }
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SlotOneTextField(
+                                    value = nextSemesterTitle,
+                                    onValueChange = { nextSemesterTitle = it.take(60) },
+                                    label = "New semester label",
+                                    placeholder = "Monsoon Semester 2027–28 · NITC",
+                                )
+                                Text(
+                                    text = "Saves your current attendance summary locally, clears courses for a fresh slate, and keeps friends & preferences.",
+                                    fontSize = 11.5.sp,
+                                    color = SlotOneColors.InkMuted,
+                                    lineHeight = 16.sp,
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Surface(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .bounceClick { archivePromptOpen = false },
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = SlotOneColors.SurfaceMuted,
+                                    ) {
+                                        Box(modifier = Modifier.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                                            Text("Cancel", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.InkSecondary)
+                                        }
+                                    }
+                                    Surface(
+                                        modifier = Modifier
+                                            .weight(1.4f)
+                                            .bounceClick(haptic = true) {
+                                                onArchiveSemester(nextSemesterTitle)
+                                                archivePromptOpen = false
+                                                onDismiss()
+                                            },
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = SlotOneColors.AccentButton,
+                                    ) {
+                                        Box(modifier = Modifier.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                                            Text("Archive & rollover", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.OnAccent)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Text(
+                            text = "Add courses to export your schedule as .ics or archive a completed semester.",
+                            fontSize = 12.sp,
+                            color = SlotOneColors.InkMuted,
+                        )
+                    }
+
+                    if (archivedSemesters.isNotEmpty()) {
+                        HorizontalDivider(thickness = 0.75.dp, color = SlotOneColors.Hairline)
+                        Text(
+                            text = "Archived semesters (${archivedSemesters.size})",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = SlotOneColors.InkSecondary,
+                        )
+                        archivedSemesters.forEach { arch ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = arch.semesterName,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = SlotOneColors.InkPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    val pct = arch.overallPercentage?.let { "${it.toString().removeSuffix(".0")}%" } ?: "—"
+                                    Text(
+                                        text = "${arch.subjects.size} courses · $pct overall (${arch.totalPresent}/${arch.totalConducted})",
+                                        fontSize = 11.5.sp,
+                                        color = SlotOneColors.InkMuted,
+                                    )
+                                }
+                                TextButton(onClick = { onDeleteArchive(arch.id) }) {
+                                    Text("Delete", fontSize = 12.sp, color = SlotOneColors.Danger)
+                                }
                             }
                         }
                     }

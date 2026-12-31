@@ -8,4 +8,7 @@
     <string name="widget_tasks_desc">Add a task or check off a deadline.</string>
     <string name="widget_attendance_label">SlotOne · Attendance</string>
     <string name="widget_attendance_desc">Compare attendance with your target and check each course.</string>
+    <string name="widget_campus_label">SlotOne · Campus</string>
+    <string name="widget_campus_desc">Next NITC bus, current mess meal, and active laundry timer.</string>
+    <string name="qs_tile_label">SlotOne</string>
 </resources>

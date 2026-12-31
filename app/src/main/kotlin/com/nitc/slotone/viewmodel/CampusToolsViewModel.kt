@@ -34,6 +34,7 @@ enum class CampusToolTab(val label: String) {
     MESS("Mess"),
     LAUNDRY("Laundry"),
     CRAVEBOX("Cravebox"),
+    CAMPUS("Campus"),
 }
 
 data class CampusToolsUiState(
@@ -43,6 +44,7 @@ data class CampusToolsUiState(
     val selectedMessCode: String = CampusToolPreferences.DEFAULT_MESS_CODE,
     val selectedCraveboxId: String = CampusToolPreferences.DEFAULT_CRAVEBOX_ID,
     val selectedLaundryLocation: String = CampusToolPreferences.DEFAULT_LAUNDRY_LOCATION,
+    val favoriteMessDishes: Set<String> = emptySet(),
     val busDataset: BusDataset = BusDataset(),
     val messDataset: MessMenuDataset = MessMenuDataset(),
     val messCaterers: Map<String, MessCaterer> = emptyMap(),
@@ -78,6 +80,7 @@ class CampusToolsViewModel(application: Application) : AndroidViewModel(applicat
             selectedMessCode = initialPrefs.messCode,
             selectedCraveboxId = initialPrefs.craveboxId,
             selectedLaundryLocation = initialPrefs.laundryLocation,
+            favoriteMessDishes = repo.loadFavoriteMessDishes(),
         ),
     )
     val state: StateFlow<CampusToolsUiState> = _state.asStateFlow()
@@ -159,6 +162,15 @@ class CampusToolsViewModel(application: Application) : AndroidViewModel(applicat
         val clean = location.trim().ifEmpty { CampusToolPreferences.DEFAULT_LAUNDRY_LOCATION }
         repo.saveLaundryLocation(clean)
         _state.update { it.copy(selectedLaundryLocation = clean) }
+    }
+
+    fun toggleFavoriteDish(rawDish: String) {
+        val key = CampusToolsEngine.normalizeDishKey(rawDish)
+        if (key.isEmpty()) return
+        val current = _state.value.favoriteMessDishes
+        val next = if (key in current) current - key else current + key
+        repo.saveFavoriteMessDishes(next)
+        _state.update { it.copy(favoriteMessDishes = next) }
     }
 
     fun updateMachinePin(id: String, pin: String) {

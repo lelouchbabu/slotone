@@ -11,13 +11,18 @@ import com.nitc.slotone.model.CalendarGridCell
 import com.nitc.slotone.model.DayKey
 import com.nitc.slotone.model.DayScheduleBundle
 import com.nitc.slotone.model.DaySummaryStats
+import com.nitc.slotone.model.ExamScheduleEntry
 import com.nitc.slotone.model.ExtraClassOverlapCheck
+import com.nitc.slotone.model.FriendProfile
+import com.nitc.slotone.model.GroupFreeDayResult
 import com.nitc.slotone.model.MatchingExtraTransition
 import com.nitc.slotone.model.OverallAttendanceStats
 import com.nitc.slotone.model.OverrideType
 import com.nitc.slotone.model.PeriodId
 import com.nitc.slotone.model.ResolvedClassSession
+import com.nitc.slotone.model.ResolvedExamItem
 import com.nitc.slotone.model.ScheduleOverride
+import com.nitc.slotone.model.SemesterAttendanceProjection
 import com.nitc.slotone.model.SessionState
 import com.nitc.slotone.model.SlotCategory
 import com.nitc.slotone.model.SlotConflict
@@ -27,6 +32,8 @@ import com.nitc.slotone.model.Subject
 import com.nitc.slotone.model.SubjectAttendanceStats
 import com.nitc.slotone.model.SubjectColorId
 import com.nitc.slotone.model.TaskPriority
+import com.nitc.slotone.model.TripBunkPlanResult
+import com.nitc.slotone.model.TripBunkSubjectImpact
 import com.nitc.slotone.model.WeekScheduleBundle
 import com.nitc.slotone.model.WeekdayKey
 import com.nitc.slotone.model.WeeklyLoadInsights
@@ -906,5 +913,337 @@ object TimetableEngine {
             canceledCount = allSessions.count { it.state == SessionState.CANCELED },
             extraCount = allSessions.count { it.state == SessionState.EXTRA },
         )
+    }
+
+    /**
+     * Counts remaining active sessions per subject from tomorrow (or start of semester if before Day 1)
+     * through the official last instructional day (April 20, 2027), honoring Friday swaps,
+     * holidays, custom calendar overrides, effective start dates, and scheduled extra/canceled classes.
+     */
+    fun computeSemesterProjections(
+        subjects: List<Subject>,
+        attendanceRecords: List<AttendanceRecord>,
+        overrides: List<ScheduleOverride>,
+        globalTarget: Int = 80,
+        calendarOverrides: List<AcademicCalendarOverride> = emptyList(),
+        respectAcademicCalendar: Boolean = true,
+        fromDateIso: String = todayIso(),
+    ): Map<String, SemesterAttendanceProjection> {
+        if (subjects.isEmpty()) return emptyMap()
+
+        val remainingBySubject = mutableMapOf<String, Int>()
+        subjects.forEach { remainingBySubject[it.id] = 0 }
+
+        val endDate = LocalDate.parse(NitcAcademicCalendar.LAST_INSTRUCTIONAL_DATE)
+        val firstInstr = LocalDate.parse(NitcAcademicCalendar.FIRST_INSTRUCTIONAL_DATE)
+        val afterFrom = LocalDate.parse(fromDateIso).plusDays(1)
+        var cursor = if (afterFrom.isBefore(firstInstr)) firstInstr else afterFrom
+
+        while (!cursor.isAfter(endDate)) {
+            val iso = cursor.toString()
+            val sessions = resolveSessionsForDate(
+                dateStr = iso,
+                subjects = subjects,
+                overrides = overrides,
+                attendanceRecords = emptyList(),
+                calendarOverrides = calendarOverrides,
+                respectAcademicCalendar = respectAcademicCalendar,
+            )
+            for (s in sessions) {
+                if (s.state != SessionState.CANCELED) {
+                    remainingBySubject[s.subject.id] = (remainingBySubject[s.subject.id] ?: 0) + 1
+                }
+            }
+            cursor = cursor.plusDays(1)
+        }
+
+        val overall = computeOverallAttendance(
+            subjects = subjects,
+            attendanceRecords = attendanceRecords,
+            overrides = overrides,
+            globalTarget = globalTarget,
+            calendarOverrides = calendarOverrides,
+            respectAcademicCalendar = respectAcademicCalendar,
+        )
+        val statsById = overall.perSubject.associateBy { it.subjectId }
+
+        return subjects.associate { subject ->
+            val stat = statsById[subject.id] ?: computeSubjectAttendance(
+                subject, attendanceRecords, overrides, globalTarget, calendarOverrides, respectAcademicCalendar,
+            )
+            val remaining = remainingBySubject[subject.id] ?: 0
+            val totalFinalConducted = stat.conducted + remaining
+            val targetRatio = stat.target.coerceIn(1, 100) / 100.0
+
+            val maxPct = if (totalFinalConducted > 0) {
+                (((stat.present + remaining).toDouble() / totalFinalConducted.toDouble()) * 1000.0).roundToInt() / 10.0
+            } else {
+                null
+            }
+
+            // Max misses allowed across the remaining classes while ending >= target
+            val minTotalPresentNeeded = ceil(targetRatio * totalFinalConducted - 1e-9).toInt()
+            val extraPresentNeeded = (minTotalPresentNeeded - stat.present).coerceAtLeast(0)
+            val isRecoverable = if (totalFinalConducted == 0) true else extraPresentNeeded <= remaining
+            val safeBunks = if (totalFinalConducted == 0) 0 else (remaining - extraPresentNeeded).coerceAtLeast(0)
+
+            subject.id to SemesterAttendanceProjection(
+                subjectId = subject.id,
+                remainingClasses = remaining,
+                maxPossiblePercentage = maxPct,
+                totalSafeBunksRemaining = safeBunks,
+                isRecoverable = isRecoverable,
+            )
+        }
+    }
+
+    /**
+     * Simulates missing every active class in [startDateIso]..[endDateIso] inclusive,
+     * computing exact per-subject attendance impact and whether each course remains recoverable
+     * by the end of the semester.
+     */
+    fun simulateDateRangeBunk(
+        startDateIso: String,
+        endDateIso: String,
+        subjects: List<Subject>,
+        attendanceRecords: List<AttendanceRecord>,
+        overrides: List<ScheduleOverride>,
+        globalTarget: Int = 80,
+        calendarOverrides: List<AcademicCalendarOverride> = emptyList(),
+        respectAcademicCalendar: Boolean = true,
+        todayIso: String = todayIso(),
+    ): TripBunkPlanResult {
+        val rawStart = LocalDate.parse(startDateIso)
+        val rawEnd = LocalDate.parse(endDateIso)
+        val start = if (rawEnd.isBefore(rawStart)) rawEnd else rawStart
+        val end = if (rawEnd.isBefore(rawStart)) rawStart else rawEnd
+
+        val missedBySubject = mutableMapOf<String, Int>()
+        var instructionalDays = 0
+        var cursor = start
+        var safetyLimit = 0
+        while (!cursor.isAfter(end) && safetyLimit < 60) {
+            safetyLimit++
+            val iso = cursor.toString()
+            val dayInfo = NitcAcademicCalendar.resolveDay(iso, calendarOverrides, respectAcademicCalendar)
+            if (dayInfo.hasRegularClasses) instructionalDays++
+
+            val sessions = resolveSessionsForDate(
+                dateStr = iso,
+                subjects = subjects,
+                overrides = overrides,
+                attendanceRecords = emptyList(),
+                calendarOverrides = calendarOverrides,
+                respectAcademicCalendar = respectAcademicCalendar,
+            )
+            for (s in sessions) {
+                if (s.state != SessionState.CANCELED) {
+                    missedBySubject[s.subject.id] = (missedBySubject[s.subject.id] ?: 0) + 1
+                }
+            }
+            cursor = cursor.plusDays(1)
+        }
+
+        val overall = computeOverallAttendance(
+            subjects = subjects,
+            attendanceRecords = attendanceRecords,
+            overrides = overrides,
+            globalTarget = globalTarget,
+            calendarOverrides = calendarOverrides,
+            respectAcademicCalendar = respectAcademicCalendar,
+        )
+        val statsById = overall.perSubject.associateBy { it.subjectId }
+        val afterTripProjections = computeSemesterProjections(
+            subjects = subjects,
+            attendanceRecords = attendanceRecords,
+            overrides = overrides,
+            globalTarget = globalTarget,
+            calendarOverrides = calendarOverrides,
+            respectAcademicCalendar = respectAcademicCalendar,
+            fromDateIso = if (end.toString() > todayIso) end.toString() else todayIso,
+        )
+
+        val impacts = subjects.mapNotNull { subject ->
+            val missed = missedBySubject[subject.id] ?: 0
+            if (missed <= 0) return@mapNotNull null
+            val current = statsById[subject.id] ?: return@mapNotNull null
+            val sim = simulateAttendanceWhatIf(current, attendNext = 0, missNext = missed)
+            val remainingAfterTrip = afterTripProjections[subject.id]?.remainingClasses ?: 0
+            val finalTotal = sim.simulatedConducted + remainingAfterTrip
+            val targetRatio = current.target.coerceIn(1, 100) / 100.0
+            val minNeeded = ceil(targetRatio * finalTotal - 1e-9).toInt()
+            val recoverable = (sim.simulatedPresent + remainingAfterTrip) >= minNeeded
+
+            TripBunkSubjectImpact(
+                subject = subject,
+                current = current,
+                missedInRange = missed,
+                projectedPercentage = sim.simulatedPercentage,
+                projectedHealth = sim.health,
+                deltaPercentage = sim.deltaPercentage,
+                canMissAfterTrip = sim.canMiss,
+                mustAttendAfterTrip = sim.mustAttend,
+                isRecoverableAfterTrip = recoverable,
+            )
+        }.sortedWith(
+            compareBy<TripBunkSubjectImpact>(
+                { if (it.projectedHealth == AttendanceHealth.SHORTAGE) 0 else if (it.projectedHealth == AttendanceHealth.BORDERLINE) 1 else 2 },
+                { it.projectedPercentage ?: 100.0 },
+            ),
+        )
+
+        val newlyInShortage = impacts.count {
+            it.projectedHealth == AttendanceHealth.SHORTAGE && it.current.health != AttendanceHealth.SHORTAGE
+        }
+
+        return TripBunkPlanResult(
+            startDate = start.toString(),
+            endDate = end.toString(),
+            instructionalDaysInRange = instructionalDays,
+            totalClassesMissed = impacts.sumOf { it.missedInRange },
+            impactedSubjects = impacts,
+            newlyInShortageCount = newlyInShortage,
+        )
+    }
+
+    /**
+     * Finds past active classes (within [lookbackDays] up to today, after end time for today)
+     * that have no attendance record yet. Returned most-recent first.
+     */
+    fun findUnmarkedPastSessions(
+        subjects: List<Subject>,
+        attendanceRecords: List<AttendanceRecord>,
+        overrides: List<ScheduleOverride>,
+        calendarOverrides: List<AcademicCalendarOverride> = emptyList(),
+        respectAcademicCalendar: Boolean = true,
+        todayIso: String = todayIso(),
+        nowMinutes: Int = java.time.LocalTime.now().let { it.hour * 60 + it.minute },
+        lookbackDays: Int = 21,
+    ): List<ResolvedClassSession> {
+        if (subjects.isEmpty()) return emptyList()
+        val today = LocalDate.parse(todayIso)
+        val semStart = LocalDate.parse(NitcAcademicCalendar.FIRST_INSTRUCTIONAL_DATE)
+        val earliest = maxOf(semStart, today.minusDays(lookbackDays.toLong()))
+
+        val unmarked = mutableListOf<ResolvedClassSession>()
+        var cursor = today
+        while (!cursor.isBefore(earliest)) {
+            val iso = cursor.toString()
+            val sessions = resolveSessionsForDate(
+                dateStr = iso,
+                subjects = subjects,
+                overrides = overrides,
+                attendanceRecords = attendanceRecords,
+                calendarOverrides = calendarOverrides,
+                respectAcademicCalendar = respectAcademicCalendar,
+            )
+            for (s in sessions.asReversed()) {
+                if (s.state == SessionState.CANCELED) continue
+                if (s.attendance != null) continue
+                if (iso == todayIso) {
+                    val endMin = NitcSlots.getCoveredPeriods(s.periodId, s.spanPeriods).last().endMinutes
+                    if (endMin > nowMinutes) continue
+                }
+                unmarked += s
+            }
+            cursor = cursor.minusDays(1)
+        }
+        return unmarked
+    }
+
+    /**
+     * Matches slot-based exam schedule entries against the student's enrolled subjects.
+     */
+    fun resolveExamsForSubjects(
+        examSchedule: List<ExamScheduleEntry>,
+        subjects: List<Subject>,
+    ): List<ResolvedExamItem> {
+        if (examSchedule.isEmpty()) return emptyList()
+        return examSchedule
+            .sortedWith(compareBy<ExamScheduleEntry>({ it.date }, { it.session.ordinal }, { it.slotCode }))
+            .map { entry ->
+                val normalized = entry.slotCode.trim().uppercase()
+                val match = subjects.firstOrNull { sub ->
+                    sub.slots.any { s ->
+                        val up = s.trim().uppercase()
+                        up == normalized || up.removeSuffix("+") == normalized.removeSuffix("+")
+                    }
+                }
+                ResolvedExamItem(entry = entry, subject = match)
+            }
+    }
+
+    /**
+     * Returns friends who share the given NITC Slot 1 code.
+     */
+    fun friendsSharingSlot(slotCode: String, friends: List<FriendProfile>): List<FriendProfile> {
+        val needle = slotCode.trim().uppercase()
+        if (needle.isEmpty() || friends.isEmpty()) return emptyList()
+        return friends.filter { friend ->
+            val allSlots = friend.schedule?.courses?.flatMap { it.slots }
+                ?: friend.courses.flatMap { it.slots }
+            allSlots.any { it.trim().uppercase() == needle }
+        }
+    }
+
+    /**
+     * Computes common free periods across a group (you + selected friends) for the week starting [mondayIso].
+     */
+    fun computeGroupFreeTogether(
+        mondayIso: String,
+        mySubjects: List<Subject>,
+        myOverrides: List<ScheduleOverride>,
+        calendarOverrides: List<AcademicCalendarOverride>,
+        respectAcademicCalendar: Boolean,
+        selectedFriends: List<FriendProfile>,
+    ): List<GroupFreeDayResult> {
+        val myWeek = resolveWeekSessions(
+            mondayIso = mondayIso,
+            subjects = mySubjects,
+            overrides = myOverrides,
+            attendanceRecords = emptyList(),
+            calendarOverrides = calendarOverrides,
+            respectAcademicCalendar = respectAcademicCalendar,
+        )
+        val friendWeeks = selectedFriends.map { friend ->
+            val fSubjects = com.nitc.slotone.data.FriendQrCodec.toSubjects(friend)
+            val fOverrides = friend.schedule?.overrides().orEmpty()
+            val fCal = friend.schedule?.calendar().orEmpty()
+            val fRespect = friend.schedule?.respectCalendar ?: true
+            resolveWeekSessions(
+                mondayIso = mondayIso,
+                subjects = fSubjects,
+                overrides = fOverrides,
+                attendanceRecords = emptyList(),
+                calendarOverrides = fCal,
+                respectAcademicCalendar = fRespect,
+            ).days.associateBy { it.date }
+        }
+
+        return myWeek.days.map { myDay ->
+            val busy = mutableSetOf<PeriodId>()
+            myDay.sessions.filter { it.state != SessionState.CANCELED }.forEach { s ->
+                busy.addAll(NitcSlots.getCoveredPeriods(s.periodId, s.spanPeriods))
+            }
+            friendWeeks.forEach { fMap ->
+                fMap[myDay.date]?.sessions
+                    ?.filter { it.state != SessionState.CANCELED }
+                    ?.forEach { s ->
+                        busy.addAll(NitcSlots.getCoveredPeriods(s.periodId, s.spanPeriods))
+                    }
+            }
+            val freePeriods = if (!myDay.academicDay.hasRegularClasses) {
+                emptyList()
+            } else {
+                NitcSlots.ALL_PERIODS.filter { it !in busy }
+            }
+            GroupFreeDayResult(
+                date = myDay.date,
+                day = myDay.day,
+                academicDay = myDay.academicDay,
+                freePeriods = freePeriods,
+                hasCommonLunch = myDay.academicDay.hasRegularClasses,
+            )
+        }
     }
 }

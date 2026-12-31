@@ -268,4 +268,143 @@ object CampusToolsEngine {
         val secs = safe % 60L
         return "${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}"
     }
+
+    // -----------------------------------------------------------------------
+    // Mess Dish Favorites & Offline NITC Campus Essentials
+    // -----------------------------------------------------------------------
+
+    fun normalizeDishKey(dish: String): String =
+        dish.trim().lowercase(Locale.ENGLISH).replace(Regex("\\s+"), " ")
+
+    fun isFavoriteDish(dish: String, favorites: Set<String>): Boolean {
+        if (favorites.isEmpty()) return false
+        val norm = normalizeDishKey(dish)
+        return norm in favorites || favorites.any { fav -> fav.length >= 3 && norm.contains(fav) }
+    }
+
+    fun findUpcomingFavoriteMatches(
+        dataset: MessMenuDataset,
+        favorites: Set<String>,
+        messCode: String,
+        today: LocalDate,
+    ): List<Pair<LocalDate, MessDishMatch>> {
+        if (favorites.isEmpty()) return emptyList()
+        val pureVeg = isPureVegMess(dataset, messCode)
+        val rotation = dataset.messRotations.entries
+            .firstOrNull { it.key.equals(messCode.trim(), ignoreCase = true) }
+            ?.value
+
+        val results = mutableListOf<Pair<LocalDate, MessDishMatch>>()
+        for (offset in 0L..6L) {
+            val date = today.plusDays(offset)
+            val isoWeekday = date.dayOfWeek.value
+            val dayName = date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
+            val meals = if (pureVeg && dataset.pureVegCycle.isNotEmpty()) {
+                dataset.pureVegCycle[isoWeekday.toString()].orEmpty()
+            } else {
+                val mappedCycle = rotation?.get(isoWeekday.toString())?.coerceIn(1, 7) ?: isoWeekday
+                dataset.cycle[mappedCycle.toString()].orEmpty()
+            }
+            for (meal in meals) {
+                val hits = meal.items.filter { isFavoriteDish(it, favorites) }
+                if (hits.isNotEmpty()) {
+                    results += date to MessDishMatch(
+                        cycleDay = isoWeekday,
+                        weekdayName = dayName,
+                        mealName = meal.meal,
+                        timeWindow = meal.timeWindow,
+                        matchedItems = hits,
+                    )
+                }
+            }
+        }
+        return results
+    }
+
+    data class CampusFacility(
+        val name: String,
+        val location: String,
+        val hoursLabel: String,
+        val openWindowsWeekday: List<IntRange>,
+        val openWindowsWeekend: List<IntRange> = openWindowsWeekday,
+    ) {
+        fun isOpenNow(date: LocalDate, nowMinutes: Int): Boolean {
+            val windows = if (isWeekend(date)) openWindowsWeekend else openWindowsWeekday
+            return windows.any { nowMinutes in it }
+        }
+    }
+
+    data class CampusContact(
+        val name: String,
+        val detail: String,
+        val phone: String,
+    )
+
+    val NITC_FACILITIES: List<CampusFacility> = listOf(
+        CampusFacility(
+            name = "Central Library (Nalanda)",
+            location = "Academic Complex",
+            hoursLabel = "Mon–Sat 08:00 – 00:00 · Sun 09:00 – 21:00",
+            openWindowsWeekday = listOf((8 * 60)..(23 * 60 + 59)),
+            openWindowsWeekend = listOf((9 * 60)..(21 * 60)),
+        ),
+        CampusFacility(
+            name = "NITC Health Centre",
+            location = "Near Main Gate",
+            hoursLabel = "Open 24 × 7 (OPD 09:00 – 17:00)",
+            openWindowsWeekday = listOf(0..(23 * 60 + 59)),
+        ),
+        CampusFacility(
+            name = "Main Canteen",
+            location = "Central Campus",
+            hoursLabel = "07:30 – 21:30 daily",
+            openWindowsWeekday = listOf((7 * 60 + 30)..(21 * 60 + 30)),
+        ),
+        CampusFacility(
+            name = "Mini Canteen & Bakery",
+            location = "Hostel Zone",
+            hoursLabel = "08:00 – 22:00 daily",
+            openWindowsWeekday = listOf((8 * 60)..(22 * 60)),
+        ),
+        CampusFacility(
+            name = "Rajpath / Nescafé",
+            location = "Academic Walkway",
+            hoursLabel = "09:00 – 23:00 daily",
+            openWindowsWeekday = listOf((9 * 60)..(23 * 60)),
+        ),
+        CampusFacility(
+            name = "Amul Parlour",
+            location = "Near Auditorium",
+            hoursLabel = "10:00 – 22:00 daily",
+            openWindowsWeekday = listOf((10 * 60)..(22 * 60)),
+        ),
+        CampusFacility(
+            name = "Sports Complex & Gym",
+            location = "West Campus",
+            hoursLabel = "06:00 – 09:00 · 16:00 – 20:30",
+            openWindowsWeekday = listOf((6 * 60)..(9 * 60), (16 * 60)..(20 * 60 + 30)),
+        ),
+        CampusFacility(
+            name = "Academic Section",
+            location = "Admin Block",
+            hoursLabel = "Mon–Fri 09:00 – 17:00",
+            openWindowsWeekday = listOf((9 * 60)..(17 * 60)),
+            openWindowsWeekend = emptyList(),
+        ),
+        CampusFacility(
+            name = "SBI Branch & Post Office",
+            location = "Near Main Gate",
+            hoursLabel = "Mon–Fri 10:00 – 16:00",
+            openWindowsWeekday = listOf((10 * 60)..(16 * 60)),
+            openWindowsWeekend = emptyList(),
+        ),
+    )
+
+    val NITC_CONTACTS: List<CampusContact> = listOf(
+        CampusContact("Health Centre / Ambulance", "24×7 campus medical emergency", "04952286652"),
+        CampusContact("Campus Security & Main Gate", "24×7 security control room", "04952286118"),
+        CampusContact("Chief Warden / Hostel Office", "Hostel administration & mess", "04952286192"),
+        CampusContact("Academic Section", "Registration, grades & certificates", "04952286119"),
+        CampusContact("National Ambulance", "Emergency medical helpline", "108"),
+    )
 }

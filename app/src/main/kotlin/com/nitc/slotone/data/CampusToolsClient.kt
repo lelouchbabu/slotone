@@ -144,6 +144,13 @@ class CampusToolsRepository(private val appContext: Context) {
         prefs.edit().putString(KEY_PREF_LAUNDRY_LOC, location).apply()
     }
 
+    fun loadFavoriteMessDishes(): Set<String> =
+        prefs.getStringSet(KEY_FAVORITE_DISHES, emptySet())?.toSet().orEmpty()
+
+    fun saveFavoriteMessDishes(dishes: Set<String>) {
+        prefs.edit().putStringSet(KEY_FAVORITE_DISHES, dishes).apply()
+    }
+
     fun migratePreferencesIfUnset(
         busStop: String,
         messCode: String,
@@ -420,6 +427,7 @@ class CampusToolsRepository(private val appContext: Context) {
         private const val KEY_PREF_MESS_CODE = "pref_mess_code_v1"
         private const val KEY_PREF_CRAVEBOX_ID = "pref_cravebox_id_v1"
         private const val KEY_PREF_LAUNDRY_LOC = "pref_laundry_location_v1"
+        private const val KEY_FAVORITE_DISHES = "favorite_mess_dishes_v1"
         private const val KEY_CRAVEBOX_ID_TOKEN = "cravebox_id_token"
         private const val KEY_CRAVEBOX_APPCHECK_TOKEN = "cravebox_appcheck_token"
         private const val KEY_CRAVEBOX_TOKENS_SAVED_AT = "cravebox_tokens_saved_at"

@@ -77,7 +77,9 @@ import com.nitc.slotone.model.AcademicCalendarOverride
 import com.nitc.slotone.model.AttendanceHealth
 import com.nitc.slotone.model.AttendanceRecord
 import com.nitc.slotone.model.AttendanceStatus
+import com.nitc.slotone.model.ResolvedClassSession
 import com.nitc.slotone.model.ScheduleOverride
+import com.nitc.slotone.model.SemesterAttendanceProjection
 import com.nitc.slotone.model.Subject
 import com.nitc.slotone.model.SubjectAttendanceStats
 import com.nitc.slotone.ui.components.AnimatedCounterText
@@ -86,6 +88,8 @@ import com.nitc.slotone.ui.components.SectionTabs
 import com.nitc.slotone.ui.components.StatusPill
 import com.nitc.slotone.ui.components.SurfaceCard
 import com.nitc.slotone.ui.components.bounceClick
+import com.nitc.slotone.ui.sheets.TripBunkPlannerSheet
+import com.nitc.slotone.ui.sheets.UnmarkedClassesSheet
 import com.nitc.slotone.ui.theme.SlotOneColors
 import com.nitc.slotone.ui.theme.palette
 import kotlin.math.PI
@@ -120,11 +124,15 @@ fun AttendanceScreen(
     respectAcademicCalendar: Boolean,
     globalTarget: Int,
     onClearAttendance: (String) -> Unit,
+    onMarkAttendance: (ResolvedClassSession, AttendanceStatus) -> Unit,
+    onMarkMultipleAttendance: (List<ResolvedClassSession>, AttendanceStatus) -> Unit,
     onAddCourse: () -> Unit,
 ) {
     var subjectFilter by remember { mutableStateOf(SubjectFilter.ALL) }
     var expandedSubjectId by remember { mutableStateOf<String?>(null) }
     var simulatorBySubject by remember { mutableStateOf<Map<String, SimulatorCounts>>(emptyMap()) }
+    var tripPlannerOpen by remember { mutableStateOf(false) }
+    var unmarkedSheetOpen by remember { mutableStateOf(false) }
 
     var statusFilter by remember { mutableStateOf(LogFilter.ALL) }
     var selectedSubjectId by remember { mutableStateOf("all") }
@@ -144,6 +152,27 @@ fun AttendanceScreen(
             attendanceRecords = attendance,
             overrides = overrides,
             globalTarget = globalTarget,
+            calendarOverrides = calendarOverrides,
+            respectAcademicCalendar = respectAcademicCalendar,
+        )
+    }
+
+    val projections = remember(subjects, attendance, overrides, globalTarget, calendarOverrides, respectAcademicCalendar) {
+        TimetableEngine.computeSemesterProjections(
+            subjects = subjects,
+            attendanceRecords = attendance,
+            overrides = overrides,
+            globalTarget = globalTarget,
+            calendarOverrides = calendarOverrides,
+            respectAcademicCalendar = respectAcademicCalendar,
+        )
+    }
+
+    val unmarkedPast = remember(subjects, attendance, overrides, calendarOverrides, respectAcademicCalendar) {
+        TimetableEngine.findUnmarkedPastSessions(
+            subjects = subjects,
+            attendanceRecords = attendance,
+            overrides = overrides,
             calendarOverrides = calendarOverrides,
             respectAcademicCalendar = respectAcademicCalendar,
         )
@@ -229,7 +258,45 @@ fun AttendanceScreen(
                     drawLine(colors.InkPrimary, Offset(x, -4.dp.toPx()), Offset(x, size.height + 5.dp.toPx()),
                         2.dp.toPx(), StrokeCap.Round)
                 }
-                Text("Target $globalTarget%", Modifier.align(Alignment.End), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Surface(
+                            modifier = Modifier.bounceClick(haptic = true) { tripPlannerOpen = true },
+                            shape = CircleShape,
+                            color = SlotOneColors.SurfaceMuted,
+                            border = BorderStroke(0.8.dp, SlotOneColors.HairlineStrong),
+                        ) {
+                            Text(
+                                text = "Plan a trip",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = SlotOneColors.InkPrimary,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            )
+                        }
+                        if (unmarkedPast.isNotEmpty()) {
+                            Surface(
+                                modifier = Modifier.bounceClick(haptic = true) { unmarkedSheetOpen = true },
+                                shape = CircleShape,
+                                color = SlotOneColors.WarningSoft,
+                                border = BorderStroke(0.8.dp, SlotOneColors.WarningBorder),
+                            ) {
+                                Text(
+                                    text = "${unmarkedPast.size} unmarked",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = SlotOneColors.Warning,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                )
+                            }
+                        }
+                    }
+                    Text("Target $globalTarget%", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                }
             }
         }
         if (overall.perSubject.isEmpty()) {
@@ -276,6 +343,7 @@ fun AttendanceScreen(
                     SubjectAttendanceCard(
                         subject = subject,
                         stat = stat,
+                        projection = projections[stat.subjectId],
                         expanded = isExpanded,
                         attendNext = simCounts.attendNext,
                         missNext = simCounts.missNext,
@@ -515,6 +583,27 @@ fun AttendanceScreen(
             }
         }
     }
+
+    if (tripPlannerOpen) {
+        TripBunkPlannerSheet(
+            subjects = subjects,
+            attendance = attendance,
+            overrides = overrides,
+            calendarOverrides = calendarOverrides,
+            respectAcademicCalendar = respectAcademicCalendar,
+            globalTarget = globalTarget,
+            onDismiss = { tripPlannerOpen = false },
+        )
+    }
+
+    if (unmarkedSheetOpen) {
+        UnmarkedClassesSheet(
+            sessions = unmarkedPast,
+            onMarkSingle = onMarkAttendance,
+            onMarkAllPresent = { list -> onMarkMultipleAttendance(list, AttendanceStatus.PRESENT) },
+            onDismiss = { unmarkedSheetOpen = false },
+        )
+    }
 }
 
 /**
@@ -642,6 +731,7 @@ private fun OpenArcAttendanceGauge(
 private fun SubjectAttendanceCard(
     subject: Subject,
     stat: SubjectAttendanceStats,
+    projection: SemesterAttendanceProjection?,
     expanded: Boolean,
     attendNext: Int,
     missNext: Int,
@@ -664,10 +754,25 @@ private fun SubjectAttendanceCard(
                 Text(stat.percentage?.let { "${it.toString().removeSuffix(".0")}%" } ?: "—", fontSize = 19.sp, fontWeight = FontWeight.Bold)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).padding(start = 18.dp)) {
+                Column(Modifier.weight(1f).padding(start = 18.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(margin, fontSize = 14.sp, color = healthColor(stat.health), fontWeight = FontWeight.Medium)
                     Text("${stat.present}/${stat.conducted} attended  ·  Target ${stat.target}%",
                         fontSize = 13.sp, color = SlotOneColors.InkMuted)
+                    if (projection != null && projection.remainingClasses > 0) {
+                        val projText = when {
+                            !projection.isRecoverable ->
+                                "${projection.remainingClasses} left · max ${projection.maxPossiblePercentage?.toString()?.removeSuffix(".0") ?: "—"}% (shortage)"
+                            stat.conducted == 0 ->
+                                "${projection.remainingClasses} classes left this sem · ${projection.totalSafeBunksRemaining} total bunks"
+                            else ->
+                                "${projection.remainingClasses} left · max ${projection.maxPossiblePercentage?.toString()?.removeSuffix(".0") ?: "—"}% · ${projection.totalSafeBunksRemaining} sem bunks"
+                        }
+                        Text(
+                            text = projText,
+                            fontSize = 12.sp,
+                            color = if (!projection.isRecoverable) SlotOneColors.Danger else SlotOneColors.InkSubtle,
+                        )
+                    }
                 }
                 Text(if (expanded) "Close" else if (attendNext + missNext > 0) "Simulating" else "What if?",
                     color = SlotOneColors.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)

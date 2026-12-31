@@ -126,6 +126,11 @@ fun TodayScreen(
     onOpenAcademicDayDetail: (AcademicDayInfo) -> Unit,
     onToggleTask: (String) -> Unit,
     onOpenTasksTab: () -> Unit,
+    onMarkAllPresent: (List<ResolvedClassSession>) -> Unit = {},
+    busHint: String? = null,
+    lunchHint: String? = null,
+    onOpenBusTool: () -> Unit = {},
+    onOpenMessTool: () -> Unit = {},
 ) {
     val clock = currentMinute()
     val todayIso = clock.toLocalDate().toString()
@@ -438,6 +443,37 @@ fun TodayScreen(
                             }
                         }
                         else -> {
+                            if (pageIso == todayIso && !busHint.isNullOrBlank() && ongoingSession == null && nextUpSession != null) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(SlotOneColors.AccentSoft)
+                                        .clickable(onClick = onOpenBusTool)
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = busHint,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = SlotOneColors.Accent,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Icon(
+                                        Icons.Rounded.ChevronRight,
+                                        contentDescription = "Open Bus",
+                                        tint = SlotOneColors.Accent,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                            val unmarkedActive = remember(pageSessions) {
+                                pageSessions.filter { it.state != SessionState.CANCELED && it.attendance == null }
+                            }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 val count = pageSummary.activeClasses
                                 val duration = formatDurationCompact(pageSummary.totalClassMinutes)
@@ -445,9 +481,14 @@ fun TodayScreen(
                                 Text(if (pageIso == todayIso && allTodayClassesDone) "Day complete"
                                     else listOfNotNull(classes, duration).joinToString("  ·  "),
                                     Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                if (unmarkedActive.size >= 2 && pageIso <= todayIso) {
+                                    TextButton(onClick = { onMarkAllPresent(unmarkedActive) }) {
+                                        Text("Mark all")
+                                    }
+                                }
                                 TextButton(onClick = { onOpenExtraClass(pageIso) }) {
                                     Icon(Icons.Rounded.Add, null, Modifier.size(17.dp))
-                                    Text("Extra class")
+                                    Text("Extra")
                                 }
                             }
                             // Start with the current class. Keep earlier entries reachable for late marking.
@@ -461,13 +502,39 @@ fun TodayScreen(
                                 if (earlier) Text("Earlier today", Modifier.padding(top = 9.dp), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                                 val prev = if (earlier) null else ordered.getOrNull(index - 1)
                                 if (prev != null && !(split > 0 && index > ordered.size - split)) {
+                                    val isLunchGap = !prev.periodId.isAfternoon && session.periodId.isAfternoon
                                     val gap = when {
-                                        !prev.periodId.isAfternoon && session.periodId.isAfternoon -> "Lunch"
+                                        isLunchGap -> if (pageIso == todayIso && !lunchHint.isNullOrBlank()) "Lunch  ·  $lunchHint" else "Lunch"
                                         prev.state == SessionState.CANCELED || session.state == SessionState.CANCELED -> null
                                         else -> computeFreeGapLabel(prev, session)
                                     }
-                                    if (gap != null) Text(gap, Modifier.padding(start = 63.dp),
-                                        color = SlotOneColors.InkMuted, fontSize = 13.sp)
+                                    if (gap != null) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .then(if (isLunchGap && pageIso == todayIso && !lunchHint.isNullOrBlank()) Modifier.clickable(onClick = onOpenMessTool) else Modifier)
+                                                .padding(start = 63.dp, top = 2.dp, bottom = 2.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                text = gap,
+                                                color = if (isLunchGap && pageIso == todayIso && !lunchHint.isNullOrBlank()) SlotOneColors.Warning else SlotOneColors.InkMuted,
+                                                fontSize = 13.sp,
+                                                fontWeight = if (isLunchGap && pageIso == todayIso && !lunchHint.isNullOrBlank()) FontWeight.Medium else FontWeight.Normal,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false),
+                                            )
+                                            if (isLunchGap && pageIso == todayIso && !lunchHint.isNullOrBlank()) {
+                                                Icon(
+                                                    Icons.Rounded.ChevronRight,
+                                                    contentDescription = "Open Mess menu",
+                                                    tint = SlotOneColors.Warning,
+                                                    modifier = Modifier.size(15.dp),
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                                 ScheduleRow(
                                     session = session,

@@ -45,7 +45,10 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.LocalMall
+import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -139,6 +142,7 @@ fun ToolsScreen(
     onWatchStock: suspend (CraveboxMachine, Boolean) -> Unit,
     onUpdateMachinePin: (String, String) -> Unit,
     onCopiedVpin: (String) -> Unit,
+    onToggleFavoriteDish: (String) -> Unit = {},
 ) {
     val localTime = currentMinute()
     val clock = remember(localTime) {
@@ -168,6 +172,7 @@ fun ToolsScreen(
                 today = today,
                 nowMinutes = nowMinutes,
                 onOpenMessPicker = onOpenMessPicker,
+                onToggleFavoriteDish = onToggleFavoriteDish,
             )
 
             CampusToolTab.LAUNDRY -> LaundryToolsContent(
@@ -187,6 +192,11 @@ fun ToolsScreen(
                 onWatchStock = onWatchStock,
                 onUpdateMachinePin = onUpdateMachinePin,
                 onCopiedVpin = onCopiedVpin,
+            )
+
+            CampusToolTab.CAMPUS -> CampusEssentialsContent(
+                today = today,
+                nowMinutes = nowMinutes,
             )
         }
     }
@@ -414,6 +424,7 @@ private fun MessToolsContent(
     today: LocalDate,
     nowMinutes: Int,
     onOpenMessPicker: () -> Unit,
+    onToggleFavoriteDish: (String) -> Unit,
 ) {
     var selectedDate by remember(today) { mutableStateOf(today) }
     var searchOpen by remember(selectedMessCode) { mutableStateOf(false) }
@@ -421,6 +432,14 @@ private fun MessToolsContent(
     var vegOnly by remember(selectedMessCode) { mutableStateOf(false) }
 
     val weekDays = remember(today) { (0L..6L).map { today.plusDays(it) } }
+    val favoriteMatches = remember(state.messDataset, state.favoriteMessDishes, selectedMessCode, today) {
+        CampusToolsEngine.findUpcomingFavoriteMatches(
+            dataset = state.messDataset,
+            favorites = state.favoriteMessDishes,
+            messCode = selectedMessCode,
+            today = today,
+        )
+    }
     val isPureVeg = remember(state.messDataset, selectedMessCode) {
         CampusToolsEngine.isPureVegMess(state.messDataset, selectedMessCode)
     }
@@ -521,6 +540,40 @@ private fun MessToolsContent(
                     }
                 }
             }
+            if (favoriteMatches.isNotEmpty()) item {
+                Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Note("Starred this week")
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(favoriteMatches.take(6)) { (date, match) ->
+                            val dayText = when (date) {
+                                today -> "Today"
+                                today.plusDays(1) -> "Tomorrow"
+                                else -> match.weekdayName
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(c.WarningSoft)
+                                    .border(0.8.dp, c.WarningBorder, RoundedCornerShape(12.dp))
+                                    .clickable { selectedDate = date }
+                                    .padding(horizontal = 11.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(Icons.Rounded.Star, null, tint = c.Warning, modifier = Modifier.size(13.dp))
+                                Text(
+                                    text = "${match.matchedItems.first()} · $dayText ${match.mealName}",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = c.InkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             if (tomorrowBreakfast != null) item {
                 val peekShape = RoundedCornerShape(18.dp)
                 Row(Modifier.fillMaxWidth().clip(peekShape).background(c.WarningSoft)
@@ -535,9 +588,11 @@ private fun MessToolsContent(
                 }
             }
             if (meals.isEmpty()) item { Note(if (state.assetsLoaded) "No menu for this day." else "Loading menu…") }
-            if (featured != null) item { MenuCourse(featured, true, isPureVeg, vegOnly) }
+            if (featured != null) item {
+                MenuCourse(featured, true, isPureVeg, vegOnly, state.favoriteMessDishes, onToggleFavoriteDish)
+            }
             items(meals.filterNot { it == featured }) { meal ->
-                MenuCourse(meal, false, isPureVeg, vegOnly)
+                MenuCourse(meal, false, isPureVeg, vegOnly, state.favoriteMessDishes, onToggleFavoriteDish)
                 Rule()
             }
             if (state.messAlternatives.isNotEmpty()) {
@@ -549,7 +604,14 @@ private fun MessToolsContent(
 }
 
 @Composable
-private fun MenuCourse(resolved: ResolvedMessMeal, featured: Boolean, pureVeg: Boolean, vegFocus: Boolean) {
+private fun MenuCourse(
+    resolved: ResolvedMessMeal,
+    featured: Boolean,
+    pureVeg: Boolean,
+    vegFocus: Boolean,
+    favorites: Set<String>,
+    onToggleFavorite: (String) -> Unit,
+) {
     val c = SlotOneColors
     val meal = resolved.meal
     var expanded by remember(meal) { mutableStateOf(false) }
@@ -584,11 +646,39 @@ private fun MenuCourse(resolved: ResolvedMessMeal, featured: Boolean, pureVeg: B
         meal.items.forEach { dish ->
             val nonVeg = !pureVeg && CampusToolsEngine.isNonVegDish(dish)
             val muted = vegFocus && nonVeg && !dish.contains("/")
-            Row(Modifier.padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.padding(top = 5.dp)) { VegMark(nonVeg) }
-                Text(dish, color = if (muted) c.InkMuted else foreground,
-                    fontSize = 15.sp, lineHeight = 21.sp,
-                    fontWeight = if (vegFocus && !muted) FontWeight.Bold else FontWeight.Medium)
+            val starred = CampusToolsEngine.isFavoriteDish(dish, favorites)
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                VegMark(nonVeg)
+                Text(
+                    dish,
+                    modifier = Modifier.weight(1f),
+                    color = when {
+                        starred -> c.Warning
+                        muted -> c.InkMuted
+                        else -> foreground
+                    },
+                    fontSize = 15.sp,
+                    lineHeight = 21.sp,
+                    fontWeight = if (starred || (vegFocus && !muted)) FontWeight.Bold else FontWeight.Medium,
+                )
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable { onToggleFavorite(dish) }
+                        .padding(4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = if (starred) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                        contentDescription = if (starred) "Unstar $dish" else "Star $dish",
+                        tint = if (starred) c.Warning else c.InkSubtle.copy(alpha = 0.55f),
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
             }
         }
         if (meal.extras.isNotEmpty()) {
@@ -898,6 +988,7 @@ private fun CraveboxToolsContent(
     onWatchStock: suspend (CraveboxMachine, Boolean) -> Unit,
     onUpdateMachinePin: (String, String) -> Unit,
     onCopiedVpin: (String) -> Unit,
+    onToggleFavoriteDish: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
@@ -1128,6 +1219,97 @@ private fun openMachine(context: Context, machine: CraveboxMachine) {
             tab.launchUrl(context, uri)
         } catch (_: android.content.ActivityNotFoundException) {
             Toast.makeText(context, "Install Chrome to open Vendekin.", Toast.LENGTH_LONG).show()
+        }
+    }
+}
+
+@Composable
+private fun CampusEssentialsContent(
+    today: LocalDate,
+    nowMinutes: Int,
+) {
+    val context = LocalContext.current
+    val c = SlotOneColors
+    val facilities = remember { CampusToolsEngine.NITC_FACILITIES }
+    val contacts = remember { CampusToolsEngine.NITC_CONTACTS }
+    val openCount = remember(today, nowMinutes) { facilities.count { it.isOpenNow(today, nowMinutes) } }
+
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = toolPadding) {
+        item {
+            Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Note("Offline NITC directory")
+                Text(
+                    text = "Campus essentials",
+                    fontSize = 23.sp,
+                    lineHeight = 28.sp,
+                    letterSpacing = (-0.6).sp,
+                    fontWeight = FontWeight.Bold,
+                    color = c.InkPrimary,
+                )
+                Note("$openCount of ${facilities.size} places open now")
+            }
+            Heading("Timings")
+        }
+        items(facilities) { place ->
+            val open = place.isOpenNow(today, nowMinutes)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(place.name, fontWeight = FontWeight.SemiBold, fontSize = 15.5.sp, color = c.InkPrimary)
+                    Note("${place.location} · ${place.hoursLabel}")
+                }
+                Text(
+                    text = if (open) "Open" else "Closed",
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (open) c.Safe else c.InkMuted,
+                )
+            }
+            Rule()
+        }
+        item {
+            Heading("Emergency & contacts")
+        }
+        items(contacts) { contact ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        val dial = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${contact.phone}"))
+                        runCatching { context.startActivity(dial) }
+                    }
+                    .padding(vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(contact.name, fontWeight = FontWeight.SemiBold, fontSize = 15.5.sp, color = c.InkPrimary)
+                    Note(contact.detail)
+                }
+                Row(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(c.AccentSoft)
+                        .padding(horizontal = 11.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Icon(Icons.Rounded.Phone, null, tint = c.Accent, modifier = Modifier.size(14.dp))
+                    Text(
+                        text = contact.phone,
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        color = c.Accent,
+                    )
+                }
+            }
+            Rule()
         }
     }
 }

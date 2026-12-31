@@ -12,6 +12,11 @@ import com.nitc.slotone.model.AttendanceHealth
 import com.nitc.slotone.model.AttendanceRecord
 import com.nitc.slotone.model.AttendanceStatus
 import com.nitc.slotone.model.DayKey
+import com.nitc.slotone.model.ExamKind
+import com.nitc.slotone.model.ExamScheduleEntry
+import com.nitc.slotone.model.ExamSessionSlot
+import com.nitc.slotone.model.FriendCourse
+import com.nitc.slotone.model.FriendProfile
 import com.nitc.slotone.model.OverrideType
 import com.nitc.slotone.model.PeriodId
 import com.nitc.slotone.model.ScheduleOverride
@@ -708,5 +713,127 @@ class TimetableEngineTest {
         assertEquals(0, emptyLoad.totalActiveSessions)
         assertNull(emptyLoad.busiestDayLabel)
         assertEquals(0, emptyLoad.busiestDayCount)
+    }
+
+    @Test
+    fun `semester projections and multi-day trip bunk planner calculate exact impact`() {
+        val os = Subject("sub_os", "Operating Systems", slots = listOf("A1"), targetAttendance = 80)
+        val dbms = Subject("sub_dbms", "DBMS", slots = listOf("B1"), targetAttendance = 80)
+        val subjects = listOf(os, dbms)
+
+        // Start with 8 present, 2 absent in OS (80%), and 10 present in DBMS (100%)
+        val records = buildList {
+            repeat(8) { i ->
+                add(AttendanceRecord("p_os_$i", "sub_os", "2027-01-${(i + 1).toString().padStart(2, '0')}", PeriodId.P2, "A1", AttendanceStatus.PRESENT))
+            }
+            repeat(2) { i ->
+                add(AttendanceRecord("a_os_$i", "sub_os", "2027-01-${(i + 10).toString().padStart(2, '0')}", PeriodId.P2, "A1", AttendanceStatus.ABSENT))
+            }
+            repeat(10) { i ->
+                add(AttendanceRecord("p_db_$i", "sub_dbms", "2027-01-${(i + 1).toString().padStart(2, '0')}", PeriodId.P3, "B1", AttendanceStatus.PRESENT))
+            }
+        }
+
+        val proj = TimetableEngine.computeSemesterProjections(
+            subjects = subjects,
+            attendanceRecords = records,
+            overrides = emptyList(),
+            fromDateIso = "2027-01-11",
+        )
+        val osProj = proj["sub_os"]!!
+        assertTrue(osProj.remainingClasses > 20)
+        assertTrue(osProj.isRecoverable)
+        assertTrue((osProj.maxPossiblePercentage ?: 0.0) > 85.0)
+
+        // Simulate missing Thu Jan 14 .. Fri Jan 15 (Jan 15 is Pongal Holiday -> only 1 instructional day!)
+        val trip = TimetableEngine.simulateDateRangeBunk(
+            startDateIso = "2027-01-14",
+            endDateIso = "2027-01-15",
+            subjects = subjects,
+            attendanceRecords = records,
+            overrides = emptyList(),
+            todayIso = "2027-01-11",
+        )
+        assertEquals(1, trip.instructionalDaysInRange)
+        assertTrue(trip.totalClassesMissed >= 1)
+        val osImpact = trip.impactedSubjects.firstOrNull { it.subject.id == "sub_os" }
+        if (osImpact != null) {
+            assertEquals(AttendanceHealth.SHORTAGE, osImpact.projectedHealth)
+            assertTrue(osImpact.isRecoverableAfterTrip)
+        }
+    }
+
+    @Test
+    fun `unmarked past sessions, slot exams, shared slots, and group free work accurately`() {
+        val os = Subject("sub_os", "Operating Systems", slots = listOf("A1"))
+        val cn = Subject("sub_cn", "Computer Networks", slots = listOf("C1"))
+        val subjects = listOf(os, cn)
+
+        val unmarked = TimetableEngine.findUnmarkedPastSessions(
+            subjects = subjects,
+            attendanceRecords = emptyList(),
+            overrides = emptyList(),
+            todayIso = "2027-01-06",
+            nowMinutes = 18 * 60,
+            lookbackDays = 5,
+        )
+        assertTrue(unmarked.isNotEmpty())
+
+        val exams = listOf(
+            ExamScheduleEntry("ex1", "A1", ExamKind.END_SEM, "2027-04-22", ExamSessionSlot.FN, "NLHC 101"),
+            ExamScheduleEntry("ex2", "D1", ExamKind.END_SEM, "2027-04-24", ExamSessionSlot.AN),
+        )
+        val resolved = TimetableEngine.resolveExamsForSubjects(exams, subjects)
+        assertEquals(2, resolved.size)
+        assertEquals("Operating Systems", resolved[0].subject?.name)
+        assertNull(resolved[1].subject)
+
+        val f1 = FriendProfile("f1", "Rahul", courses = listOf(FriendCourse("OS", listOf("A1"))))
+        val f2 = FriendProfile("f2", "Aditi", courses = listOf(FriendCourse("Algo", listOf("B1"))))
+        assertEquals(listOf(f1), TimetableEngine.friendsSharingSlot("A1", listOf(f1, f2)))
+
+        val groupFree = TimetableEngine.computeGroupFreeTogether(
+            mondayIso = "2027-01-04",
+            mySubjects = subjects,
+            myOverrides = emptyList(),
+            calendarOverrides = emptyList(),
+            respectAcademicCalendar = true,
+            selectedFriends = listOf(f1, f2),
+        )
+        assertEquals(5, groupFree.size)
+        // Monday has A1 (P2), B1 (P3), C1 (P4) busy -> P1, P5, P7..P10 should be free for all 3
+        val monFree = groupFree.first().freePeriods
+        assertTrue(PeriodId.P1 in monFree)
+        assertTrue(PeriodId.P2 !in monFree)
+        assertTrue(PeriodId.P3 !in monFree)
+        assertTrue(PeriodId.P4 !in monFree)
+    }
+
+    @Test
+    fun `app updater markdown parser and ics exporter produce clean output`() {
+        val notes = """
+            ## What's New
+            - **Faster updates** with automatic fallback
+            - Clean `Slot 1` export
+        """.trimIndent()
+        val blocks = AppUpdater.parseReleaseNotes(notes)
+        assertEquals(1, blocks.size)
+        assertEquals("What's New", blocks[0].heading)
+        assertEquals(listOf("Faster updates with automatic fallback", "Clean Slot 1 export"), blocks[0].items)
+        assertEquals("2.0 MB/s", AppUpdater.formatSpeed(2L * 1024L * 1024L))
+
+        val os = Subject("sub_os", "Operating Systems", slots = listOf("A1"))
+        val ics = com.nitc.slotone.data.TimetableExporter.buildSemesterIcsContent(
+            subjects = listOf(os),
+            overrides = emptyList(),
+            calendarOverrides = emptyList(),
+            examSchedule = listOf(ExamScheduleEntry("ex1", "A1", ExamKind.END_SEM, "2027-04-22", ExamSessionSlot.FN, "NLHC 101")),
+            respectAcademicCalendar = true,
+            semesterName = "Winter 2026-27",
+        )
+        assertTrue(ics.contains("BEGIN:VCALENDAR"))
+        assertTrue(ics.contains("END:VCALENDAR"))
+        assertTrue(ics.contains("Operating Systems (A1)"))
+        assertTrue(ics.contains("End Sem: Operating Systems"))
     }
 }
