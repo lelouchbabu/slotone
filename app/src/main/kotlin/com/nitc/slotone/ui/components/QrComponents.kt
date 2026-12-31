@@ -540,7 +540,7 @@ fun LiveQrScannerDialog(
                         Icon(
                             imageVector = if (torchOn) Icons.Rounded.FlashOn else Icons.Rounded.FlashOff,
                             contentDescription = "Toggle flash",
-                            tint = Color.White,
+                            tint = if (torchOn) SlotOneColors.OnAccent else Color.White,
                             modifier = Modifier.size(19.dp),
                         )
                     }

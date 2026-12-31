@@ -201,6 +201,12 @@ fun AttendanceScreen(
         }
     }
 
+    val recentMarks = remember(attendance) {
+        attendance.filter { it.status == AttendanceStatus.PRESENT || it.status == AttendanceStatus.ABSENT }
+            .sortedWith(compareBy<AttendanceRecord> { it.date }.thenBy { it.periodId.index })
+            .groupBy { it.subjectId }.mapValues { (_, marks) -> marks.takeLast(8) }
+    }
+
     val filteredRecords = remember(attendance, statusFilter, effectiveSubjectId) {
         attendance
             .filter { it.status != AttendanceStatus.CANCELED }
@@ -314,6 +320,7 @@ fun AttendanceScreen(
                         subject = subject,
                         stat = stat,
                         projection = projections[stat.subjectId],
+                        marks = recentMarks[stat.subjectId].orEmpty(),
                         expanded = isExpanded,
                         attendNext = simCounts.attendNext,
                         missNext = simCounts.missNext,
@@ -706,6 +713,7 @@ private fun SubjectAttendanceCard(
     subject: Subject,
     stat: SubjectAttendanceStats,
     projection: SemesterAttendanceProjection?,
+    marks: List<AttendanceRecord>,
     expanded: Boolean,
     attendNext: Int,
     missNext: Int,
@@ -727,6 +735,7 @@ private fun SubjectAttendanceCard(
                 Text(subject.name, Modifier.weight(1f).padding(horizontal = 9.dp), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Text(stat.percentage?.let { "${it.toString().removeSuffix(".0")}%" } ?: "—", fontSize = 19.sp, fontWeight = FontWeight.Bold)
             }
+            if (marks.isNotEmpty()) RecentMarks(marks)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(start = 18.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(margin, fontSize = 14.sp, color = healthColor(stat.health), fontWeight = FontWeight.Medium)

@@ -45,12 +45,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -120,7 +118,7 @@ fun TodayScreen(
     onSelectSession: (ResolvedClassSession) -> Unit,
     onQuickMarkAttendance: (ResolvedClassSession, AttendanceStatus) -> Unit,
     onRestoreSession: (String, String, String, PeriodId) -> Unit,
-    onOpenExtraClass: (dateIso: String) -> Unit,
+    onOpenExtraClass: (dateIso: String, period: PeriodId?) -> Unit,
     onOpenAddSubject: () -> Unit,
     onOpenAcademicDayDetail: (AcademicDayInfo) -> Unit,
     onToggleTask: (String) -> Unit,
@@ -437,13 +435,7 @@ fun TodayScreen(
                     when {
                         subjects.isEmpty() -> CourseWelcome(onOpenAddSubject)
                         pageSessions.isEmpty() -> {
-                            if (!showAcademicEventBanner) {
-                                Text("No classes scheduled", fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                            }
-                            TextButton(onClick = { onOpenExtraClass(pageIso) }) {
-                                Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
-                                Text("Add extra class")
-                            }
+                            FreeDay(onAdd = { onOpenExtraClass(pageIso, null) })
                         }
                         else -> {
                             if (pageIso == todayIso && !busHint.isNullOrBlank() && ongoingSession == null && nextUpSession != null) {
@@ -489,10 +481,18 @@ fun TodayScreen(
                                         Text("Mark all")
                                     }
                                 }
-                                TextButton(onClick = { onOpenExtraClass(pageIso) }) {
+                                TextButton(onClick = { onOpenExtraClass(pageIso, null) }) {
                                     Icon(Icons.Rounded.Add, null, Modifier.size(17.dp))
                                     Text("Extra")
                                 }
+                            }
+                            if (pageSummary.activeClasses > 0) {
+                                DayTimeline(
+                                    sessions = pageSessions,
+                                    nowMinutes = nowMinutes.takeIf { pageIso == todayIso },
+                                    onOpenClass = onSelectSession,
+                                    onFreePeriod = { onOpenExtraClass(pageIso, it) },
+                                )
                             }
                             // Start with the current class. Keep earlier entries reachable for late marking.
                             val focus = if (pageIso == todayIso) ongoingSession ?: nextUpSession else null
@@ -627,7 +627,7 @@ private fun ScheduleRow(
     val c = SlotOneColors
     val shape = RoundedCornerShape(if (featured) 24.dp else 19.dp)
     val backdrop = if (featured) {
-        Modifier.background(Brush.linearGradient(listOf(pal.fill, lerp(pal.fill, pal.soft, .72f))))
+        Modifier.background(pal.soft)
             .border(1.dp, pal.border, shape)
     } else Modifier.background(c.Surface)
     Column(Modifier.fillMaxWidth().clip(shape).then(backdrop).clickable(onClick = onClick)

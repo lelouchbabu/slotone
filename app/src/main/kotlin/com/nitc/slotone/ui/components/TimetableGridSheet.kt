@@ -31,6 +31,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
@@ -686,15 +689,27 @@ private fun PeriodHeaderText(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        val compactTight = compact && width < 72.dp
+        // Use one format across the row. Allow room for the widest monospace
+        // label (10:00-10:50) plus a gutter, even with large system text.
+        val tight = compact && width < 72.dp
+        val typeSize = when {
+            !compact -> 9.sp
+            tight -> 8.2.sp
+            else -> 9.5.sp
+        }
+        val em = with(LocalDensity.current) { typeSize.toDp() }
+        val room = width - 4.dp
+        val showRange = compact && room >= em * 6.7f
+        val hoursOnly = room < em * 3.1f
         Text(
-            text = if (compact) period.shortTime else period.shortTime.substringBefore("-"),
-            fontSize = when {
-                !compact -> 9.sp
-                compactTight -> 8.2.sp
-                else -> 9.5.sp
+            text = when {
+                hoursOnly -> period.startTime.take(2)
+                showRange -> period.shortTime
+                else -> period.shortTime.substringBefore("-")
             },
-            letterSpacing = if (compactTight) (-0.3).sp else 0.sp,
+            modifier = Modifier.clearAndSetSemantics { contentDescription = period.label },
+            fontSize = if (hoursOnly) 11.sp else typeSize,
+            letterSpacing = if (tight && showRange) (-0.3).sp else 0.sp,
             fontFamily = FontFamily.Monospace,
             fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
             color = if (isActive) SlotOneColors.Accent else SlotOneColors.InkMuted,

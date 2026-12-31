@@ -50,7 +50,11 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.WbSunny
@@ -352,69 +356,6 @@ fun AnimatedProgressBar(
 }
 
 /**
- * Signature Instrument — NITC 65-Instructional-Day Semester Arc.
- * Renders 13 crisp 5-day academic week segments using drawWithCache so semester progress
- * is immediately readable at a glance without clutter.
- */
-@Composable
-fun SemesterArcBar(
-    currentDay: Int,
-    totalDays: Int = 65,
-    activeColor: Color = SlotOneColors.Accent,
-    trackColor: Color = SlotOneColors.SurfaceMuted,
-    currentColor: Color = SlotOneColors.Safe,
-    height: Dp = 6.dp,
-    modifier: Modifier = Modifier,
-) {
-    val safeTotal = totalDays.coerceAtLeast(1)
-    val safeCurrent = currentDay.coerceIn(0, safeTotal)
-    val animatedDays by animateFloatAsState(
-        targetValue = safeCurrent.toFloat(),
-        animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
-        label = "semesterArcDays",
-    )
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(height)
-            .drawWithCache {
-                val segmentCount = (safeTotal / 5).coerceAtLeast(1)
-                val gapPx = 3.dp.toPx()
-                val totalGap = gapPx * (segmentCount - 1)
-                val segWidth = ((size.width - totalGap) / segmentCount).coerceAtLeast(2f)
-                val radius = CornerRadius(size.height / 2f, size.height / 2f)
-
-                onDrawBehind {
-                    val daysPerSeg = safeTotal.toFloat() / segmentCount
-                    for (i in 0 until segmentCount) {
-                        val x = i * (segWidth + gapPx)
-                        val segStart = i * daysPerSeg
-                        val segEnd = (i + 1) * daysPerSeg
-                        val fraction = ((animatedDays - segStart) / daysPerSeg).coerceIn(0f, 1f)
-
-                        drawRoundRect(
-                            color = trackColor,
-                            topLeft = Offset(x, 0f),
-                            size = Size(segWidth, size.height),
-                            cornerRadius = radius,
-                        )
-                        if (fraction > 0f) {
-                            val isCurrentSeg = animatedDays > segStart && animatedDays <= segEnd
-                            drawRoundRect(
-                                color = if (isCurrentSeg && fraction < 1f) currentColor else activeColor,
-                                topLeft = Offset(x, 0f),
-                                size = Size((segWidth * fraction).coerceAtLeast(size.height * 0.5f).coerceAtMost(segWidth), size.height),
-                                cornerRadius = radius,
-                            )
-                        }
-                    }
-                }
-            },
-    )
-}
-
-/**
  * Refined drag handle for all ModalBottomSheets across SlotOne.
  */
 @Composable
@@ -586,23 +527,48 @@ fun DiagonalHatchOverlay(
     }
 }
 
-private data class NavTabMeta(
-    val tab: NavTab,
-    val icon: ImageVector,
-    val label: String,
+private val NAV_TABS = listOf(
+    NavTab.TODAY to "Today",
+    NavTab.CALENDAR to "Planner",
+    NavTab.TIMETABLE to "Week",
+    NavTab.ATTENDANCE to "Stats",
+    NavTab.TOOLS to "Tools",
 )
 
-private val NAV_TABS = listOf(
-    NavTabMeta(NavTab.TODAY, Icons.Outlined.WbSunny, "Today"),
-    NavTabMeta(NavTab.CALENDAR, Icons.Outlined.DateRange, "Planner"),
-    NavTabMeta(NavTab.TIMETABLE, Icons.Outlined.GridView, "Week"),
-    NavTabMeta(NavTab.ATTENDANCE, Icons.Outlined.BarChart, "Stats"),
-    NavTabMeta(NavTab.TOOLS, Icons.Outlined.Explore, "Tools"),
-)
+@Composable
+private fun DockIcon(tab: NavTab, active: Boolean, tint: Color, dayOfMonth: Int) {
+    val size = Modifier.size(23.dp)
+    if (tab == NavTab.CALENDAR) {
+        // The number is part of the icon, so it stays inside the leaf at large font scales.
+        val typeSize = with(LocalDensity.current) { 11.dp.toSp() }
+        Box(size, contentAlignment = Alignment.Center) {
+            Column(Modifier.size(19.dp).clip(RoundedCornerShape(4.dp))
+                .border(1.6.dp, tint, RoundedCornerShape(4.dp)),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(Modifier.fillMaxWidth().height(4.dp).background(tint))
+                Text(dayOfMonth.toString(), color = tint, fontWeight = FontWeight.Bold,
+                    fontSize = typeSize, lineHeight = typeSize * 1.2f)
+            }
+        }
+        return
+    }
+    val icon = when (tab) {
+        NavTab.TODAY -> if (!SlotOneColors.dark) {
+            if (active) Icons.Rounded.WbSunny else Icons.Outlined.WbSunny
+        } else {
+            if (active) Icons.Rounded.DarkMode else Icons.Outlined.DarkMode
+        }
+        NavTab.TIMETABLE -> if (active) Icons.Rounded.GridView else Icons.Outlined.GridView
+        NavTab.TOOLS -> if (active) Icons.Rounded.Explore else Icons.Outlined.Explore
+        else -> Icons.Outlined.BarChart
+    }
+    Icon(icon, null, size, tint = tint)
+}
 
 @Composable
 fun BottomNavigation(
     activeTab: NavTab,
+    dayOfMonth: Int,
     onSelectTab: (NavTab) -> Unit,
     calendarBadgeCount: Int = 0,
     modifier: Modifier = Modifier,
@@ -616,21 +582,21 @@ fun BottomNavigation(
         Surface(shape = dock, color = c.Surface, border = BorderStroke(1.dp, c.Hairline),
             shadowElevation = if (c.dark) 0.dp else 1.dp) {
             Row(Modifier.fillMaxWidth().padding(5.dp).selectableGroup()
-                .selectionTrack(NAV_TABS.indexOfFirst { it.tab == activeTab }, NAV_TABS.size, c.TabFill, 22.dp)) {
-                NAV_TABS.forEach { item ->
-                    val active = activeTab == item.tab
+                .selectionTrack(NAV_TABS.indexOfFirst { it.first == activeTab }, NAV_TABS.size, c.TabFill, 22.dp)) {
+                NAV_TABS.forEach { (tab, label) ->
+                    val active = activeTab == tab
                     val tint = if (active) c.TabInk else c.InkMuted
                     Column(
                         Modifier.weight(1f).clip(RoundedCornerShape(22.dp))
                             .semantics { selected = active }
-                            .clickable(role = Role.Tab) { onSelectTab(item.tab) }
+                            .clickable(role = Role.Tab) { onSelectTab(tab) }
                             .heightIn(min = 56.dp).padding(vertical = 5.dp),
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Box {
-                            Icon(item.icon, null, Modifier.size(23.dp), tint = tint)
-                            if (item.tab == NavTab.CALENDAR && calendarBadgeCount > 0) {
+                            DockIcon(tab, active, tint, dayOfMonth)
+                            if (tab == NavTab.CALENDAR && calendarBadgeCount > 0) {
                                 Text(
                                     if (calendarBadgeCount > 9) "9+" else calendarBadgeCount.toString(),
                                     Modifier.align(Alignment.TopEnd).offset(10.dp, (-4).dp)
@@ -640,7 +606,7 @@ fun BottomNavigation(
                             }
                         }
                         Spacer(Modifier.height(3.dp))
-                        Text(item.label, color = tint, fontSize = 11.5.sp, lineHeight = 15.sp, maxLines = 1,
+                        Text(label, color = tint, fontSize = 11.5.sp, lineHeight = 15.sp, maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
                     }
@@ -782,10 +748,13 @@ fun EmptyStatePlate(
     ctaLabel: String? = null,
     onCta: (() -> Unit)? = null,
     artwork: Int? = null,
+    illustration: (@Composable () -> Unit)? = null,
 ) {
     Column(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        if (artwork != null) {
+        if (illustration != null) {
+            illustration()
+        } else if (artwork != null) {
             Image(painterResource(artwork), null, Modifier.fillMaxWidth().height(124.dp))
         } else {
             Icon(icon, null, Modifier.size(32.dp), tint = SlotOneColors.Accent)

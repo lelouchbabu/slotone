@@ -29,6 +29,7 @@ import com.nitc.slotone.model.TaskCategory
 import com.nitc.slotone.model.TaskPriority
 import com.nitc.slotone.model.WeekdayKey
 import com.nitc.slotone.model.WorkspaceSnapshot
+import com.nitc.slotone.ui.screens.periodOccupancy
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -646,6 +647,26 @@ class TimetableEngineTest {
         assertEquals(100.0, firstAttend.simulatedPercentage!!, 0.01)
         assertEquals(100.0, firstAttend.deltaPercentage, 0.01)
         assertEquals(AttendanceHealth.SAFE, firstAttend.health)
+    }
+
+    @Test
+    fun dayTimelineResolvesLabBlocksAndReusedPeriods() {
+        val monday = "2027-01-04"
+        val cancel = ScheduleOverride(
+            id = "cancel", type = OverrideType.CANCEL, subjectId = "sub_dbms",
+            originalDate = monday, originalPeriodId = PeriodId.P3, originalSlotCode = "B1",
+        )
+        val extra = ScheduleOverride(
+            id = "extra", type = OverrideType.EXTRA, subjectId = "sub_os",
+            newDate = monday, newPeriodId = PeriodId.P3,
+        )
+        val sessions = TimetableEngine.resolveSessionsForDate(monday, sampleSubjects, listOf(cancel), emptyList())
+        val periods = periodOccupancy(sessions)
+        assertEquals(setOf(PeriodId.P2, PeriodId.P7, PeriodId.P8, PeriodId.P9), periods.keys)
+        assertEquals(periods[PeriodId.P7], periods[PeriodId.P8])
+        assertEquals(periods[PeriodId.P7], periods[PeriodId.P9])
+        val reused = TimetableEngine.resolveSessionsForDate(monday, sampleSubjects, listOf(cancel, extra), emptyList())
+        assertEquals("extra", periodOccupancy(reused)[PeriodId.P3]?.override?.id)
     }
 
     @Test

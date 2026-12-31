@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.widget.Toast
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -49,7 +50,6 @@ import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
-import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -57,7 +57,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -365,10 +364,8 @@ private fun BusToolsContent(
                             Text(next.depart12h.substringAfter(" "), Modifier.alignByBaseline().padding(start = 6.dp),
                                 fontSize = 18.sp, color = c.InkSecondary, fontWeight = FontWeight.Bold)
                         }
-                        Text("To ${next.trip.destination}", color = c.InkPrimary,
-                            fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
-                        RouteNote(next)
                     }
+                    TicketRoute(next)
                     CampusShuttle()
                 }
                 if (departures.size > 1) {
@@ -385,6 +382,57 @@ private fun BusToolsContent(
                 }
             }
             if (showEarlier) items(earlier) { DepartureRow(it, false) }
+        }
+    }
+}
+
+@Composable
+private fun TicketRoute(next: ResolvedBusTrip) {
+    val trip = next.trip
+    val c = SlotOneColors
+    var expanded by remember(trip) { mutableStateOf(false) }
+    val stops = remember(trip) {
+        listOf(trip.from) + trip.route.dropWhile { it.equals(trip.from, ignoreCase = true) }
+    }
+    Canvas(Modifier.fillMaxWidth().height(20.dp)) {
+        val notch = 9.dp.toPx()
+        for (x in listOf(0f, size.width)) drawCircle(c.Canvas, notch, Offset(x, center.y))
+        val count = (size.width / 10.dp.toPx()).toInt().coerceAtLeast(1)
+        val step = (size.width - 4 * notch) / count
+        repeat(count) { index ->
+            val x = 2 * notch + index * step
+            drawLine(c.AccentBorder, Offset(x, center.y), Offset(x + step * .5f, center.y),
+                1.4.dp.toPx(), StrokeCap.Round)
+        }
+    }
+    val canExpand = stops.size > 1
+    Row(Modifier.fillMaxWidth().clickable(enabled = canExpand,
+        onClickLabel = if (expanded) "Hide route" else "Show route") { expanded = !expanded }
+        .padding(horizontal = 20.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 6.dp)) {
+            Text("To ${trip.destination}", color = c.InkPrimary,
+                fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            if (!expanded) RouteNote(next)
+        }
+        if (canExpand) Icon(if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+            null, Modifier.size(24.dp), tint = c.Accent)
+    }
+    AnimatedVisibility(visible = expanded) {
+        Column(Modifier.padding(horizontal = 21.dp, vertical = 4.dp)) {
+            stops.forEachIndexed { index, stop ->
+                val endpoint = index == 0 || index == stops.lastIndex
+                Text(stop, Modifier.fillMaxWidth().drawBehind {
+                    val x = 6.dp.toPx()
+                    val y = center.y
+                    drawLine(c.Accent, Offset(x, if (index == 0) y else 0f),
+                        Offset(x, if (index == stops.lastIndex) y else size.height), 2.dp.toPx())
+                    drawCircle(c.Accent, (if (endpoint) 5.dp else 4.dp).toPx(), Offset(x, y))
+                    if (!endpoint) drawCircle(c.AccentSoft, 2.dp.toPx(), Offset(x, y))
+                }.padding(start = 24.dp, top = 5.dp, bottom = 5.dp),
+                    fontSize = 14.sp, color = if (endpoint) c.InkPrimary else c.InkSecondary,
+                    fontWeight = if (endpoint) FontWeight.Bold else FontWeight.Medium)
+            }
         }
     }
 }
@@ -629,13 +677,19 @@ private fun MenuCourse(
         .then(if (c.dark) Modifier.border(1.dp, c.WarningBorder.copy(alpha = 0.65f), featuredShape) else Modifier)
         .padding(horizontal = 18.dp) else Modifier
     Column(Modifier.fillMaxWidth().then(paper).padding(vertical = 17.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(meal.meal, Modifier.weight(1f), fontFamily = FontFamily.Serif, fontSize = if (featured) 29.sp else 23.sp,
-                lineHeight = 34.sp, fontWeight = FontWeight.Bold, color = foreground)
-            if (resolved.flagged) Note("Popular  ")
-            Text(label, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = if (featured) c.Warning else c.InkMuted)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (featured) MealSketch(meal.meal)
+            Column(Modifier.weight(1f)) {
+                Text(meal.meal, fontFamily = FontFamily.Serif, fontSize = if (featured) 27.sp else 23.sp,
+                    lineHeight = 32.sp, fontWeight = FontWeight.Bold, color = foreground)
+                Note(meal.timeWindow.replace(" - ", " – "))
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                if (label.isNotEmpty()) Text(label, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                    color = if (featured) c.Warning else c.InkMuted)
+                if (resolved.flagged) Note("Popular")
+            }
         }
-        Note(meal.timeWindow.replace(" - ", " – "))
         Spacer(Modifier.height(10.dp))
         if (featured) {
             Canvas(Modifier.fillMaxWidth().height(8.dp)) {
@@ -934,11 +988,24 @@ private fun LaundryTimer(
         .background(c.Surface)
         .border(1.dp, c.Hairline, timerShape)
         .padding(horizontal = 14.dp, vertical = 10.dp)) {
-        if (timer == null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Timer, null, tint = c.InkSecondary, modifier = Modifier.size(18.dp))
-                Text("Start timer", Modifier.padding(start = 6.dp), color = c.InkPrimary, fontWeight = FontWeight.Bold)
+        val remaining = timer?.let { (it.endEpochMillis - nowMillis).coerceAtLeast(0L) }
+        val progress = if (timer == null || remaining == null) null else
+            1f - (remaining / (timer.durationMinutes * 60000f).coerceAtLeast(1f)).coerceIn(0f, 1f)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            LaundryDrum(progress)
+            Column(Modifier.weight(1f)) {
+                if (timer == null || remaining == null) {
+                    Text("Laundry timer", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Note("Pick a cycle to start")
+                } else {
+                    Text(if (remaining == 0L) "Cycle complete" else CampusToolsEngine.formatRemainingSeconds(remaining / 1000L),
+                        fontSize = 24.sp, color = c.InkPrimary, fontWeight = FontWeight.Bold)
+                    Note("${timer.label} · $finishTimeLabel")
+                }
             }
+        }
+        if (timer == null) {
             Row(Modifier.fillMaxWidth()) {
                 listOf("Quick wash" to 25, "Standard" to 35, "Tumble dry" to 45).forEach { (label, mins) ->
                     Column(Modifier.weight(1f).clickable { onStart(label, mins) }.padding(vertical = 8.dp),
@@ -949,20 +1016,10 @@ private fun LaundryTimer(
                 }
             }
         } else {
-            val remaining = (timer.endEpochMillis - nowMillis).coerceAtLeast(0L)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(if (remaining == 0L) "Cycle complete" else CampusToolsEngine.formatRemainingSeconds(remaining / 1000L),
-                        fontSize = 22.sp, color = c.InkPrimary, fontWeight = FontWeight.Bold)
-                    Note("${timer.label} · $finishTimeLabel")
-                }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onExtend) { Text("+5 min") }
                 TextButton(onClick = onClear) { Text("Clear") }
             }
-            LinearProgressIndicator(
-                progress = { 1f - (remaining / (timer.durationMinutes * 60000f).coerceAtLeast(1f)).coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-            )
         }
     }
 }
@@ -1069,14 +1126,18 @@ private fun CraveboxToolsContent(
         if (category !in inventory?.categories.orEmpty()) category = "All"
     }
 
-    val categoryCounts = remember(inventory) {
-        val items = inventory?.items.orEmpty()
-        val grouped = items.groupingBy { it.category }.eachCount()
-        mapOf("All" to items.size) + grouped
+    var stockOnly by rememberSaveable(pin) { mutableStateOf(false) }
+    val stockItems = remember(inventory, stockOnly) {
+        val all = inventory?.items.orEmpty()
+        if (stockOnly) all.filter { (it.left ?: 0) > 0 } else all
     }
-    val products = remember(inventory, query, category) {
+    val categoryCounts = remember(stockItems) {
+        val grouped = stockItems.groupingBy { it.category }.eachCount()
+        mapOf("All" to stockItems.size) + grouped
+    }
+    val products = remember(stockItems, query, category) {
         val needle = query.trim()
-        inventory?.items.orEmpty().filter { item ->
+        stockItems.filter { item ->
             (category == "All" || category == item.category) &&
                 item.name.contains(needle, ignoreCase = true)
         }
@@ -1112,7 +1173,8 @@ private fun CraveboxToolsContent(
             }
             Rule()
             Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
+                VendingSketch()
+                Column(Modifier.weight(1f).padding(start = 10.dp)) {
                     if (inventory != null) {
                         Text("${inventory.inStockCount} in stock", color = c.InkPrimary, fontSize = 21.sp,
                             fontWeight = FontWeight.Bold)
@@ -1137,6 +1199,7 @@ private fun CraveboxToolsContent(
                 if (searching) SearchField(query, "Search products") { query = it }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
                     horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    FilterToggle("In stock", stockOnly) { stockOnly = it }
                     (listOf("All") + inventory.categories).forEach { name ->
                         val active = category == name
                         Text("$name ${categoryCounts[name] ?: 0}",
@@ -1224,6 +1287,19 @@ private fun openMachine(context: Context, machine: CraveboxMachine) {
 }
 
 @Composable
+private fun FilterToggle(label: String, checked: Boolean, change: (Boolean) -> Unit) {
+    val c = SlotOneColors
+    Row(Modifier.clip(CircleShape).background(if (checked) c.SafeSoft else c.SurfaceMuted)
+        .toggleable(checked, role = Role.Switch, onValueChange = change)
+        .padding(horizontal = 11.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        Box(Modifier.size(8.dp).background(if (checked) c.Safe else c.InkMuted, CircleShape))
+        Text(if (checked) "$label ✓" else label, color = if (checked) c.Safe else c.InkSecondary,
+            fontWeight = FontWeight.Bold, fontSize = 13.sp)
+    }
+}
+
+@Composable
 private fun CampusEssentialsContent(
     today: LocalDate,
     nowMinutes: Int,
@@ -1232,7 +1308,8 @@ private fun CampusEssentialsContent(
     val c = SlotOneColors
     val facilities = remember { CampusToolsEngine.NITC_FACILITIES }
     val contacts = remember { CampusToolsEngine.NITC_CONTACTS }
-    val openCount = remember(today, nowMinutes) { facilities.count { it.isOpenNow(today, nowMinutes) } }
+    val openPlaces = remember(today, nowMinutes) { facilities.filter { it.isOpenNow(today, nowMinutes) } }
+    var openOnly by rememberSaveable { mutableStateOf(false) }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = toolPadding) {
         item {
@@ -1246,11 +1323,15 @@ private fun CampusEssentialsContent(
                     fontWeight = FontWeight.Bold,
                     color = c.InkPrimary,
                 )
-                Note("$openCount of ${facilities.size} places open now")
+                Note("${openPlaces.size} of ${facilities.size} places open now")
             }
-            Heading("Timings")
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Timings", fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                FilterToggle("Open now", openOnly) { openOnly = it }
+            }
         }
-        items(facilities) { place ->
+        items(if (openOnly) openPlaces else facilities) { place ->
             val open = place.isOpenNow(today, nowMinutes)
             Row(
                 modifier = Modifier

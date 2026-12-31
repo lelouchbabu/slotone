@@ -68,7 +68,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
@@ -114,7 +113,6 @@ import com.nitc.slotone.model.TaskCategory
 import com.nitc.slotone.model.TaskPriority
 import com.nitc.slotone.ui.components.EmptyStatePlate
 import com.nitc.slotone.ui.components.SectionTabs
-import com.nitc.slotone.ui.components.SemesterArcBar
 import com.nitc.slotone.ui.components.SlotOneMotion
 import com.nitc.slotone.ui.components.StatusPill
 import com.nitc.slotone.ui.components.SurfaceCard
@@ -733,6 +731,11 @@ fun CalendarScreen(
             }
 
             1 -> {
+                if (tasks.isNotEmpty()) item(key = "task_progress") {
+                    TaskProgress(taskBuckets.completed.size, tasks.size, taskBuckets.overdue.size) {
+                        taskFilter = if (taskFilter == PlannerTaskFilter.DONE) PlannerTaskFilter.ALL else PlannerTaskFilter.DONE
+                    }
+                }
                 item(key = "tasks_quick_add_bar") {
                     val boundChipLabel = when {
                         !bindQuickAddToDate -> "Anytime"
@@ -870,11 +873,14 @@ fun CalendarScreen(
 
                 if (tasks.isNotEmpty() || taskFilter != PlannerTaskFilter.ALL) item(key = "tasks_filter_row") {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         PlannerTaskFilter.entries.forEach { filter ->
                             val selected = taskFilter == filter
-                            Text(filter.label, Modifier.clickable { taskFilter = filter }.padding(vertical = 10.dp),
-                                color = if (selected) SlotOneColors.Accent else SlotOneColors.InkMuted,
+                            Text(filter.label, Modifier.clip(CircleShape)
+                                .background(if (selected) SlotOneColors.TabFill else Color.Transparent)
+                                .semantics { this.selected = selected }
+                                .clickable { taskFilter = filter }.padding(horizontal = 10.dp, vertical = 9.dp),
+                                color = if (selected) SlotOneColors.TabInk else SlotOneColors.InkMuted,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, fontSize = 14.sp)
                         }
                     }
@@ -989,7 +995,7 @@ fun CalendarScreen(
                         EmptyStatePlate(
                             icon = Icons.Rounded.TaskAlt,
                             title = emptyTitle,
-                            artwork = com.nitc.slotone.R.drawable.notebook,
+                            artwork = if (SlotOneColors.dark) com.nitc.slotone.R.drawable.notebook_dark else com.nitc.slotone.R.drawable.notebook,
                             subtitle = emptySub,
                             modifier = Modifier.padding(horizontal = 18.dp),
                         )
@@ -1078,14 +1084,7 @@ fun CalendarScreen(
             }
 
             else -> {
-                item(key = "progress") {
-                    Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("$semesterCurrentDay of ${NitcAcademicCalendar.TOTAL_INSTRUCTIONAL_DAYS} teaching days",
-                            fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        SemesterArcBar(currentDay = semesterCurrentDay, totalDays = NitcAcademicCalendar.TOTAL_INSTRUCTIONAL_DAYS)
-                    }
-                }
+                item(key = "progress") { SemesterFlight(semesterCurrentDay) }
 
                 // Full NITC Winter 2026-27 Timeline with Upcoming / Full Semester toggle
                 item(key = "key_dates_list") {
@@ -1159,7 +1158,6 @@ fun CalendarScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .alpha(if (status.isPast) 0.56f else 1f)
                                     .bounceClick(haptic = true) {
                                         selectDateAndNavigate(milestone.startDate, true)
                                     }
@@ -1171,7 +1169,7 @@ fun CalendarScreen(
                                     modifier = Modifier
                                         .size(8.dp)
                                         .clip(CircleShape)
-                                        .background(tone.dot),
+                                        .background(if (status.isPast) SlotOneColors.InkSubtle else tone.dot),
                                 )
                                 Column(
                                     modifier = Modifier.weight(1f),
@@ -1181,7 +1179,7 @@ fun CalendarScreen(
                                         text = milestone.title,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = SlotOneColors.InkPrimary,
+                                        color = if (status.isPast) SlotOneColors.InkMuted else SlotOneColors.InkPrimary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -1448,8 +1446,22 @@ private fun AcademicDayCard(
     val tone = info.kind.tone(info.isTimetableSwap)
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(TimetableEngine.formatFullDate(info.date), Modifier.weight(1f),
-                fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            val date = remember(info.date) { LocalDate.parse(info.date) }
+            Column(Modifier.padding(end = 12.dp).width(48.dp).clip(RoundedCornerShape(11.dp))
+                .background(SlotOneColors.Surface), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(date.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).uppercase(),
+                    Modifier.fillMaxWidth().background(SlotOneColors.DateFill).padding(vertical = 2.dp),
+                    color = SlotOneColors.OnDate, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold,
+                    fontSize = 10.sp, lineHeight = 13.sp, letterSpacing = .7.sp)
+                Text(date.dayOfMonth.toString(), Modifier.padding(vertical = 3.dp),
+                    fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH),
+                    fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text("${date.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)} ${date.year}",
+                    color = SlotOneColors.InkMuted, fontSize = 13.sp)
+            }
             TextButton(onClick = onEditDay) { Text(if (info.isCustomOverride) "Edited" else "Edit day") }
         }
         if (info.kind != AcademicDayKind.INSTRUCTIONAL || info.isCustomOverride) {

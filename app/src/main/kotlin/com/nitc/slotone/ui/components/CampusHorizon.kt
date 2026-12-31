@@ -17,12 +17,12 @@ import com.nitc.slotone.ui.theme.SlotOneColors
 @Composable
 internal fun CampusHorizon(modifier: Modifier = Modifier) {
     val c = SlotOneColors
-    val sky = if (c.dark) Color(0xFF293D73) else Color(0xFFCEE6FF)
-    val far = if (c.dark) Color(0xFF354E85) else Color(0xFFABCDF6)
-    val hill = if (c.dark) Color(0xFF243760) else Color(0xFF81ADE7)
-    val wall = if (c.dark) Color(0xFF192748) else Color(0xFF598ACC)
-    val shade = if (c.dark) Color(0xFF101A32) else Color(0xFF2E5D9F)
-    val trim = if (c.dark) Color(0xFF6086C4) else Color(0xFFE7F3FF)
+    val sky = if (c.dark) Color(0xFF3C423F) else Color(0xFFCEE6FF)
+    val far = if (c.dark) Color(0xFF515A52) else Color(0xFFABCDF6)
+    val hill = if (c.dark) Color(0xFF323934) else Color(0xFF81ADE7)
+    val wall = if (c.dark) Color(0xFF242A27) else Color(0xFF598ACC)
+    val shade = if (c.dark) Color(0xFF171B19) else Color(0xFF2E5D9F)
+    val trim = if (c.dark) Color(0xFF8F9F8E) else Color(0xFFE7F3FF)
     val sun = if (c.dark) Color(0xFFFFE7B2) else Color(0xFFFFB74D)
     Canvas(modifier) {
         val unit = minOf(size.width / 220f, size.height / 96f)
@@ -36,7 +36,7 @@ internal fun CampusHorizon(modifier: Modifier = Modifier) {
                 drawCircle(sun.copy(alpha = .16f), 18f, light)
                 drawCircle(sun, 13f, light)
                 if (c.dark) {
-                    drawCircle(Color(0xFF23345F), 11.8f, Offset(72f, 28f))
+                    drawCircle(Color(0xFF303531), 11.8f, Offset(72f, 28f))
                     repeat(16) { i ->
                         val point = Offset(30f + i * 43 % 138, 9f + i * 23 % 36)
                         if ((point - light).getDistance() > 20f) drawCircle(trim, if (i % 4 == 0) 1.1f else .65f, point)

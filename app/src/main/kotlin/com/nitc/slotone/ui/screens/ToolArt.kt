@@ -12,6 +12,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.dp
@@ -22,10 +23,10 @@ import com.nitc.slotone.ui.theme.SlotOneColors
 internal fun CampusShuttle() {
     val c = SlotOneColors
     val sky = c.AccentSoft
-    val distant = if (c.dark) Color(0xFF253E60) else Color(0xFFD4E6FC)
-    val near = if (c.dark) Color(0xFF345478) else Color(0xFFA6C8F6)
-    val ink = if (c.dark) Color(0xFF0D1A2E) else Color(0xFF223E72)
-    val paint = if (c.dark) Color(0xFF719EFF) else Color(0xFF316EE9)
+    val distant = if (c.dark) Color(0xFF424B42) else Color(0xFFD4E6FC)
+    val near = if (c.dark) Color(0xFF617363) else Color(0xFFA6C8F6)
+    val ink = if (c.dark) Color(0xFF161D1A) else Color(0xFF223E72)
+    val paint = if (c.dark) Color(0xFFD59B59) else Color(0xFF316EE9)
     val glass = if (c.dark) Color(0xFFFFDE99) else Color(0xFFDBEFFF)
     Canvas(Modifier.fillMaxWidth().aspectRatio(360f / 105f)) {
         scale(size.width / 360f, pivot = Offset.Zero) {
@@ -109,6 +110,91 @@ internal fun BreakfastSun() {
             val y = horizon.y + index * 5.dp.toPx()
             val inset = (3 + index * 9).dp.toPx()
             drawLine(c.Warning, Offset(inset, y), Offset(size.width - inset, y), line, StrokeCap.Round)
+        }
+    }
+}
+
+@Composable
+internal fun MealSketch(meal: String) {
+    val c = SlotOneColors
+    val clay = if (c.dark) Color(0xFFDB9875) else Color(0xFFC85430)
+    val cream = Color(0xFFFFE3AF)
+    val ink = if (c.dark) Color(0xFF493529) else Color(0xFF793E26)
+    Canvas(Modifier.size(56.dp, 53.dp)) {
+        scale(size.width / 56, pivot = Offset.Zero) {
+            drawOval(ink.copy(alpha = .22f), Offset(4f, 40f), Size(48f, 9f))
+            if (meal == "Breakfast" || meal == "Snacks") {
+                drawCircle(clay, 8f, Offset(43f, 30f), style = Stroke(4f))
+                drawRoundRect(clay, Offset(8f, 17f), Size(34f, 27f), CornerRadius(9f))
+                drawOval(cream, Offset(8f, 13f), Size(34f, 12f))
+                drawOval(ink, Offset(11f, 16f), Size(28f, 7f))
+                drawCircle(cream, 4f, Offset(25f, 33f))
+            } else {
+                drawArc(clay, 0f, 180f, true, Offset(4f, 4f), Size(48f, 40f))
+                drawRoundRect(ink, Offset(17f, 41f), Size(22f, 4f), CornerRadius(2f))
+                drawOval(ink, Offset(4f, 17f), Size(48f, 14f))
+                drawOval(cream, Offset(7f, 19f), Size(42f, 10f))
+                repeat(6) { i ->
+                    drawCircle(if (i % 2 == 0) Color(0xFF54855B) else clay,
+                        2f, Offset(15f + i * 5, 23f + i % 2 * 2))
+                }
+                drawArc(cream, 28f, 124f, false, Offset(8f, 8f), Size(40f, 29f), style = Stroke(2f))
+            }
+            repeat(2) { i ->
+                val x = 20f + i * 10
+                drawPath(Path().apply {
+                    moveTo(x, 11f)
+                    cubicTo(x - 5, 7f, x + 4, 6f, x, 2f)
+                }, c.Warning, style = Stroke(2f, cap = StrokeCap.Round))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun LaundryDrum(progress: Float?) {
+    val c = SlotOneColors
+    Canvas(Modifier.size(58.dp)) {
+        scale(size.width / 58, pivot = Offset.Zero) {
+            drawRoundRect(c.BufferSoft, Offset(5f, 0f), Size(48f, 58f), CornerRadius(9f))
+            drawLine(c.Buffer, Offset(13f, 8f), Offset(23f, 8f), 3f, StrokeCap.Round)
+            drawCircle(c.Buffer, 2f, Offset(39f, 8f))
+            drawCircle(c.Warning, 2f, Offset(46f, 8f))
+            val door = Offset(29f, 33f)
+            drawCircle(c.BufferBorder, 19f, door)
+            drawCircle(c.Surface, 16f, door)
+            drawCircle(c.Buffer, 13f, door)
+            rotate((progress ?: 0f) * 360f, door) {
+                drawPath(Path().apply {
+                    moveTo(16f, 33f)
+                    cubicTo(25f, 25f, 33f, 42f, 42f, 33f)
+                    cubicTo(42f, 51f, 16f, 51f, 16f, 33f)
+                }, c.BufferSoft)
+                drawCircle(c.BufferSoft, 2f, Offset(27f, 27f))
+                drawCircle(c.Buffer, 2f, Offset(24f, 38f))
+            }
+            if (progress != null) {
+                drawArc(if (progress >= 1f) c.Safe else c.Buffer, -90f, 360f * progress, false,
+                    Offset(11f, 15f), Size(36f, 36f), style = Stroke(3.5f, cap = StrokeCap.Round))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun VendingSketch() {
+    val c = SlotOneColors
+    val items = listOf(c.Danger, c.Warning, c.Buffer, c.Fest)
+    Canvas(Modifier.size(45.dp, 55.dp)) {
+        scale(size.width / 45, pivot = Offset.Zero) {
+            drawRoundRect(c.TabFill, Offset.Zero, Size(45f, 54f), CornerRadius(6f))
+            drawRoundRect(c.Canvas, Offset(4f, 5f), Size(28f, 35f), CornerRadius(3f))
+            repeat(9) { i ->
+                drawRoundRect(items[i % 4], Offset(7f + i % 3 * 8, 8f + i / 3 * 11), Size(6f, 8f), CornerRadius(1.5f))
+            }
+            drawCircle(c.Accent, 3f, Offset(38f, 15f))
+            drawCircle(c.InkMuted, 2f, Offset(38f, 23f))
+            drawRoundRect(c.InkMuted, Offset(7f, 44f), Size(22f, 5f), CornerRadius(2f))
         }
     }
 }

@@ -220,9 +220,9 @@ fun SlotOneApp(
                         onSelectSession = { selectedSession = it },
                         onQuickMarkAttendance = { session, status -> viewModel.markAttendance(session, status) },
                         onRestoreSession = viewModel::restoreSession,
-                        onOpenExtraClass = { dateIso ->
+                        onOpenExtraClass = { dateIso, period ->
                             extraDefaultDate = dateIso
-                            extraDefaultPeriodId = null
+                            extraDefaultPeriodId = period
                             extraSheetOpen = true
                         },
                         onOpenAddSubject = { openAddSubject(null) },
@@ -253,6 +253,7 @@ fun SlotOneApp(
                         mondayIso = uiState.mondayIso,
                         onShiftWeek = viewModel::shiftWeek,
                         onJumpToDate = { viewModel.jumpToDate(it, switchToToday = false) },
+                        onOpenDay = { viewModel.jumpToDate(it, switchToToday = true) },
                         onSelectSession = { selectedSession = it },
                         onOpenExtraClass = { dateIso, periodId ->
                             extraDefaultDate = dateIso
@@ -356,11 +357,12 @@ fun SlotOneApp(
                     )
                 }
             }
-            val calendarBadgeCount = remember(uiState.tasks) {
+            val calendarBadgeCount = remember(uiState.tasks, nowLocal) {
                 val buckets = TaskTimes.bucketTasks(uiState.tasks)
                 buckets.overdue.size + buckets.today.size
             }
             BottomNavigation(
+                dayOfMonth = nowLocal.dayOfMonth,
                 activeTab = uiState.activeTab,
                 onSelectTab = viewModel::selectTab,
                 calendarBadgeCount = calendarBadgeCount,

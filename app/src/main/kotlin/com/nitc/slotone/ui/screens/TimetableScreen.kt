@@ -74,7 +74,6 @@ import com.nitc.slotone.model.ScheduleOverride
 import com.nitc.slotone.model.SessionState
 import com.nitc.slotone.model.StudentTask
 import com.nitc.slotone.model.Subject
-import com.nitc.slotone.model.WeeklyLoadInsights
 import com.nitc.slotone.ui.components.EmptyStatePlate
 import com.nitc.slotone.ui.components.LivePulseDot
 import com.nitc.slotone.ui.components.LiveTimetableSheetCard
@@ -89,7 +88,6 @@ import com.nitc.slotone.ui.theme.SlotOneColors
 import com.nitc.slotone.ui.theme.palette
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 private enum class TimetableTabMode {
@@ -113,6 +111,7 @@ fun TimetableScreen(
     mondayIso: String,
     onShiftWeek: (Long) -> Unit,
     onJumpToDate: (String) -> Unit,
+    onOpenDay: (String) -> Unit,
     onSelectSession: (ResolvedClassSession) -> Unit,
     onOpenExtraClass: (dateIso: String, periodId: PeriodId?) -> Unit,
     onOpenAddSubject: (slotCode: String?) -> Unit,
@@ -343,7 +342,7 @@ fun TimetableScreen(
                 ) {
                     if (mode == TimetableTabMode.LIVE_WEEK &&
                         (subjects.isNotEmpty() || weeklyLoad.tasksDueThisWeek > 0)) {
-                        WeeklyLoadInsightsStrip(weeklyLoad)
+                        WeeklyLoadChart(weeklyLoad, activeWeekBundle.days, onOpenDay)
                     }
                     if (subjects.isNotEmpty()) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -368,7 +367,6 @@ fun TimetableScreen(
                     } else {
                         Column(Modifier.fillMaxWidth()) {
                             subjects.forEachIndexed { idx, sub ->
-                                val pal = sub.color.palette()
                                 val isConfirming = confirmDeleteId == sub.id
 
                                 AnimatedContent(
@@ -443,12 +441,7 @@ fun TimetableScreen(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                                         ) {
-                                            Box(Modifier.size(42.dp).background(pal.fill, RoundedCornerShape(12.dp)),
-                                                contentAlignment = Alignment.Center) {
-                                                val initials = remember(sub.name) { NitcSlots.getShortSubjectLabel(sub.name).take(3) }
-                                                Text(initials, fontSize = 13.sp,
-                                                    fontWeight = FontWeight.Bold, color = pal.onFill, maxLines = 1)
-                                            }
+                                            CourseNotebook(sub)
                                             Column(Modifier.weight(1f)) {
                                                 val sharedFriends = remember(sub.slots, friends) {
                                                     sub.slots.flatMap { sl -> TimetableEngine.friendsSharingSlot(sl, friends) }
@@ -495,28 +488,6 @@ fun TimetableScreen(
             }
         }
     }
-}
-
-@Composable
-private fun WeeklyLoadInsightsStrip(
-    insights: WeeklyLoadInsights,
-) {
-    val hoursLabel = remember(insights.totalClassMinutes) {
-        val mins = insights.totalClassMinutes
-        when {
-            mins <= 0 -> "0h classes"
-            mins % 60 == 0 -> "${mins / 60}h classes"
-            else -> "${String.format(Locale.ENGLISH, "%.1f", mins / 60.0)}h classes"
-        }
-    }
-
-    val labels = listOfNotNull(
-        hoursLabel,
-        if (insights.labSessionCount > 0) "${insights.labSessionCount} " + if (insights.labSessionCount == 1) "lab" else "labs" else null,
-        if (insights.tasksDueThisWeek > 0) "${insights.tasksDueThisWeek} due" else null,
-        insights.busiestDayLabel?.let { "Busiest $it (${insights.busiestDayCount})" },
-    )
-    Text(labels.joinToString("  ·  "), color = SlotOneColors.InkMuted, fontSize = 13.sp)
 }
 
 @Composable
@@ -642,7 +613,7 @@ private fun FriendsHubSection(
                 icon = Icons.Rounded.QrCodeScanner,
                 title = "Share your schedule",
                 subtitle = "Scan a friend’s QR code to see when you’re both free.",
-                artwork = if (SlotOneColors.dark) com.nitc.slotone.R.drawable.glider_dark else com.nitc.slotone.R.drawable.glider,
+                illustration = { SharingArtwork() },
             )
         } else {
             Row(
@@ -728,21 +699,22 @@ private fun FriendsHubSection(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            // 44dp Avatar with status ring
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .background(statusBg)
-                                    .border(1.25.dp, statusBorder, CircleShape),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = friend.name.take(2).uppercase(),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = statusTint,
-                                )
+                            val avatar = remember(friend.id) {
+                                val colors = NitcSlots.COLOR_OPTIONS
+                                colors[Math.floorMod(friend.id.hashCode(), colors.size)]
+                            }.palette()
+                            Box(Modifier.size(44.dp)) {
+                                Box(Modifier.fillMaxSize().background(avatar.fill, CircleShape),
+                                    contentAlignment = Alignment.Center) {
+                                    val initials = remember(friend.name) {
+                                        val words = friend.name.trim().split(" ").filter { it.isNotBlank() }
+                                        if (words.size > 1) "${words.first().first()}${words.last().first()}".uppercase()
+                                        else friend.name.take(2).uppercase()
+                                    }
+                                    Text(initials, color = avatar.onFill, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                }
+                                Box(Modifier.align(Alignment.BottomEnd).size(13.dp)
+                                    .background(statusTint, CircleShape).border(2.dp, SlotOneColors.Surface, CircleShape))
                             }
 
                             Column(
