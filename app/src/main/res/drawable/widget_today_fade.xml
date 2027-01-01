@@ -1,4 +1,4 @@
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <gradient android:startColor="#FFFFF0CE" android:centerColor="#FAFFF0CE"
+    <gradient android:startColor="@color/widget_paper_today" android:centerColor="@color/widget_fade_today"
         android:endColor="#00FFF0CE" android:centerX="0.52" android:angle="0" />
 </shape>

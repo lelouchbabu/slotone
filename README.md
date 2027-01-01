@@ -15,12 +15,13 @@ A native Android planner built with **Kotlin + Jetpack Compose** for **NIT Calic
 
 ## Using SlotOne
 
+- Open **Settings → Appearance** from the toolbar or Profile to choose **System**, **Light**, or **Dark**. System follows Android by default. Your choice stays on this device.
 - Tap the profile icon in the upper right to open **My QR code**, **Scan a friend’s QR code**, or **Settings**. Sign in here to sync courses and attendance. An available update also appears here.
 - Use **Week → Courses → Add course** to build your timetable. Tap a course to edit its slots.
-- Tap the date under the weekday on **Today** to edit the academic day. Tap a class to see its details or the attendance check or cross to change a mark.
+- Open the date menu on **Today** to edit the academic day or return to today. Tap a class to see its details or the attendance check or cross to change a mark.
 - In **Planner → Tasks**, use the quick entry field or tap a task to edit it. The three-dot menu lets you move a task to tomorrow or remove its date. Optional reminders can be scheduled for a task with a date and time.
 - In **Attendance**, tap **What if?** to try future attendance scenarios without editing your records.
-- Add **Today**, **Tasks**, **Calendar**, or **Attendance** from the launcher’s Widgets menu. Android controls the timing of periodic widget refreshes.
+- Add **Today**, **Tasks**, **Calendar**, **Campus**, or **Attendance** from the launcher’s Widgets menu. Widgets follow Android’s theme independently of your in-app choice. Android controls the timing of periodic widget refreshes.
 - After a quick attendance mark or task addition, the confirmation offers **Undo**.
 
 ### Live timetables

@@ -10,6 +10,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.os.Build
 import android.os.Bundle
 import android.util.LruCache
 import android.util.TypedValue
@@ -873,7 +874,7 @@ object HomeWidgets {
         render(TodayWidget::class.java, R.layout.widget_today_layout, MainActivity.OPEN_TODAY) { w, h ->
             val model = today
             val hero = model.hero
-            heading(model.dateLabel, model.academicPillLabel, model.academicPillTone, w)
+            heading(context, model.dateLabel, model.academicPillLabel, model.academicPillTone, w)
             visible(R.id.widget_art, w >= 280)
             setInt(R.id.widget_scenery, "setImageAlpha", if (w >= 280 && h < 190) 255 else 112)
             setTextViewTextSize(R.id.widget_title, TypedValue.COMPLEX_UNIT_SP, if (w < 245 || h < 108) 16f else 21f)
@@ -910,7 +911,7 @@ object HomeWidgets {
                 row(context, item.title, item.slotLabel, time = item.startTime)
             }
             if (h >= rowTopReserve) {
-                footer(model.footerText, if (model.footerTone == WidgetTone.COBALT) WidgetTone.MUTED else model.footerTone)
+                footer(context, model.footerText, if (model.footerTone == WidgetTone.COBALT) WidgetTone.MUTED else model.footerTone)
                 setOnClickPendingIntent(R.id.widget_footer, launchIntent(context, MainActivity.OPEN_TASKS, 302))
             }
         }
@@ -919,7 +920,7 @@ object HomeWidgets {
         if (campusIds.isNotEmpty()) {
             val campusModel = buildCampusModel(context)
             render(CampusToolsWidget::class.java, R.layout.widget_campus_layout, MainActivity.OPEN_TOOLS) { w, h ->
-                heading("Campus", campusModel.badge, WidgetTone.COBALT, w)
+                heading(context, "Campus", campusModel.badge, WidgetTone.COBALT, w)
                 setTextViewText(R.id.widget_status, campusModel.statusLabel)
                 setTextViewText(R.id.widget_title, campusModel.title)
                 setTextViewText(R.id.widget_meta, campusModel.meta)
@@ -932,7 +933,7 @@ object HomeWidgets {
 
         render(AcademicCalendarWidget::class.java, R.layout.widget_calendar_layout, MainActivity.OPEN_CALENDAR) { w, h ->
             val model = calendar
-            heading(model.monthTitle, model.dayPillLabel, model.dayPillTone, w)
+            heading(context, model.monthTitle, model.dayPillLabel, model.dayPillTone, w)
             removeAllViews(R.id.widget_week)
             val compact = w < 215 || h in 86..95 || h < 60
             for (day in model.weekDays) {
@@ -942,9 +943,9 @@ object HomeWidgets {
                 cell.setTextViewTextSize(R.id.day_content, TypedValue.COMPLEX_UNIT_SP,
                     if (w < 240) 11f else 14f)
                 val tone = academicTone(day.kind, day.isSwap)
-                cell.setTextColor(R.id.day_content, when {
-                    day.isToday -> android.graphics.Color.WHITE
-                    day.kind == AcademicDayKind.INSTRUCTIONAL && !day.isSwap -> 0xFF0F172A.toInt()
+                cell.applyColor(context, R.id.day_content, when {
+                    day.isToday -> R.color.widget_day_today_fg
+                    day.kind == AcademicDayKind.INSTRUCTIONAL && !day.isSwap -> R.color.widget_ink_primary
                     else -> toneTextColor(tone)
                 })
                 if (day.isToday) cell.setInt(R.id.day_content, "setBackgroundResource", R.drawable.widget_day_today_light)
@@ -957,7 +958,7 @@ object HomeWidgets {
             if (h >= 124) {
                 val event = model.bannerText.substringAfter(" · ", model.bannerText)
                     .takeIf { model.bannerText.startsWith("Day ") } ?: model.bannerText
-                footer("${model.bannerPill}  ·  $event", model.bannerTone)
+                footer(context, "${model.bannerPill}  ·  $event", model.bannerTone)
             }
             for (event in model.upcomingEvents.filterNot { model.bannerText.contains(it.title) }
                 .take(((h - 156) / 36).coerceAtLeast(0))) {
@@ -967,7 +968,7 @@ object HomeWidgets {
 
         render(TasksWidget::class.java, R.layout.widget_tasks_layout, MainActivity.OPEN_TASKS) { w, h ->
             val model = tasks
-            heading("Tasks", model.badgeText, model.badgeTone, w)
+            heading(context, "Tasks", model.badgeText, model.badgeTone, w)
             setOnClickPendingIntent(R.id.widget_add, launchIntent(context, MainActivity.ADD_TASK, 301))
             visible(R.id.widget_empty, model.rows.isEmpty())
             visible(R.id.widget_meta, h >= 106 || h in 60..85)
@@ -979,15 +980,15 @@ object HomeWidgets {
                     check = toggleTaskIntent(context, item.taskId, 400 + index))
             }
             val more = model.totalOpen - capacity
-            if (more > 0 && h >= 74 + capacity * 36) footer(if (more == 1) "1 more task" else "$more more tasks", WidgetTone.MUTED)
-            if (model.rows.isEmpty() && h >= 158) model.nextMilestoneHint?.let { footer(it, WidgetTone.MUTED) }
+            if (more > 0 && h >= 74 + capacity * 36) footer(context, if (more == 1) "1 more task" else "$more more tasks", WidgetTone.MUTED)
+            if (model.rows.isEmpty() && h >= 158) model.nextMilestoneHint?.let { footer(context, it, WidgetTone.MUTED) }
         }
 
         render(AttendanceWidget::class.java, R.layout.widget_attendance_layout, ACTION_OPEN_ATTENDANCE) { w, h ->
             val model = attendance
-            heading("Attendance", "Target ${model.target}%", WidgetTone.MUTED, w)
+            heading(context, "Attendance", "Target ${model.target}%", WidgetTone.MUTED, w)
             setImageViewBitmap(R.id.widget_ring, getOrRenderAttendanceRingBitmap(
-                model.rawPercentage, model.target, model.healthTone))
+                context, model.rawPercentage, model.target, model.healthTone))
             setTextViewText(R.id.widget_percent, model.percentText)
             setTextViewTextSize(R.id.widget_percent, TypedValue.COMPLEX_UNIT_SP,
                 if (h < 75 || h in 86..115) 12f else 17f)
@@ -997,7 +998,7 @@ object HomeWidgets {
             setTextViewText(R.id.widget_title, model.emptyHint ?: model.healthLabel)
             setTextViewTextSize(R.id.widget_title, TypedValue.COMPLEX_UNIT_SP,
                 if (model.emptyHint != null || w < 270) 14f else 17f)
-            setTextColor(R.id.widget_title, toneTextColor(model.healthTone))
+            applyColor(context, R.id.widget_title, toneTextColor(model.healthTone))
             visible(R.id.widget_meta, h >= 96 || h in 60..85)
             setTextViewText(R.id.widget_meta, if (w >= 260 && model.rawPercentage != null) "${model.conductedMeta} attended" else model.conductedMeta)
             for (item in model.rows.take(((h - 136) / 36).coerceAtLeast(0))) {
@@ -1010,17 +1011,17 @@ object HomeWidgets {
     private fun RemoteViews.visible(id: Int, show: Boolean) =
         setViewVisibility(id, if (show) View.VISIBLE else View.GONE)
 
-    private fun RemoteViews.heading(label: String, detail: String, tone: WidgetTone, width: Int) {
+    private fun RemoteViews.heading(context: Context, label: String, detail: String, tone: WidgetTone, width: Int) {
         setTextViewText(R.id.widget_heading, label)
         visible(R.id.widget_badge, width >= 260)
         setTextViewText(R.id.widget_badge, detail)
-        setTextColor(R.id.widget_badge, toneTextColor(tone))
+        applyColor(context, R.id.widget_badge, toneTextColor(tone))
     }
 
-    private fun RemoteViews.footer(label: String, tone: WidgetTone) {
+    private fun RemoteViews.footer(context: Context, label: String, tone: WidgetTone) {
         visible(R.id.widget_footer, true)
         setTextViewText(R.id.widget_footer, label)
-        setTextColor(R.id.widget_footer, toneTextColor(tone))
+        applyColor(context, R.id.widget_footer, toneTextColor(tone))
     }
 
     private fun RemoteViews.row(
@@ -1034,14 +1035,14 @@ object HomeWidgets {
         val row = RemoteViews(context.packageName, R.layout.widget_row)
         row.setTextViewText(R.id.row_title, title)
         row.setTextViewText(R.id.row_note, note)
-        row.setTextColor(R.id.row_note, toneTextColor(tone))
+        row.applyColor(context, R.id.row_note, toneTextColor(tone))
         if (time != null) {
             row.visible(R.id.row_time, true)
             row.setTextViewText(R.id.row_time, time)
         }
         if (check != null) {
             row.visible(R.id.row_check, true)
-            row.setInt(R.id.row_check, "setColorFilter", toneTextColor(tone))
+            row.applyColor(context, R.id.row_check, toneTextColor(tone), "setColorFilter")
             row.setContentDescription(R.id.row_check, "Complete $title")
             row.setOnClickPendingIntent(R.id.row_check, check)
         }
@@ -1049,21 +1050,23 @@ object HomeWidgets {
     }
 
     private fun getOrRenderAttendanceRingBitmap(
+        context: Context,
         percent: Float?,
         target: Int,
         tone: WidgetTone,
     ): Bitmap {
         val pctKey = percent?.roundToInt()?.coerceIn(0, 100) ?: -1
-        val key = "ring_${pctKey}_${target}_${tone.name}"
+        val key = "ring_${pctKey}_${target}_${tone.name}_${context.getColor(R.color.widget_ring_track)}"
         synchronized(ringBitmapCache) {
             ringBitmapCache.get(key)?.takeIf { !it.isRecycled }?.let { return it }
-            val bmp = renderAttendanceRingBitmap(percent, target, tone)
+            val bmp = renderAttendanceRingBitmap(context, percent, target, tone)
             ringBitmapCache.put(key, bmp)
             return bmp
         }
     }
 
     private fun renderAttendanceRingBitmap(
+        context: Context,
         percent: Float?,
         target: Int,
         tone: WidgetTone,
@@ -1079,7 +1082,7 @@ object HomeWidgets {
             style = Paint.Style.STROKE
             strokeCap = Paint.Cap.ROUND
             strokeWidth = stroke
-            color = 0xFFE2E8F0.toInt()
+            color = context.getColor(R.color.widget_ring_track)
         }
         canvas.drawArc(bounds, 135f, 270f, false, trackPaint)
 
@@ -1090,12 +1093,7 @@ object HomeWidgets {
                     style = Paint.Style.STROKE
                     strokeCap = Paint.Cap.ROUND
                     strokeWidth = stroke
-                    color = when (tone) {
-                        WidgetTone.DANGER -> toneTextColor(WidgetTone.DANGER)
-                        WidgetTone.WARNING -> toneTextColor(WidgetTone.WARNING)
-                        WidgetTone.SAFE -> toneTextColor(WidgetTone.SAFE)
-                        else -> toneTextColor(WidgetTone.COBALT)
-                    }
+                    color = context.getColor(toneTextColor(tone))
                 }
                 canvas.drawArc(bounds, 135f, 270f * fraction, false, activePaint)
             }
@@ -1112,7 +1110,7 @@ object HomeWidgets {
             style = Paint.Style.STROKE
             strokeCap = Paint.Cap.ROUND
             strokeWidth = 4.2f
-            color = 0xFF0F172A.toInt()
+            color = context.getColor(R.color.widget_ink_primary)
         }
         canvas.drawLine(
             (cx + innerR * cos(targetAngleRad)).toFloat(),
@@ -1329,14 +1327,19 @@ object HomeWidgets {
         )
     }
 
-    private fun toneTextColor(tone: WidgetTone): Int = when (tone) {
-        WidgetTone.COBALT -> 0xFF2058D6.toInt()
-        WidgetTone.SAFE -> 0xFF15803D.toInt()
-        WidgetTone.WARNING -> 0xFFB45309.toInt()
-        WidgetTone.DANGER -> 0xFFDC2626.toInt()
-        WidgetTone.EXAM -> 0xFFC2410C.toInt()
-        WidgetTone.FEST -> 0xFF7C3AED.toInt()
-        WidgetTone.MUTED -> 0xFF525D70.toInt()
+    // Let the launcher resolve the color again when Android switches night mode.
+    private fun RemoteViews.applyColor(context: Context, id: Int, resource: Int, method: String = "setTextColor") {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setColor(id, method, resource)
+        else setInt(id, method, context.getColor(resource))
     }
 
+    private fun toneTextColor(tone: WidgetTone): Int = when (tone) {
+        WidgetTone.COBALT -> R.color.widget_link
+        WidgetTone.SAFE -> R.color.widget_safe
+        WidgetTone.WARNING -> R.color.widget_warning
+        WidgetTone.DANGER -> R.color.widget_danger
+        WidgetTone.EXAM -> R.color.widget_exam
+        WidgetTone.FEST -> R.color.widget_fest
+        WidgetTone.MUTED -> R.color.widget_note
+    }
 }

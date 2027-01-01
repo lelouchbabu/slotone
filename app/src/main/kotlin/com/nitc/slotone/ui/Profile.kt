@@ -2,6 +2,20 @@ package com.nitc.slotone.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import com.nitc.slotone.viewmodel.NavTab
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,93 +67,82 @@ import com.nitc.slotone.ui.components.SheetDragHandle
 import com.nitc.slotone.ui.theme.SlotOneColors
 import com.nitc.slotone.viewmodel.CloudSyncStatus
 import com.nitc.slotone.viewmodel.CloudUserProfile
-import com.nitc.slotone.viewmodel.NavTab
 
-@Suppress("UNUSED_PARAMETER")
+private val dayFormat = DateTimeFormatter.ofPattern("EEEE, d MMM", Locale.ENGLISH)
+
 @Composable
 internal fun PageHeader(
     tab: NavTab,
-    onShare: () -> Unit,
+    selectedDate: String,
     user: CloudUserProfile?,
     updateVersion: String?,
     onOpenUpdate: () -> Unit,
     onProfile: () -> Unit,
+    onSettings: () -> Unit,
+    onToday: () -> Unit,
+    onEditDay: () -> Unit,
 ) {
     val c = SlotOneColors
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(c.Canvas)
-            .statusBarsPadding()
-            .heightIn(min = 52.dp)
-            .padding(start = 20.dp, end = 9.dp),
+        modifier = Modifier.fillMaxWidth().statusBarsPadding()
+            .padding(horizontal = 18.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BrandMark(21.dp)
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = "SlotOne",
-                color = c.InkPrimary,
-                fontSize = 15.sp,
-                lineHeight = 18.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.3).sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        if (updateVersion != null) {
-            HeaderShortcut(
-                description = "Update to v$updateVersion",
-                onClick = onOpenUpdate,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.SystemUpdate,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = c.Accent,
-                )
+        BrandMark(22.dp)
+        Spacer(Modifier.width(14.dp))
+        Box(Modifier.weight(1f)) {
+            if (tab == NavTab.TODAY) {
+                var expanded by remember { mutableStateOf(false) }
+                val date = remember(selectedDate) { LocalDate.parse(selectedDate) }
+                Row(
+                    Modifier.clip(CircleShape).background(c.Toolbar)
+                        .clickable(role = Role.Button) { expanded = true }
+                        .heightIn(min = 40.dp).padding(start = 15.dp, end = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Text(
+                        date.format(dayFormat), Modifier.weight(1f, fill = false),
+                        color = c.InkPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(17.dp), tint = c.InkMuted)
+                }
+                DropdownMenu(expanded, { expanded = false }, containerColor = c.SurfaceElevated) {
+                    DropdownMenuItem(text = { Text("Go to today") }, onClick = { expanded = false; onToday() })
+                    DropdownMenuItem(
+                        text = { Text("Edit ${date.dayOfMonth} ${date.format(DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH))}") },
+                        onClick = { expanded = false; onEditDay() },
+                    )
+                }
+            } else {
+                val title = when (tab) {
+                    NavTab.TIMETABLE -> "Timetable"
+                    NavTab.CALENDAR -> "Planner"
+                    NavTab.ATTENDANCE -> "Attendance"
+                    NavTab.TOOLS -> "Campus"
+                    NavTab.TODAY -> "Today"
+                }
+                Text(title, style = MaterialTheme.typography.titleLarge, color = c.InkPrimary)
             }
         }
-
-        HeaderShortcut(
-            description = "Share timetable by QR code",
-            onClick = onShare,
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.QrCode2,
-                contentDescription = null,
-                modifier = Modifier.size(21.dp),
-                tint = c.InkSecondary,
-            )
+        Spacer(Modifier.width(8.dp))
+        if (updateVersion != null) {
+            HeaderShortcut("Update to v$updateVersion", onOpenUpdate, CircleShape) {
+                Icon(Icons.Rounded.SystemUpdate, null, Modifier.size(19.dp), tint = c.Accent)
+            }
+            Spacer(Modifier.width(6.dp))
         }
-
-        val initial = user?.displayName?.trim()?.take(1).orEmpty()
-        HeaderShortcut(
-            description = if (updateVersion != null) "Profile, update available" else "Profile",
-            onClick = onProfile,
-        ) {
+        HeaderShortcut("Settings", onSettings, RoundedCornerShape(22.dp, 5.dp, 5.dp, 22.dp)) {
+            Icon(Icons.Outlined.Settings, null, Modifier.size(19.dp), tint = c.InkSecondary)
+        }
+        Spacer(Modifier.width(2.dp))
+        HeaderShortcut("Profile", onProfile, RoundedCornerShape(5.dp, 22.dp, 22.dp, 5.dp)) {
+            val initial = user?.displayName?.trim()?.take(1).orEmpty()
             if (initial.isEmpty()) {
-                Icon(
-                    imageVector = Icons.Outlined.PersonOutline,
-                    contentDescription = null,
-                    modifier = Modifier.size(22.dp),
-                    tint = c.InkSecondary,
-                )
+                Icon(Icons.Outlined.PersonOutline, null, Modifier.size(20.dp), tint = c.InkSecondary)
             } else {
-                Text(
-                    text = initial.uppercase(),
-                    color = c.Accent,
-                    fontSize = 15.sp,
-                    lineHeight = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                )
+                Text(initial.uppercase(), color = c.InkPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             }
         }
     }
@@ -149,16 +152,31 @@ internal fun PageHeader(
 private fun HeaderShortcut(
     description: String,
     onClick: () -> Unit,
+    shape: androidx.compose.ui.graphics.Shape,
     content: @Composable () -> Unit,
 ) {
     Box(
-        modifier = Modifier
-            .size(44.dp)
+        modifier = Modifier.size(46.dp, 40.dp).clip(shape).background(SlotOneColors.Toolbar)
             .semantics(mergeDescendants = true) { contentDescription = description }
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         content()
+    }
+}
+
+@Composable
+internal fun SheetTitle(title: String, onClose: () -> Unit) {
+    val c = SlotOneColors
+    Box(Modifier.fillMaxWidth().heightIn(min = 52.dp), contentAlignment = Alignment.Center) {
+        Text(title, Modifier.padding(horizontal = 42.dp), style = MaterialTheme.typography.titleMedium, color = c.InkPrimary)
+        Box(
+            Modifier.align(Alignment.CenterEnd).size(36.dp).clip(CircleShape)
+                .background(c.Toolbar).clickable(role = Role.Button, onClick = onClose),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Rounded.Close, "Close", Modifier.size(18.dp), tint = c.InkPrimary)
+        }
     }
 }
 
@@ -182,7 +200,7 @@ internal fun ProfileSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = c.Surface,
+        containerColor = c.Sheet,
         scrimColor = c.SheetScrim,
         dragHandle = { SheetDragHandle() },
     ) {
@@ -194,31 +212,12 @@ internal fun ProfileSheet(
                 .padding(horizontal = 20.dp)
                 .padding(top = 6.dp, bottom = 20.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-            ) {
-                BrandMark(16.dp)
-                Text(
-                    text = "SLOTONE",
-                    color = c.InkMuted,
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 1.1.sp,
-                )
+            SheetTitle("Profile", onDismiss)
+            Spacer(Modifier.height(12.dp))
+            user?.displayName?.takeIf { it.isNotBlank() }?.let {
+                Text(it, style = MaterialTheme.typography.titleLarge, color = c.InkPrimary)
+                Spacer(Modifier.height(4.dp))
             }
-
-            Spacer(Modifier.height(10.dp))
-
-            Text(
-                text = user?.displayName?.ifBlank { "My profile" } ?: "My profile",
-                style = MaterialTheme.typography.headlineMedium,
-                color = c.InkPrimary,
-            )
-
-            Spacer(Modifier.height(4.dp))
-
             val status = when {
                 user == null || syncStatus == CloudSyncStatus.LOCAL -> "Saved on this device"
                 syncStatus == CloudSyncStatus.SYNCING -> "Syncing…"
@@ -241,36 +240,35 @@ internal fun ProfileSheet(
                 )
             }
 
-            Spacer(Modifier.height(20.dp))
-            HorizontalDivider(color = c.Hairline)
-
-            ProfileAction(Icons.Outlined.QrCode2, "My QR code", onShare)
-            HorizontalDivider(color = c.Hairline)
-            ProfileAction(Icons.Outlined.QrCodeScanner, "Scan a friend’s QR code", onScan)
-            HorizontalDivider(color = c.Hairline)
-            ProfileAction(Icons.Outlined.Settings, "Settings", onSettings)
-
-            if (update != null) {
+            Spacer(Modifier.height(16.dp))
+            Column(Modifier.clip(RoundedCornerShape(16.dp)).background(c.SurfaceElevated)) {
+                ProfileAction(Icons.Outlined.QrCode2, "My QR code", onShare)
                 HorizontalDivider(color = c.Hairline)
-                ProfileAction(
-                    icon = Icons.Rounded.SystemUpdate,
-                    title = "Update to v$update",
-                    onClick = onUpdate,
-                    tint = c.Accent,
-                )
-            }
+                ProfileAction(Icons.Outlined.QrCodeScanner, "Scan a friend’s QR code", onScan)
+                HorizontalDivider(color = c.Hairline)
+                ProfileAction(Icons.Outlined.Settings, "Settings", onSettings)
 
-            HorizontalDivider(color = c.Hairline)
+                if (update != null) {
+                    HorizontalDivider(color = c.Hairline)
+                    ProfileAction(
+                        icon = Icons.Rounded.SystemUpdate,
+                        title = "Update to v$update",
+                        onClick = onUpdate,
+                        tint = c.Accent,
+                    )
+                }
+
+            }
             Spacer(Modifier.height(18.dp))
 
             if (user == null) {
                 Button(
                     onClick = onSignIn,
                     enabled = !pending,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = c.Action,
-                        contentColor = c.OnAction,
+                        containerColor = c.AccentButton,
+                        contentColor = c.OnAccent,
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -311,7 +309,7 @@ private fun ProfileAction(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 54.dp),
+            .heightIn(min = 54.dp).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(

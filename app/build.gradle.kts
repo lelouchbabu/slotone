@@ -11,8 +11,8 @@ android {
     applicationId = "com.nitc.slotone"
     minSdk = 26
     targetSdk = 36
-    versionCode = 22
-    versionName = "2.18.0"
+    versionCode = 25
+    versionName = "2.20.0"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 

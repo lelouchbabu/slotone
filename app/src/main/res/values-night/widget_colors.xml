@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Gallery Light Widget Tokens (auto-used by initialLayout & widget picker previews) -->
-    <color name="widget_bg">#FFFFFF</color>
+    <!-- Dark widget colors (auto-used by initialLayout & widget picker previews) -->
+    <color name="widget_bg">#141418</color>
     <color name="widget_bg_border">#DCE4F0</color>
     <color name="widget_bg_rim">#FFFFFF</color>
 
@@ -13,18 +13,18 @@
     <color name="widget_hero_end">#E1ECFF</color>
     <color name="widget_hero_border">#BFDBFE</color>
 
-    <color name="widget_ink_primary">#0F172A</color>
-    <color name="widget_ink_secondary">#475569</color>
-    <color name="widget_ink_muted">#64748B</color>
-    <color name="widget_hero_ink_primary">#0F172A</color>
-    <color name="widget_hero_ink_secondary">#475569</color>
+    <color name="widget_ink_primary">#F4F4F6</color>
+    <color name="widget_ink_secondary">#CBCBD0</color>
+    <color name="widget_ink_muted">#A7A7B0</color>
+    <color name="widget_hero_ink_primary">#19191E</color>
+    <color name="widget_hero_ink_secondary">#494950</color>
 
-    <color name="widget_accent">#2563EB</color>
-    <color name="widget_safe">#15803D</color>
-    <color name="widget_warning">#B45309</color>
-    <color name="widget_danger">#DC2626</color>
-    <color name="widget_exam">#C2410C</color>
-    <color name="widget_fest">#7C3AED</color>
+    <color name="widget_accent">#89B4FF</color>
+    <color name="widget_safe">#88C4A1</color>
+    <color name="widget_warning">#E1BB7D</color>
+    <color name="widget_danger">#ED958C</color>
+    <color name="widget_exam">#F9A77E</color>
+    <color name="widget_fest">#BBACDB</color>
 
     <color name="widget_divider">#E2E8F0</color>
 
@@ -43,10 +43,23 @@
     <color name="widget_pill_muted_bg">#EBF0F7</color>
     <color name="widget_pill_muted_border">#CBD5E1</color>
 
-    <color name="widget_progress_track_cobalt">#D7E5FD</color>
+    <color name="widget_progress_track_cobalt">#364356</color>
     <color name="widget_progress_track_safe">#D9F4E5</color>
 
     <color name="widget_day_today_bg">#2563EB</color>
     <color name="widget_day_today_fg">#FFFFFF</color>
-    <color name="widget_ring_track">#E2E8F0</color>
+    <color name="widget_ring_track">#424249</color>
+
+    <color name="widget_paper_today">#242321</color>
+    <color name="widget_paper_tasks">#24212E</color>
+    <color name="widget_paper_attendance">#182824</color>
+    <color name="widget_paper_label">#303845</color>
+    <color name="widget_calendar_header">#202638</color>
+    <color name="widget_poster_tint">#DC080809</color>
+    <color name="widget_refresh">#CBCBD0</color>
+    <color name="widget_status">#E1BB7D</color>
+    <color name="widget_link">#89B4FF</color>
+    <color name="widget_note">#A7A7B0</color>
+    <color name="widget_fade_today">#FA242321</color>
+    <color name="widget_fade_tasks">#FA24212E</color>
 </resources>

@@ -27,12 +27,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
@@ -45,12 +53,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +67,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -67,6 +76,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowInsetsControllerCompat
 import com.nitc.slotone.BuildConfig
 import com.nitc.slotone.data.AppReleaseInfo
 import com.nitc.slotone.data.NitcSlots
@@ -85,11 +97,12 @@ import com.nitc.slotone.model.SessionState
 import com.nitc.slotone.model.SlotCategory
 import com.nitc.slotone.model.Subject
 import com.nitc.slotone.model.SubjectColorId
+import com.nitc.slotone.model.ThemeMode
 import com.nitc.slotone.model.UserSettings
 import com.nitc.slotone.model.WeekdayKey
+import com.nitc.slotone.ui.SheetTitle
 import com.nitc.slotone.ui.components.SheetDragHandle
 import com.nitc.slotone.ui.components.SheetHeaderBar
-import com.nitc.slotone.ui.components.StatusPill
 import com.nitc.slotone.ui.components.SurfaceCard
 import com.nitc.slotone.ui.components.bounceClick
 import com.nitc.slotone.ui.theme.SlotOneColors
@@ -393,6 +406,7 @@ private fun IsoDatePickerDialog(
         selectedDayContainerColor = SlotOneColors.Action,
         todayContentColor = SlotOneColors.Accent,
         todayDateBorderColor = SlotOneColors.Accent,
+        dividerColor = SlotOneColors.Hairline,
     )
     DatePickerDialog(
         onDismissRequest = onDismiss,
@@ -1754,6 +1768,64 @@ fun CalendarDayOverrideSheet(
 // Settings
 // ---------------------------------------------------------------------------
 @Composable
+private fun AppearanceSelector(current: ThemeMode, onSelect: (ThemeMode) -> Unit) {
+    val c = SlotOneColors
+    Row(
+        Modifier.fillMaxWidth().selectableGroup()
+            .background(c.SurfaceMuted, RoundedCornerShape(10.dp))
+            .padding(3.dp),
+    ) {
+        ThemeMode.entries.forEach { mode ->
+            val active = mode == current
+            Box(
+                Modifier.weight(1f)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (active) c.Surface else Color.Transparent)
+                    .selectable(selected = active, role = Role.RadioButton) {
+                        if (!active) onSelect(mode)
+                    }
+                    .heightIn(min = 44.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = mode.label,
+                    fontSize = 14.sp,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    color = if (active) c.InkPrimary else c.InkMuted,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsRow(
+    title: String,
+    detail: String? = null,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+    trailing: @Composable () -> Unit = {
+        Icon(Icons.Rounded.ChevronRight, null, tint = SlotOneColors.InkSubtle, modifier = Modifier.size(18.dp))
+    },
+) {
+    val c = SlotOneColors
+    Row(
+        Modifier.fillMaxWidth()
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .heightIn(min = 54.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = c.InkPrimary)
+            if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = c.InkMuted)
+        }
+        trailing()
+    }
+}
+
+@Composable
 fun SettingsSheet(
     settings: UserSettings,
     availableUpdate: AppReleaseInfo?,
@@ -1774,388 +1846,165 @@ fun SettingsSheet(
     var archivePromptOpen by remember { mutableStateOf(false) }
     var nextSemesterTitle by remember { mutableStateOf("Monsoon Semester 2027–28 · NITC") }
 
+    var showTargets by remember { mutableStateOf(false) }
+    val c = SlotOneColors
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = SlotOneColors.Surface,
-        scrimColor = SlotOneColors.SheetScrim,
+        containerColor = c.Sheet,
+        scrimColor = c.SheetScrim,
         dragHandle = { SheetDragHandle() },
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
-        val cardSurface = if (SlotOneColors.dark) SlotOneColors.SurfaceElevated else SlotOneColors.Surface
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 26.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            SheetHeaderBar(
-                title = "Settings",
-                subtitle = settings.semesterName,
-                onClose = onDismiss,
-            )
-
-            // Academic Calendar + Target Attendance
-            SurfaceCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                backgroundColor = cardSurface,
-                borderColor = SlotOneColors.Hairline,
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text(
-                                text = "NITC Winter 2026–27 Calendar",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = SlotOneColors.InkPrimary,
-                            )
-                            Text(
-                                text = "Auto-apply holidays, exams, Ragam & Friday-timetable swaps.",
-                                fontSize = 11.5.sp,
-                                lineHeight = 16.sp,
-                                color = SlotOneColors.InkSecondary,
-                            )
-                        }
-                        Switch(
-                            checked = settings.respectAcademicCalendar,
-                            onCheckedChange = { checked ->
-                                onUpdateSettings { it.copy(respectAcademicCalendar = checked) }
-                            },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = SlotOneColors.OnAccent,
-                                checkedTrackColor = SlotOneColors.AccentButton,
-                                checkedBorderColor = Color.Transparent,
-                                uncheckedThumbColor = SlotOneColors.InkSecondary,
-                                uncheckedTrackColor = SlotOneColors.SurfaceMuted,
-                                uncheckedBorderColor = SlotOneColors.HairlineStrong,
-                            ),
-                        )
-                    }
-
-                    HorizontalDivider(thickness = 0.75.dp, color = SlotOneColors.Hairline)
-
-                    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = "Target Attendance",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = SlotOneColors.InkPrimary,
-                            )
-                            StatusPill(
-                                text = "${settings.targetAttendance}%",
-                                bg = SlotOneColors.AccentSoft,
-                                fg = SlotOneColors.Accent,
-                                border = SlotOneColors.AccentBorder,
-                                mono = true,
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            listOf(75, 80, 85, 90).forEach { pct ->
-                                val active = settings.targetAttendance == pct
-                                val pillBg by animateColorAsState(
-                                    if (active) SlotOneColors.AccentButton else SlotOneColors.SurfaceMuted,
-                                    label = "targetPctBg_$pct",
-                                )
-                                val pillFg by animateColorAsState(
-                                    if (active) SlotOneColors.OnAccent else SlotOneColors.InkPrimary,
-                                    label = "targetPctFg_$pct",
-                                )
-                                Surface(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .bounceClick(
-                                            haptic = true,
-                                            onClick = { onUpdateSettings { it.copy(targetAttendance = pct) } },
-                                        ),
-                                    shape = RoundedCornerShape(13.dp),
-                                    color = pillBg,
-                                    tonalElevation = 0.dp,
-                                    border = if (!active) BorderStroke(0.8.dp, SlotOneColors.Hairline) else null,
-                                ) {
-                                    Box(modifier = Modifier.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
-                                        Text(
-                                            text = "$pct%",
-                                            fontSize = 13.sp,
-                                            fontFamily = FontFamily.Monospace,
-                                            fontWeight = FontWeight.Bold,
-                                            color = pillFg,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // In-App Auto-Updater (GitHub Releases)
-            SurfaceCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                backgroundColor = cardSurface,
-                borderColor = SlotOneColors.Hairline,
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("App Updates", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.InkPrimary)
-                            Text(
-                                text = "Installed v${BuildConfig.VERSION_NAME}",
-                                fontSize = 11.5.sp,
-                                fontFamily = FontFamily.Monospace,
-                                color = SlotOneColors.InkMuted,
-                            )
-                        }
-                        if (availableUpdate != null) {
-                            StatusPill(
-                                text = "v${availableUpdate.versionName} Ready",
-                                bg = SlotOneColors.AccentSoft,
-                                fg = SlotOneColors.Accent,
-                                border = SlotOneColors.AccentBorder,
-                                mono = true,
-                            )
-                        }
-                    }
-
-                    if (availableUpdate != null) {
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .bounceClick(haptic = true, onClick = onOpenUpdateSheet),
-                            shape = RoundedCornerShape(14.dp),
-                            color = SlotOneColors.AccentButton,
-                            tonalElevation = 0.dp,
-                        ) {
-                            Box(modifier = Modifier.padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = "Download & Install v${availableUpdate.versionName}",
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = SlotOneColors.OnAccent,
-                                )
-                            }
-                        }
-                    } else {
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .bounceClick(enabled = !checkingUpdate, haptic = true, onClick = onCheckForUpdates),
-                            shape = RoundedCornerShape(14.dp),
-                            color = SlotOneColors.SurfaceMuted,
-                            tonalElevation = 0.dp,
-                            border = BorderStroke(0.85.dp, SlotOneColors.HairlineStrong),
-                        ) {
-                            Box(modifier = Modifier.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = if (checkingUpdate) "Checking for updates..." else "Check for Updates",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = SlotOneColors.InkPrimary,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Semester Archive & Calendar Export (.ics)
-            SurfaceCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                backgroundColor = cardSurface,
-                borderColor = SlotOneColors.Hairline,
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text(
-                        text = "Semester & Export",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = SlotOneColors.InkPrimary,
-                    )
-                    if (hasSubjects) {
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .bounceClick(haptic = true, onClick = onExportIcs),
-                            shape = RoundedCornerShape(14.dp),
-                            color = SlotOneColors.SurfaceMuted,
-                            border = BorderStroke(0.85.dp, SlotOneColors.HairlineStrong),
-                        ) {
-                            Box(modifier = Modifier.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = "Export schedule (.ics) to Calendar",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = SlotOneColors.InkPrimary,
-                                )
-                            }
-                        }
-
-                        if (!archivePromptOpen) {
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .bounceClick(haptic = true) { archivePromptOpen = true },
-                                shape = RoundedCornerShape(14.dp),
-                                color = SlotOneColors.AccentSoft,
-                                border = BorderStroke(0.85.dp, SlotOneColors.AccentBorder),
-                            ) {
-                                Box(modifier = Modifier.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = "Archive & start next semester",
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = SlotOneColors.Accent,
-                                    )
-                                }
-                            }
-                        } else {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SlotOneTextField(
-                                    value = nextSemesterTitle,
-                                    onValueChange = { nextSemesterTitle = it.take(60) },
-                                    label = "New semester label",
-                                    placeholder = "Monsoon Semester 2027–28 · NITC",
-                                )
-                                Text(
-                                    text = "Saves your current attendance summary locally, clears courses for a fresh slate, and keeps friends & preferences.",
-                                    fontSize = 11.5.sp,
-                                    color = SlotOneColors.InkMuted,
-                                    lineHeight = 16.sp,
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Surface(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .bounceClick { archivePromptOpen = false },
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = SlotOneColors.SurfaceMuted,
-                                    ) {
-                                        Box(modifier = Modifier.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                                            Text("Cancel", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.InkSecondary)
-                                        }
-                                    }
-                                    Surface(
-                                        modifier = Modifier
-                                            .weight(1.4f)
-                                            .bounceClick(haptic = true) {
-                                                onArchiveSemester(nextSemesterTitle)
-                                                archivePromptOpen = false
-                                                onDismiss()
-                                            },
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = SlotOneColors.AccentButton,
-                                    ) {
-                                        Box(modifier = Modifier.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                                            Text("Archive & rollover", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.OnAccent)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        Text(
-                            text = "Add courses to export your schedule as .ics or archive a completed semester.",
-                            fontSize = 12.sp,
-                            color = SlotOneColors.InkMuted,
-                        )
-                    }
-
-                    if (archivedSemesters.isNotEmpty()) {
-                        HorizontalDivider(thickness = 0.75.dp, color = SlotOneColors.Hairline)
-                        Text(
-                            text = "Archived semesters (${archivedSemesters.size})",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = SlotOneColors.InkSecondary,
-                        )
-                        archivedSemesters.forEach { arch ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = arch.semesterName,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = SlotOneColors.InkPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    val pct = arch.overallPercentage?.let { "${it.toString().removeSuffix(".0")}%" } ?: "—"
-                                    Text(
-                                        text = "${arch.subjects.size} courses · $pct overall (${arch.totalPresent}/${arch.totalConducted})",
-                                        fontSize = 11.5.sp,
-                                        color = SlotOneColors.InkMuted,
-                                    )
-                                }
-                                TextButton(onClick = { onDeleteArchive(arch.id) }) {
-                                    Text("Delete", fontSize = 12.sp, color = SlotOneColors.Danger)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Workspace Data Controls
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .bounceClick(haptic = true, onClick = {
-                        if (!confirmClear) {
-                            confirmClear = true
-                        } else {
-                            onClearAllData()
-                            onDismiss()
-                        }
-                    }),
-                shape = RoundedCornerShape(16.dp),
-                color = if (confirmClear) SlotOneColors.DangerButton else SlotOneColors.DangerSoft,
-                tonalElevation = 0.dp,
-                border = BorderStroke(0.85.dp, if (confirmClear) Color.Transparent else SlotOneColors.DangerBorder),
-            ) {
-                Box(modifier = Modifier.padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = if (confirmClear) "Tap again to clear all courses & tasks" else "Clear All Data",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (confirmClear) SlotOneColors.OnDangerButton else SlotOneColors.Danger,
-                    )
-                }
+        // The sheet owns a separate window whose bar colors are set when it opens.
+        val view = LocalView.current
+        LaunchedEffect(view, c.dark) {
+            val window = (view.parent as? DialogWindowProvider)?.window ?: return@LaunchedEffect
+            WindowInsetsControllerCompat(window, view).apply {
+                isAppearanceLightStatusBars = !c.dark
+                isAppearanceLightNavigationBars = !c.dark
             }
         }
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                .navigationBarsPadding().padding(horizontal = 18.dp).padding(bottom = 16.dp),
+        ) {
+            SheetTitle("Settings", onDismiss)
+            Spacer(Modifier.height(14.dp))
+            Text("Appearance", fontSize = 13.sp, color = c.InkMuted, modifier = Modifier.padding(start = 4.dp))
+            Spacer(Modifier.height(10.dp))
+            AppearanceSelector(settings.themeMode) { mode ->
+                onUpdateSettings { it.copy(themeMode = mode) }
+            }
+            Spacer(Modifier.height(18.dp))
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.SurfaceElevated)) {
+                SettingsRow("Attendance target", onClick = { showTargets = true }) {
+                    Box {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("${settings.targetAttendance}%", color = c.InkPrimary, style = MaterialTheme.typography.titleMedium)
+                            Icon(Icons.Rounded.KeyboardArrowDown, null, tint = c.InkMuted, modifier = Modifier.size(18.dp))
+                        }
+                        DropdownMenu(expanded = showTargets, onDismissRequest = { showTargets = false }, containerColor = c.SurfaceElevated) {
+                            listOf(75, 80, 85, 90).forEach { target ->
+                                DropdownMenuItem(
+                                    text = { Text("$target%") },
+                                    trailingIcon = {
+                                        if (target == settings.targetAttendance) Icon(Icons.Rounded.Check, "Selected", tint = c.Accent)
+                                    },
+                                    onClick = {
+                                        showTargets = false
+                                        onUpdateSettings { it.copy(targetAttendance = target) }
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+                SheetHairline(Modifier.padding(horizontal = 16.dp))
+                Row(
+                    Modifier.fillMaxWidth().toggleable(
+                        value = settings.respectAcademicCalendar,
+                        role = Role.Switch,
+                        onValueChange = { checked -> onUpdateSettings { it.copy(respectAcademicCalendar = checked) } },
+                    ).padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Use NITC calendar", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = c.InkPrimary)
+                        Text("Adjust classes for holidays, exams and timetable swaps.", style = MaterialTheme.typography.bodySmall, color = c.InkMuted)
+                    }
+                    Switch(checked = settings.respectAcademicCalendar, onCheckedChange = null)
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.SurfaceElevated)) {
+                if (hasSubjects) {
+                    SettingsRow("Export timetable", onClick = onExportIcs) {
+                        Text(".ics", style = MaterialTheme.typography.bodyMedium, color = c.InkMuted)
+                    }
+                    SheetHairline(Modifier.padding(horizontal = 16.dp))
+                    SettingsRow("Archive semester", settings.semesterName, onClick = { archivePromptOpen = true })
+                    SheetHairline(Modifier.padding(horizontal = 16.dp))
+                }
+                archivedSemesters.forEach { arch ->
+                    val pct = arch.overallPercentage?.let { "${it.toString().removeSuffix(".0")}%" } ?: "—"
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(arch.semesterName, style = MaterialTheme.typography.titleSmall, color = c.InkPrimary)
+                            Text(
+                                "Archived · ${arch.subjects.size} courses · $pct (${arch.totalPresent}/${arch.totalConducted})",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = c.InkMuted,
+                            )
+                        }
+                        TextButton(onClick = { onDeleteArchive(arch.id) }) { Text("Delete", color = c.Danger) }
+                    }
+                    SheetHairline(Modifier.padding(horizontal = 16.dp))
+                }
+                SettingsRow(
+                    title = when {
+                        availableUpdate != null -> "Update to v${availableUpdate.versionName}"
+                        checkingUpdate -> "Checking for updates…"
+                        else -> "Check for updates"
+                    },
+                    enabled = availableUpdate != null || !checkingUpdate,
+                    onClick = if (availableUpdate != null) onOpenUpdateSheet else onCheckForUpdates,
+                ) {
+                    Text("v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium, color = c.InkMuted)
+                }
+            }
+            Text(
+                "Clear workspace",
+                modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { confirmClear = true }.padding(horizontal = 16.dp, vertical = 18.dp),
+                color = c.Danger,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+
+    if (archivePromptOpen) {
+        AlertDialog(
+            onDismissRequest = { archivePromptOpen = false },
+            title = { Text("Start a new semester?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text("Save this semester’s attendance on this device and clear current courses. Friends and settings stay in place.")
+                    SlotOneTextField(
+                        value = nextSemesterTitle,
+                        onValueChange = { nextSemesterTitle = it.take(60) },
+                        label = "Next semester",
+                        placeholder = "Monsoon Semester 2027–28 · NITC",
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = nextSemesterTitle.isNotBlank(),
+                    onClick = {
+                        onArchiveSemester(nextSemesterTitle)
+                        archivePromptOpen = false
+                        onDismiss()
+                    },
+                ) { Text("Archive and start") }
+            },
+            dismissButton = { TextButton(onClick = { archivePromptOpen = false }) { Text("Cancel") } },
+        )
+    }
+
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("Clear workspace?") },
+            text = { Text("This deletes courses, attendance, schedule changes and tasks, including synced records. This can’t be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onClearAllData()
+                    confirmClear = false
+                    onDismiss()
+                }) { Text("Clear workspace", color = c.Danger) }
+            },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
+        )
     }
 }

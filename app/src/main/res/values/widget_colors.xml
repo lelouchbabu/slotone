@@ -49,4 +49,17 @@
     <color name="widget_day_today_bg">#2563EB</color>
     <color name="widget_day_today_fg">#FFFFFF</color>
     <color name="widget_ring_track">#E2E8F0</color>
+
+    <color name="widget_paper_today">#FFF0CE</color>
+    <color name="widget_paper_tasks">#F2E8FF</color>
+    <color name="widget_paper_attendance">#DFF3E0</color>
+    <color name="widget_paper_label">#F5FFFFFF</color>
+    <color name="widget_calendar_header">#E3EEFF</color>
+    <color name="widget_poster_tint">#00000000</color>
+    <color name="widget_refresh">#52647C</color>
+    <color name="widget_status">#914700</color>
+    <color name="widget_link">#2058D6</color>
+    <color name="widget_note">#525D70</color>
+    <color name="widget_fade_today">#FAFFF0CE</color>
+    <color name="widget_fade_tasks">#FAF2E8FF</color>
 </resources>

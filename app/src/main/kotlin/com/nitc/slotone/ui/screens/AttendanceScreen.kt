@@ -244,15 +244,6 @@ fun AttendanceScreen(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
     ) {
-        item(key = "att_heading") {
-            Text(
-                text = "Attendance",
-                style = MaterialTheme.typography.headlineLarge,
-                color = SlotOneColors.InkPrimary,
-            )
-            Spacer(modifier = Modifier.height(18.dp))
-        }
-
         if (overall.perSubject.isEmpty()) {
             item(key = "att_no_subjects") {
                 HorizontalDivider(thickness = 0.75.dp, color = SlotOneColors.Hairline)

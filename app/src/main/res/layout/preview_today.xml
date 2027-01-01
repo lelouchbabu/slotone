@@ -10,6 +10,8 @@
         android:layout_height="match_parent"
         android:scaleType="fitXY"
         android:alpha="1.0"
+        android:tint="@color/widget_poster_tint"
+        android:tintMode="src_atop"
         android:src="@drawable/campus_poster" />
     <ImageView
         android:layout_width="match_parent"
@@ -45,7 +47,7 @@
                 android:paddingHorizontal="8dp"
                 android:paddingVertical="4dp"
                 android:background="@drawable/widget_label"
-                android:textColor="#2355C2" style="@style/WidgetDetail"
+                android:textColor="@color/widget_accent" style="@style/WidgetDetail"
                 android:text="Day 2/65"/>
             <ImageView
                 android:id="@+id/widget_refresh"
@@ -54,7 +56,7 @@
                 android:layout_width="32dp"
                 android:layout_height="32dp"
                 android:padding="7dp"
-                android:tint="#52647C"
+                android:tint="@color/widget_refresh"
                 android:contentDescription="Refresh"
                 android:src="@drawable/widget_ic_refresh"/>
         </LinearLayout>
@@ -76,7 +78,7 @@
                     android:id="@+id/widget_status"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textColor="#914700" style="@style/WidgetDetail"
+                    android:textColor="@color/widget_status" style="@style/WidgetDetail"
                     android:text="Up next   ·   A1"/>
                 <TextView
                     android:id="@+id/widget_title"

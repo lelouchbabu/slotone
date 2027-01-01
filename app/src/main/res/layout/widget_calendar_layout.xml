@@ -10,7 +10,7 @@
     android:gravity="center_vertical">
     <LinearLayout
         android:id="@+id/widget_header"
-        android:background="#E3EEFF"
+        android:background="@color/widget_calendar_header"
         android:paddingHorizontal="14dp"
         android:layout_width="match_parent"
         android:layout_height="38dp"
@@ -28,13 +28,13 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:maxWidth="112dp"
-            android:textColor="#2355C2" style="@style/WidgetDetail"/>
+            android:textColor="@color/widget_accent" style="@style/WidgetDetail"/>
         <ImageView
             android:id="@+id/widget_refresh"
             android:layout_width="32dp"
             android:layout_height="32dp"
             android:padding="7dp"
-            android:tint="#52647C"
+            android:tint="@color/widget_refresh"
             android:contentDescription="Refresh"
             android:src="@drawable/widget_ic_refresh"/>
     </LinearLayout>

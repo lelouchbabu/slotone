@@ -101,9 +101,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -227,49 +224,6 @@ fun ToolsScreen(
 
 private val toolPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp)
 
-private val ToolTabArrangement = object : Arrangement.Horizontal {
-    override val spacing: Dp = 16.dp
-
-    override fun Density.arrange(
-        totalSize: Int,
-        sizes: IntArray,
-        layoutDirection: LayoutDirection,
-        outPositions: IntArray,
-    ) {
-        if (sizes.isEmpty()) return
-        val minGapPx = spacing.roundToPx()
-        val contentWidth = sizes.sum()
-        val gap = if (sizes.size > 1) {
-            ((totalSize - contentWidth) / (sizes.size - 1)).coerceAtLeast(minGapPx)
-        } else {
-            0
-        }
-        if (layoutDirection == LayoutDirection.Ltr) {
-            var x = 0
-            sizes.forEachIndexed { index, size ->
-                outPositions[index] = if (index == sizes.lastIndex && sizes.size > 1 && totalSize >= contentWidth + minGapPx * (sizes.size - 1)) {
-                    totalSize - size
-                } else {
-                    x
-                }
-                x += size + gap
-            }
-        } else {
-            val totalUsed = contentWidth + gap * (sizes.size - 1).coerceAtLeast(0)
-            var x = maxOf(totalSize, totalUsed)
-            sizes.forEachIndexed { index, size ->
-                x -= size
-                outPositions[index] = if (index == sizes.lastIndex && sizes.size > 1 && totalSize >= totalUsed) {
-                    0
-                } else {
-                    x
-                }
-                x -= gap
-            }
-        }
-    }
-}
-
 @Composable
 private fun ToolSectionTabs(
     items: List<String>,
@@ -278,46 +232,24 @@ private fun ToolSectionTabs(
     modifier: Modifier = Modifier,
 ) {
     val c = SlotOneColors
-    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val innerMinWidth = (maxWidth - 40.dp).coerceAtLeast(0.dp)
+    BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 20.dp)
+        .clip(RoundedCornerShape(11.dp)).background(c.Toolbar).padding(3.dp)) {
+        val available = maxWidth
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .widthIn(min = innerMinWidth)
-                .drawBehind {
-                    val hairlinePx = 1.dp.toPx()
-                    drawLine(
-                        color = c.Hairline,
-                        start = Offset(0f, size.height - hairlinePx / 2f),
-                        end = Offset(size.width, size.height - hairlinePx / 2f),
-                        strokeWidth = hairlinePx,
-                    )
-                }
-                .selectableGroup(),
-            horizontalArrangement = ToolTabArrangement,
+            modifier = Modifier.horizontalScroll(rememberScrollState()).widthIn(min = available).selectableGroup(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             items.forEachIndexed { index, label ->
                 val active = index == selectedIndex
                 Box(
                     modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (active) c.Surface else Color.Transparent)
                         .semantics { selected = active }
                         .clickable(role = Role.Tab) { onSelect(index) }
-                        .heightIn(min = 46.dp)
-                        .drawBehind {
-                            if (active) {
-                                val hairlinePx = 1.dp.toPx()
-                                val underlinePx = 2.dp.toPx()
-                                drawRect(
-                                    color = c.Accent,
-                                    topLeft = Offset(0f, size.height - hairlinePx - underlinePx),
-                                    size = Size(size.width, underlinePx),
-                                )
-                            }
-                        }
-                        .padding(horizontal = 2.dp, vertical = 10.dp),
+                        .heightIn(min = 38.dp)
+                        .padding(horizontal = 9.dp, vertical = 7.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -325,7 +257,7 @@ private fun ToolSectionTabs(
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontSize = 13.sp,
                             lineHeight = 18.sp,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            fontWeight = FontWeight.Medium,
                         ),
                         color = if (active) c.InkPrimary else c.InkMuted,
                         maxLines = 1,
@@ -349,13 +281,12 @@ private fun Kicker(
     color: Color = SlotOneColors.InkMuted,
 ) {
     Text(
-        text = text.uppercase(Locale.ENGLISH),
+        text = text,
         modifier = modifier,
         style = MaterialTheme.typography.labelMedium.copy(
-            fontSize = 11.sp,
-            lineHeight = 14.sp,
-            letterSpacing = 0.9.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            fontWeight = FontWeight.Medium,
             fontFeatureSettings = "tnum",
         ),
         color = color,
@@ -762,7 +693,7 @@ private fun BusToolsContent(
                 if (departures.size > 1) {
                     SectionHeader(
                         label = if (sameDay) "Later today" else "More departures · $dayLabel",
-                        trailing = "${departures.size - 1} trips",
+                        trailing = if (departures.size == 2) "1 trip" else "${departures.size - 1} trips",
                     )
                 }
             }

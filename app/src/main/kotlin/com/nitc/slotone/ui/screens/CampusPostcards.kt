@@ -39,56 +39,42 @@ import com.nitc.slotone.ui.theme.SlotOneColors
 internal fun FreeDay(onAdd: () -> Unit) {
     val c = SlotOneColors
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        HorizontalDivider(thickness = 0.75.dp, color = c.Hairline)
-        Column(
+        Text(
+            text = "No classes scheduled",
+            style = MaterialTheme.typography.headlineMedium,
+            color = c.InkPrimary,
+        )
+        Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = "Add extra class",
+                    onClick = onAdd,
+                )
+                .heightIn(min = 44.dp)
+                .padding(end = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(
-                text = "No classes scheduled",
-                style = MaterialTheme.typography.headlineMedium,
-                color = c.InkPrimary,
+            Icon(
+                imageVector = Icons.Rounded.Add,
+                contentDescription = null,
+                tint = c.Accent,
+                modifier = Modifier.size(17.dp),
             )
             Text(
-                text = "An open day on your schedule.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = c.InkMuted,
+                text = "Add extra class",
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                color = c.Accent,
             )
-            Spacer(modifier = Modifier.height(10.dp))
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(
-                        role = Role.Button,
-                        onClickLabel = "Add extra class",
-                        onClick = onAdd,
-                    )
-                    .heightIn(min = 44.dp)
-                    .padding(end = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Add,
-                    contentDescription = null,
-                    tint = c.Accent,
-                    modifier = Modifier.size(17.dp),
-                )
-                Text(
-                    text = "Add extra class",
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    color = c.Accent,
-                )
-            }
         }
-        HorizontalDivider(thickness = 0.75.dp, color = c.Hairline)
     }
 }
 

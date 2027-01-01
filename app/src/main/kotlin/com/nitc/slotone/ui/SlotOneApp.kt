@@ -194,11 +194,18 @@ fun SlotOneApp(
         Column(modifier = Modifier.fillMaxSize()) {
             PageHeader(
                 tab = uiState.activeTab,
-                onShare = { myQrSheetOpen = true },
+                selectedDate = uiState.selectedDate,
                 user = uiState.cloudUser,
                 updateVersion = uiState.availableUpdate?.takeIf { !uiState.updateBannerDismissed }?.versionName,
                 onOpenUpdate = { updateSheetOpen = true },
                 onProfile = { profileOpen = true },
+                onSettings = { settingsSheetOpen = true },
+                onToday = { viewModel.jumpToDate(nowLocal.toLocalDate().toString(), switchToToday = false) },
+                onEditDay = {
+                    editingCalendarDay = NitcAcademicCalendar.resolveDay(
+                        uiState.selectedDate, uiState.calendarOverrides, uiState.settings.respectAcademicCalendar,
+                    )
+                },
             )
 
             // Instant Zero-Lag Tab Switch (no double-composition AnimatedContent)

@@ -26,14 +26,13 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,12 +50,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -70,7 +67,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.nitc.slotone.data.NitcAcademicCalendar
 import com.nitc.slotone.data.NitcSlots
@@ -99,17 +95,11 @@ import com.nitc.slotone.ui.theme.palette
 import com.nitc.slotone.ui.theme.tone
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.format.TextStyle as JavaTextStyle
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 
 private const val DAY_PAGER_CENTER = 500
-private val TIME_COL_WIDTH = 44.dp
-private val SPINE_GUTTER_WIDTH = 20.dp
-private val SPINE_CENTER_X = TIME_COL_WIDTH + SPINE_GUTTER_WIDTH / 2
-
 private data class WeekStripDay(
     val iso: String,
     val dayNumber: Int,
@@ -211,21 +201,6 @@ fun TodayScreen(
         }
     }
 
-    val selectedDayInfo = remember(selectedDate, calendarOverrides, respectAcademicCalendar) {
-        NitcAcademicCalendar.resolveDay(selectedDate, calendarOverrides, respectAcademicCalendar)
-    }
-
-    val parsedSelected = remember(selectedDate) { LocalDate.parse(selectedDate) }
-    val selectedDateMeta = remember(parsedSelected, selectedDayInfo) {
-        val monthName = parsedSelected.month.getDisplayName(JavaTextStyle.FULL, Locale.ENGLISH)
-        val dateText = "${parsedSelected.dayOfMonth} $monthName ${parsedSelected.year}"
-        val note = selectedDayInfo.instructionalDayNumber?.let {
-            "Day $it of ${NitcAcademicCalendar.TOTAL_INSTRUCTIONAL_DAYS}"
-        } ?: selectedDayInfo.kind.label
-        "$dateText  ·  $note"
-    }
-    val isViewingToday = selectedDate == todayIso
-
     val todaySessions = remember(
         todayIso,
         subjects,
@@ -292,23 +267,13 @@ fun TodayScreen(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 2.dp, bottom = 24.dp),
     ) {
-        item(key = "masthead") {
-            DayMasthead(
-                weekday = selectedDayInfo.dayKey.fullLabel,
-                dateMeta = selectedDateMeta,
-                showTodayReturn = !isViewingToday,
-                onOpenDay = { onOpenAcademicDayDetail(selectedDayInfo) },
-                onShiftWeek = onShiftWeek,
-                onJumpToday = { onJumpToDate(todayIso) },
-            )
-        }
-
         item(key = "week_strip") {
             WeekDayStrip(
                 days = weekStripDays,
                 selectedDate = selectedDate,
                 todayIso = todayIso,
                 onSelectDay = onSelectDateInWeek,
+                onShiftWeek = onShiftWeek,
             )
         }
 
@@ -398,6 +363,7 @@ fun TodayScreen(
                         pageSessions.isEmpty() -> FreeDay(onAdd = { onOpenExtraClass(pageIso, null) })
                         else -> {
                             ScheduleSummaryBar(
+                                dayNumber = pageDayInfo.instructionalDayNumber,
                                 activeCount = pageSummary.activeClasses,
                                 canceledCount = pageSummary.canceledClasses,
                                 totalMinutes = pageSummary.totalClassMinutes,
@@ -520,139 +486,24 @@ fun TodayScreen(
 }
 
 @Composable
-private fun DayMasthead(
-    weekday: String,
-    dateMeta: String,
-    showTodayReturn: Boolean,
-    onOpenDay: () -> Unit,
-    onShiftWeek: (Long) -> Unit,
-    onJumpToday: () -> Unit,
-) {
-    val c = SlotOneColors
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 4.dp, bottom = 10.dp),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 20.dp, end = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BasicText(
-                text = weekday,
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { heading() },
-                style = MaterialTheme.typography.headlineLarge.copy(
-                    color = c.InkPrimary,
-                    lineHeight = 1.05.em,
-                    letterSpacing = (-1.4).sp,
-                ),
-                autoSize = TextAutoSize.StepBased(
-                    minFontSize = 26.sp,
-                    maxFontSize = 50.sp,
-                    stepSize = 1.sp,
-                ),
-                maxLines = 1,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
-                    onClick = { onShiftWeek(-1) },
-                    modifier = Modifier.size(40.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronLeft,
-                        contentDescription = "Previous week",
-                        tint = c.InkSecondary,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-                IconButton(
-                    onClick = { onShiftWeek(1) },
-                    modifier = Modifier.size(40.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = "Next week",
-                        tint = c.InkSecondary,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            }
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(6.dp))
-                    .clickable(onClickLabel = "Edit day", onClick = onOpenDay)
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BasicText(
-                    text = dateMeta,
-                    modifier = Modifier.weight(1f, fill = false),
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        color = c.InkSecondary,
-                        fontSize = 13.5.sp,
-                        fontFeatureSettings = "tnum",
-                    ),
-                    autoSize = TextAutoSize.StepBased(
-                        minFontSize = 11.sp,
-                        maxFontSize = 13.5.sp,
-                        stepSize = 0.5.sp,
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Icon(
-                    imageVector = Icons.Rounded.ChevronRight,
-                    contentDescription = null,
-                    tint = c.InkMuted,
-                    modifier = Modifier
-                        .padding(start = 2.dp)
-                        .size(15.dp),
-                )
-            }
-            if (showTodayReturn) {
-                Text(
-                    text = "Today",
-                    color = c.Accent,
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .padding(start = 10.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable(onClick = onJumpToday)
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun WeekDayStrip(
     days: List<WeekStripDay>,
     selectedDate: String,
     todayIso: String,
     onSelectDay: (String) -> Unit,
+    onShiftWeek: (Long) -> Unit,
 ) {
     val c = SlotOneColors
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 4.dp),
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            IconButton(onClick = { onShiftWeek(-1) }, modifier = Modifier.size(36.dp, 48.dp)) {
+                Icon(Icons.Rounded.ChevronLeft, "Previous week", Modifier.size(18.dp), tint = c.InkMuted)
+            }
             days.forEach { day ->
                 val isSelected = day.iso == selectedDate
                 val isToday = day.iso == todayIso
@@ -690,26 +541,26 @@ private fun WeekDayStrip(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
-                        text = day.info.dayKey.shortLabel,
+                        text = day.info.dayKey.shortLabel.take(1),
                         fontSize = 11.5.sp,
                         lineHeight = 14.sp,
                         fontWeight = FontWeight.Medium,
                         color = c.InkMuted,
                         maxLines = 1,
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(3.dp))
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(31.dp)
                             .clip(CircleShape)
                             .background(if (isSelected) c.DateFill else Color.Transparent),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = day.dayNumber.toString(),
-                            fontSize = 16.sp,
+                            fontSize = 15.sp,
                             lineHeight = 20.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             color = numberColor,
                             style = TextStyle(fontFeatureSettings = "tnum"),
                             maxLines = 1,
@@ -731,13 +582,11 @@ private fun WeekDayStrip(
                     }
                 }
             }
+            IconButton(onClick = { onShiftWeek(1) }, modifier = Modifier.size(36.dp, 48.dp)) {
+                Icon(Icons.Rounded.ChevronRight, "Next week", Modifier.size(18.dp), tint = c.InkMuted)
+            }
         }
-        Spacer(Modifier.height(6.dp))
-        HorizontalDivider(
-            modifier = Modifier.padding(horizontal = 20.dp),
-            thickness = 1.dp,
-            color = c.Hairline,
-        )
+        Spacer(Modifier.height(4.dp))
     }
 }
 
@@ -798,6 +647,7 @@ private fun AcademicEventNotice(
 
 @Composable
 private fun ScheduleSummaryBar(
+    dayNumber: Int?,
     activeCount: Int,
     canceledCount: Int,
     totalMinutes: Int,
@@ -824,8 +674,8 @@ private fun ScheduleSummaryBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = summaryText,
-            color = c.InkSecondary,
+            text = if (dayNumber == null) summaryText else "Day $dayNumber  ·  $summaryText",
+            color = c.InkMuted,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
             style = TextStyle(fontFeatureSettings = "tnum"),
@@ -838,7 +688,7 @@ private fun ScheduleSummaryBar(
                 text = "Mark all",
                 color = c.Accent,
                 fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
                     .clickable(onClick = onMarkAll)
@@ -847,9 +697,10 @@ private fun ScheduleSummaryBar(
         }
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(6.dp))
+                .clip(CircleShape)
                 .clickable(onClick = onClickExtra)
-                .padding(horizontal = 6.dp, vertical = 6.dp),
+                .background(c.SurfaceMuted)
+                .padding(horizontal = 10.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
@@ -997,17 +848,11 @@ private fun AgendaSection(
     Column(modifier = Modifier.fillMaxWidth()) {
         sessions.forEachIndexed { index, session ->
             val isFeatured = featuredSession != null && session.instanceId == featuredSession.instanceId
-            val prev = sessions.getOrNull(index - 1)
-            val prevWasFeatured = prev != null && featuredSession != null && prev.instanceId == featuredSession.instanceId
             val gaps = gapsBeforeSession.getOrElse(index) { emptyList() }
 
-            gaps.forEachIndexed { gapIdx, gap ->
-                val connectTop = !prevWasFeatured || gapIdx > 0
-                val connectBottom = !isFeatured || gapIdx < gaps.lastIndex
+            gaps.forEach { gap ->
                 AgendaGapRow(
                     gap = gap,
-                    connectTop = connectTop,
-                    connectBottom = connectBottom,
                     onAddExtraAtPeriod = onAddExtraAtPeriod,
                     onOpenMessTool = onOpenMessTool,
                 )
@@ -1026,15 +871,8 @@ private fun AgendaSection(
                     Spacer(Modifier.height(6.dp))
                 }
             } else {
-                val connectTop = index > 0 && (!prevWasFeatured || gaps.isNotEmpty())
-                val connectBottom = index < sessions.lastIndex
-                val showTopHairline = index > 0 && !prevWasFeatured && gaps.isEmpty()
-
-                SpineClassRow(
+                AgendaClassRow(
                     session = session,
-                    connectTop = connectTop,
-                    connectBottom = connectBottom,
-                    showTopHairline = showTopHairline,
                     onClick = { onSelectSession(session) },
                     onMark = { onQuickMark(session, it) },
                     onRestore = {
@@ -1300,11 +1138,8 @@ private fun UnboxedAttendanceAction(
 }
 
 @Composable
-private fun SpineClassRow(
+private fun AgendaClassRow(
     session: ResolvedClassSession,
-    connectTop: Boolean,
-    connectBottom: Boolean,
-    showTopHairline: Boolean,
     onClick: () -> Unit,
     onMark: (AttendanceStatus) -> Unit,
     onRestore: () -> Unit,
@@ -1320,7 +1155,12 @@ private fun SpineClassRow(
     }
     val slotLabel = if (session.state == SessionState.EXTRA) "Extra" else session.slotCode
     val secondary = listOfNotNull(
-        slotLabel,
+        "${session.periodId.startTime}–${end.endTime}",
+        when {
+            canceled -> "Canceled"
+            status == AttendanceStatus.NOT_TAKEN -> "Not taken"
+            else -> slotLabel
+        },
         session.subject.instructor.takeIf { it.isNotBlank() },
     ).joinToString("  ·  ")
 
@@ -1329,112 +1169,32 @@ private fun SpineClassRow(
     val statusInk = if (isPresent) c.Safe else c.Danger
 
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .drawBehind {
-                val x = SPINE_CENTER_X.toPx()
-                val markerY = 21.5.dp.toPx().coerceAtMost(size.height / 2f)
-                val lineWidth = 1.dp.toPx()
-                val dotRadius = 3.75.dp.toPx()
-                val gap = dotRadius + 3.dp.toPx()
-
-                if (showTopHairline) {
-                    drawLine(
-                        color = c.Hairline,
-                        start = Offset((TIME_COL_WIDTH + SPINE_GUTTER_WIDTH).toPx(), 0f),
-                        end = Offset(size.width, 0f),
-                        strokeWidth = 0.75.dp.toPx(),
-                    )
-                }
-                if (connectTop && markerY - gap > 0f) {
-                    drawLine(
-                        color = c.HairlineStrong.copy(alpha = 0.75f),
-                        start = Offset(x, 0f),
-                        end = Offset(x, markerY - gap),
-                        strokeWidth = lineWidth,
-                    )
-                }
-                if (connectBottom && markerY + gap < size.height) {
-                    drawLine(
-                        color = c.HairlineStrong.copy(alpha = 0.75f),
-                        start = Offset(x, markerY + gap),
-                        end = Offset(x, size.height),
-                        strokeWidth = lineWidth,
-                    )
-                }
-                if (canceled) {
-                    drawCircle(
-                        color = c.HairlineStrong,
-                        radius = dotRadius,
-                        center = Offset(x, markerY),
-                        style = Stroke(width = 1.5.dp.toPx()),
-                    )
-                } else {
-                    drawCircle(
-                        color = pal.accent,
-                        radius = dotRadius,
-                        center = Offset(x, markerY),
-                    )
-                }
-            }
-            .padding(vertical = 12.dp),
-        verticalAlignment = Alignment.Top,
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(
-            modifier = Modifier.width(TIME_COL_WIDTH),
-            horizontalAlignment = Alignment.End,
-        ) {
-            Text(
-                text = session.periodId.startTime,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = if (canceled) c.InkSubtle else c.InkPrimary,
-                style = TextStyle(fontFeatureSettings = "tnum"),
-                maxLines = 1,
-            )
-            Text(
-                text = end.endTime,
-                fontSize = 11.5.sp,
-                lineHeight = 15.sp,
-                color = c.InkMuted,
-                style = TextStyle(fontFeatureSettings = "tnum"),
-                maxLines = 1,
-            )
-        }
-
-        Spacer(Modifier.width(SPINE_GUTTER_WIDTH))
-
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(end = 6.dp),
-        ) {
+        Column(Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = session.subject.name,
                 fontSize = 16.sp,
-                lineHeight = 20.sp,
-                fontWeight = FontWeight.SemiBold,
+                lineHeight = 21.sp,
+                fontWeight = FontWeight.Medium,
                 color = if (canceled) c.InkMuted else c.InkPrimary,
                 textDecoration = if (canceled) TextDecoration.LineThrough else null,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            val meta = when {
-                canceled -> "Canceled  ·  $slotLabel"
-                status == AttendanceStatus.NOT_TAKEN -> "Not taken  ·  $secondary"
-                else -> secondary
-            }
-            if (meta.isNotBlank()) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Icon(
+                    Icons.Outlined.Schedule, null, Modifier.size(15.dp),
+                    tint = if (canceled) c.InkMuted else pal.accent,
+                )
                 Text(
-                    text = meta,
-                    fontSize = 12.5.sp,
-                    lineHeight = 17.sp,
+                    text = secondary,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
                     color = c.InkMuted,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
                 )
             }
         }
@@ -1471,7 +1231,7 @@ private fun SpineClassRow(
                 )
             }
         } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                 QuickMarkButton(
                     present = true,
                     onClick = {
@@ -1497,22 +1257,21 @@ private fun QuickMarkButton(
     onClick: () -> Unit,
 ) {
     val c = SlotOneColors
-    val tint = if (present) c.Safe else c.Danger
+    val shape = if (present) RoundedCornerShape(20.dp, 4.dp, 4.dp, 20.dp)
+        else RoundedCornerShape(4.dp, 20.dp, 20.dp, 4.dp)
     Box(
         modifier = Modifier
-            .size(width = 40.dp, height = 42.dp)
-            .clip(CircleShape)
+            .size(width = 44.dp, height = 44.dp)
+            .clip(shape)
             .bounceClick(haptic = true, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = if (present) Icons.Rounded.Check else Icons.Rounded.Close,
             contentDescription = if (present) "Mark present" else "Mark absent",
-            tint = tint,
-            modifier = Modifier
-                .size(28.dp)
-                .background(if (present) c.SafeSoft else c.DangerSoft, CircleShape)
-                .padding(6.dp),
+            tint = c.InkSecondary,
+            modifier = Modifier.size(44.dp, 36.dp).background(c.Toolbar, shape)
+                .padding(horizontal = 12.dp, vertical = 9.dp),
         )
     }
 }
@@ -1520,16 +1279,10 @@ private fun QuickMarkButton(
 @Composable
 private fun AgendaGapRow(
     gap: AgendaGap,
-    connectTop: Boolean,
-    connectBottom: Boolean,
     onAddExtraAtPeriod: (PeriodId) -> Unit,
     onOpenMessTool: () -> Unit,
 ) {
     val c = SlotOneColors
-    val timeText = when (gap) {
-        is AgendaGap.Lunch -> "12:50"
-        is AgendaGap.FreePeriods -> gap.periods.first().startTime
-    }
     val isLunchWithHint = gap is AgendaGap.Lunch && !gap.hint.isNullOrBlank()
     val singleFree = (gap as? AgendaGap.FreePeriods)?.periods?.singleOrNull()
 
@@ -1545,51 +1298,14 @@ private fun AgendaGapRow(
         modifier = Modifier
             .fillMaxWidth()
             .then(rowClickable)
-            .drawBehind {
-                val x = SPINE_CENTER_X.toPx()
-                val midY = size.height / 2f
-                val lineWidth = 1.dp.toPx()
-                if (connectTop) {
-                    drawLine(
-                        color = c.HairlineStrong.copy(alpha = 0.75f),
-                        start = Offset(x, 0f),
-                        end = Offset(x, midY),
-                        strokeWidth = lineWidth,
-                    )
-                }
-                if (connectBottom) {
-                    drawLine(
-                        color = c.HairlineStrong.copy(alpha = 0.75f),
-                        start = Offset(x, midY),
-                        end = Offset(x, size.height),
-                        strokeWidth = lineWidth,
-                    )
-                }
-                drawLine(
-                    color = if (isLunchWithHint) c.Warning else c.HairlineStrong,
-                    start = Offset(x - 3.dp.toPx(), midY),
-                    end = Offset(x + 3.dp.toPx(), midY),
-                    strokeWidth = 1.25.dp.toPx(),
-                )
-            }
+            .heightIn(min = 40.dp)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = timeText,
-            fontSize = 11.5.sp,
-            color = c.InkSubtle,
-            style = TextStyle(fontFeatureSettings = "tnum"),
-            maxLines = 1,
-            modifier = Modifier.width(TIME_COL_WIDTH),
-            textAlign = TextAlign.End,
-        )
-        Spacer(Modifier.width(SPINE_GUTTER_WIDTH))
-
         when (gap) {
             is AgendaGap.Lunch -> {
                 Text(
-                    text = if (isLunchWithHint) "Lunch  ·  ${gap.hint}" else "Lunch",
+                    text = if (isLunchWithHint) "12:50  ·  Lunch  ·  ${gap.hint}" else "12:50  ·  Lunch",
                     fontSize = 12.5.sp,
                     fontWeight = if (isLunchWithHint) FontWeight.Medium else FontWeight.Normal,
                     color = if (isLunchWithHint) c.Warning else c.InkMuted,
@@ -1610,7 +1326,7 @@ private fun AgendaGapRow(
             is AgendaGap.FreePeriods -> {
                 if (singleFree != null) {
                     Text(
-                        text = "1h free  ·  ${singleFree.name}",
+                        text = "${singleFree.startTime}  ·  Free period  ·  ${singleFree.name}",
                         fontSize = 12.5.sp,
                         color = c.InkMuted,
                         modifier = Modifier.weight(1f),
@@ -1665,7 +1381,6 @@ private fun TomorrowPreviewRow(
     onClick: () -> Unit,
 ) {
     val c = SlotOneColors
-    val firstPal = firstClass?.subject?.color?.palette()
     Column(modifier = Modifier.fillMaxWidth()) {
         HorizontalDivider(color = c.Hairline)
         Row(
@@ -1676,44 +1391,25 @@ private fun TomorrowPreviewRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (firstPal != null) {
-                Box(
-                    modifier = Modifier
-                        .width(3.dp)
-                        .height(30.dp)
-                        .clip(CircleShape)
-                        .background(firstPal.accent),
-                )
-            }
-            Column(
+            Text(
+                text = "Tomorrow",
+                style = MaterialTheme.typography.bodyMedium,
+                color = c.InkMuted,
+            )
+            Text(
+                text = when {
+                    firstClass != null -> "${firstClass.periodId.startTime}  ${firstClass.subject.name}"
+                    info.kind == AcademicDayKind.WEEKEND || info.hasRegularClasses -> "No classes"
+                    else -> info.title
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = c.InkPrimary,
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = "Tomorrow" + (firstClass?.let { "  ·  ${it.periodId.startTime}" } ?: ""),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = c.Accent,
-                    style = TextStyle(fontFeatureSettings = "tnum"),
-                )
-                Text(
-                    text = firstClass?.subject?.name
-                        ?: if (info.hasRegularClasses) "No classes" else info.title,
-                    fontSize = 15.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = c.InkPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (firstClass != null) {
-                Text(
-                    text = if (firstClass.state == SessionState.EXTRA) "Extra" else firstClass.slotCode,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = c.InkMuted,
-                )
-            }
+            )
             Icon(
                 imageVector = Icons.Rounded.ChevronRight,
                 contentDescription = null,
@@ -1735,7 +1431,6 @@ private fun DeadlinesChecklist(
 ) {
     val c = SlotOneColors
     Column(modifier = Modifier.fillMaxWidth()) {
-        HorizontalDivider(color = c.Hairline)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1745,23 +1440,22 @@ private fun DeadlinesChecklist(
         ) {
             Text(
                 text = "Deadlines",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = c.InkPrimary,
+                style = MaterialTheme.typography.titleSmall,
+                color = c.InkMuted,
                 modifier = Modifier
                     .weight(1f)
                     .semantics { heading() },
             )
             Text(
                 text = if (tasks.size > 2) "See all ${tasks.size}" else "Planner",
-                color = c.Accent,
+                color = c.InkSecondary,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
             )
             Icon(
                 imageVector = Icons.Rounded.ChevronRight,
                 contentDescription = "Open Planner",
-                tint = c.Accent,
+                tint = c.InkSecondary,
                 modifier = Modifier.size(16.dp),
             )
         }
@@ -1794,18 +1488,24 @@ private fun DeadlinesChecklist(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Text(
-                            text = listOfNotNull(
-                                formatTaskDueMeta(task, todayDate),
-                                subject?.name,
-                            ).joinToString("  ·  "),
-                            fontSize = 12.5.sp,
-                            color = if (overdue) c.Danger else c.InkMuted,
-                            style = TextStyle(fontFeatureSettings = "tnum"),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        if (subject != null) {
+                            Text(
+                                text = subject.name,
+                                color = c.InkMuted,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
+                    val due = formatTaskDueMeta(task, todayDate)
+                    Text(
+                        text = due.removePrefix("Overdue · ").replace(" · ", "\n"),
+                        color = if (overdue) c.Danger else c.InkMuted,
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.padding(start = 10.dp).semantics { contentDescription = due },
+                    )
                 }
             }
         }
@@ -1821,7 +1521,7 @@ private fun EmptyTimetableInvitation(onAdd: () -> Unit) {
             .padding(top = 36.dp, bottom = 16.dp),
     ) {
         Text(
-            text = "Set up your timetable.",
+            text = "Add your first course",
             style = MaterialTheme.typography.headlineMedium.copy(
                 color = c.InkPrimary,
                 letterSpacing = (-0.6).sp,
@@ -1830,7 +1530,7 @@ private fun EmptyTimetableInvitation(onAdd: () -> Unit) {
         )
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "Add your NITC Slot 1 courses once. Classes, holidays, and day-order swaps fall into place automatically.",
+            text = "Choose a slot to see your classes here. The NITC calendar handles holidays and timetable swaps.",
             fontSize = 14.5.sp,
             lineHeight = 21.sp,
             color = c.InkSecondary,
@@ -1852,7 +1552,7 @@ private fun EmptyTimetableInvitation(onAdd: () -> Unit) {
                 modifier = Modifier.size(18.dp),
             )
             Text(
-                text = "Add first course",
+                text = "Add course",
                 color = c.OnAction,
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.SemiBold,

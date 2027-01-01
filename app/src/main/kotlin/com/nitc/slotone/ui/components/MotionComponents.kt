@@ -68,7 +68,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -101,14 +100,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nitc.slotone.R
 import com.nitc.slotone.data.NitcSlots
 import com.nitc.slotone.model.SubjectColorId
-import com.nitc.slotone.ui.theme.Newsreader
 import com.nitc.slotone.ui.theme.SlotOneColors
 import com.nitc.slotone.ui.theme.palette
 import com.nitc.slotone.viewmodel.NavTab
@@ -211,7 +208,9 @@ fun Modifier.bounceClick(
 // Crop the adaptive icon's safe zone so the two marks always share one vector.
 @Composable
 fun BrandMark(size: Dp = 26.dp) {
-    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+    // Retain the launcher's white backing behind the two navy tiles on dark surfaces.
+    val backing = Modifier.background(Color.White, RoundedCornerShape(24)).padding(size * 0.12f)
+    Box(backing.size(size), contentAlignment = Alignment.Center) {
         Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.requiredSize(size * (108f / 42f)))
     }
 }
@@ -486,11 +485,13 @@ fun StatusPill(
     mono: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
+    val showBorder = border != Color.Transparent && (bg == Color.Transparent || SlotOneColors.dark)
+    val borderWidth = if (bg == Color.Transparent) 1.dp else 0.75.dp
     Box(
         modifier = modifier
             .clip(CircleShape)
             .background(bg)
-            .then(if (bg == Color.Transparent && border != Color.Transparent) Modifier.border(1.dp, border, CircleShape) else Modifier)
+            .then(if (showBorder) Modifier.border(borderWidth, border, CircleShape) else Modifier)
             .padding(horizontal = 9.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -609,44 +610,15 @@ fun BottomNavigation(
     modifier: Modifier = Modifier,
 ) {
     val c = SlotOneColors
-    val activeIndex = NAV_TABS.indexOfFirst { it.first == activeTab }
-    val slide = animateFloatAsState(
-        targetValue = activeIndex.coerceAtLeast(0).toFloat(),
-        animationSpec = SlotOneMotion.Travel,
-        label = "BottomNavigationMark",
-    )
-
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 8.dp)
+            .clip(CircleShape)
             .background(c.Surface)
-            .drawWithCache {
-                val hairlinePx = 1.dp.toPx()
-                val markHeightPx = 2.dp.toPx()
-                val count = NAV_TABS.size
-                val rtl = layoutDirection == LayoutDirection.Rtl
-                onDrawWithContent {
-                    drawContent()
-                    drawLine(
-                        color = c.Hairline,
-                        start = Offset(0f, hairlinePx / 2f),
-                        end = Offset(size.width, hairlinePx / 2f),
-                        strokeWidth = hairlinePx,
-                    )
-                    if (activeIndex in 0 until count) {
-                        val segmentWidth = size.width / count
-                        val markWidth = (segmentWidth * 0.48f).coerceAtMost(36.dp.toPx())
-                        val pos = if (rtl) count - 1f - slide.value else slide.value
-                        val markLeft = pos * segmentWidth + (segmentWidth - markWidth) / 2f
-                        drawRect(
-                            color = c.Accent,
-                            topLeft = Offset(markLeft, 0f),
-                            size = Size(markWidth, markHeightPx),
-                        )
-                    }
-                }
-            }
-            .navigationBarsPadding(),
+            .border(1.dp, c.Hairline, CircleShape)
+            .padding(horizontal = 7.dp, vertical = 4.dp),
     ) {
         Row(
             modifier = Modifier
@@ -666,9 +638,10 @@ fun BottomNavigation(
                                 contentDescription = "$label, $calendarBadgeCount due"
                             }
                         }
+                        .clip(CircleShape)
                         .clickable(role = Role.Tab) { onSelectTab(tab) }
-                        .heightIn(min = 56.dp)
-                        .padding(top = 8.dp, bottom = 6.dp),
+                        .heightIn(min = 52.dp)
+                        .padding(vertical = 5.dp),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -691,11 +664,11 @@ fun BottomNavigation(
                             )
                         }
                     }
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(3.dp))
                     Text(
                         text = label,
                         color = tint,
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         lineHeight = 14.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -715,58 +688,34 @@ fun SectionTabs(
     modifier: Modifier = Modifier,
 ) {
     val c = SlotOneColors
-    val count = items.size
-    val slide = animateFloatAsState(
-        targetValue = selectedIndex.coerceIn(0, (count - 1).coerceAtLeast(0)).toFloat(),
-        animationSpec = SlotOneMotion.Travel,
-        label = "SectionTabUnderline",
-    )
-
     Row(
         modifier = modifier
             .fillMaxWidth()
             .selectableGroup()
-            .drawWithCache {
-                val hairlinePx = 1.dp.toPx()
-                val underlinePx = 2.dp.toPx()
-                val rtl = layoutDirection == LayoutDirection.Rtl
-                onDrawBehind {
-                    drawLine(
-                        color = c.Hairline,
-                        start = Offset(0f, size.height - hairlinePx / 2f),
-                        end = Offset(size.width, size.height - hairlinePx / 2f),
-                        strokeWidth = hairlinePx,
-                    )
-                    if (count > 0 && selectedIndex in 0 until count) {
-                        val segmentWidth = size.width / count
-                        val pos = if (rtl) count - 1f - slide.value else slide.value
-                        drawRect(
-                            color = c.Accent,
-                            topLeft = Offset(pos * segmentWidth, size.height - hairlinePx - underlinePx),
-                            size = Size(segmentWidth, underlinePx),
-                        )
-                    }
-                }
-            },
+            .background(c.Toolbar, RoundedCornerShape(11.dp))
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         items.forEachIndexed { index, label ->
             val active = index == selectedIndex
             Box(
                 modifier = Modifier
                     .weight(1f)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (active) c.Surface else Color.Transparent)
                     .semantics { selected = active }
                     .clickable(role = Role.Tab) { onSelect(index) }
-                    .heightIn(min = 46.dp)
-                    .padding(horizontal = 4.dp, vertical = 10.dp),
+                    .heightIn(min = 38.dp)
+                    .padding(horizontal = 4.dp, vertical = 7.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 BasicText(
                     text = label,
                     style = MaterialTheme.typography.labelLarge.copy(
                         color = if (active) c.InkPrimary else c.InkMuted,
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         lineHeight = 18.sp,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        fontWeight = FontWeight.Medium,
                     ),
                     autoSize = TextAutoSize.StepBased(11.sp, 14.sp, 1.sp),
                     maxLines = 1,
@@ -870,7 +819,7 @@ fun EmptyStatePlate(
     ) {
         Text(
             text = title,
-            fontFamily = Newsreader,
+            style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Medium,
             fontSize = 24.sp,
             lineHeight = 30.sp,
@@ -936,6 +885,7 @@ fun AnimatedToastOverlay(
                     .fillMaxWidth()
                     .semantics { liveRegion = LiveRegionMode.Polite },
                 shape = RoundedCornerShape(12.dp),
+                backgroundColor = SlotOneColors.SurfaceElevated,
                 borderColor = SlotOneColors.HairlineStrong,
             ) {
                 Row(

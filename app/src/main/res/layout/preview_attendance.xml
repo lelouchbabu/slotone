@@ -10,6 +10,8 @@
         android:layout_height="match_parent"
         android:scaleType="fitXY"
         android:alpha="1.0"
+        android:tint="@color/widget_poster_tint"
+        android:tintMode="src_atop"
         android:src="@drawable/hills_poster" />
     <LinearLayout
         android:layout_width="match_parent"
@@ -38,14 +40,14 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:maxWidth="112dp"
-                android:textColor="#2355C2" style="@style/WidgetDetail"
+                android:textColor="@color/widget_accent" style="@style/WidgetDetail"
                 android:text="Target 80%"/>
             <ImageView
                 android:id="@+id/widget_refresh"
                 android:layout_width="32dp"
                 android:layout_height="32dp"
                 android:padding="7dp"
-                android:tint="#52647C"
+                android:tint="@color/widget_refresh"
                 android:contentDescription="Refresh"
                 android:src="@drawable/widget_ic_refresh"/>
         </LinearLayout>

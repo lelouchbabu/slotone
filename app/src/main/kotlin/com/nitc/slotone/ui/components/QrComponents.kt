@@ -100,8 +100,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Renders a crisp, modern rounded-module QR code natively on Compose Canvas via ZXing Core.
- * Preserves a high-contrast pure white scannable quiet zone mounted inside a sleek adaptive frame
+ * Keep the QR code on white in both themes, with a four-module quiet zone.
  */
 @Composable
 fun MinimalQrCode(
@@ -110,11 +109,12 @@ fun MinimalQrCode(
     foreground: Color = Color(0xFF0F172A),
     accent: Color = Color(0xFF2563EB),
 ) {
+    val margin = 4
     val matrix = remember(payload) {
         runCatching {
             val hints = mapOf(
                 EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,
-                EncodeHintType.MARGIN to 2,
+                EncodeHintType.MARGIN to margin,
             )
             QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, 0, 0, hints)
         }.getOrNull()
@@ -141,19 +141,20 @@ fun MinimalQrCode(
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val cols = matrix.width
                     val rows = matrix.height
-                    val cellW = size.width / cols.toFloat()
-                    val cellH = size.height / rows.toFloat()
-                    val radius = CornerRadius(cellW * 0.34f, cellH * 0.34f)
+                    // Gaps between modules break the continuous bars of the finder patterns.
+                    val cell = minOf(size.width / cols, size.height / rows).toInt().coerceAtLeast(1)
+                    val left = (size.width.toInt() - cols * cell) / 2
+                    val top = (size.height.toInt() - rows * cell) / 2
+                    val module = Size(cell.toFloat(), cell.toFloat())
 
                     for (y in 0 until rows) {
                         for (x in 0 until cols) {
                             if (matrix.get(x, y)) {
-                                val isTopLeftFinder = x < 9 && y < 9
-                                drawRoundRect(
+                                val isTopLeftFinder = x < margin + 7 && y < margin + 7
+                                drawRect(
                                     color = if (isTopLeftFinder) accent else foreground,
-                                    topLeft = Offset(x * cellW, y * cellH),
-                                    size = Size(cellW * 0.92f, cellH * 0.92f),
-                                    cornerRadius = radius,
+                                    topLeft = Offset((left + x * cell).toFloat(), (top + y * cell).toFloat()),
+                                    size = module,
                                 )
                             }
                         }

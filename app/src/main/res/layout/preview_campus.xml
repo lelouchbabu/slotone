@@ -30,7 +30,7 @@
                 android:paddingHorizontal="8dp"
                 android:paddingVertical="4dp"
                 android:background="@drawable/widget_label"
-                android:textColor="#2355C2" style="@style/WidgetDetail"
+                android:textColor="@color/widget_accent" style="@style/WidgetDetail"
                 android:text="MBH · MBH2-1"/>
         </LinearLayout>
         <LinearLayout
@@ -42,7 +42,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textColor="#2058D6" style="@style/WidgetDetail"
+                android:textColor="@color/widget_link" style="@style/WidgetDetail"
                 android:text="Next bus · in 12m"/>
             <TextView
                 android:layout_width="match_parent"

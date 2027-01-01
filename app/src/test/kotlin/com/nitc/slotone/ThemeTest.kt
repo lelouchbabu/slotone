@@ -4,18 +4,54 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import com.nitc.slotone.model.SubjectColorId
+import com.nitc.slotone.model.ThemeMode
+import com.nitc.slotone.model.WorkspaceSnapshot
 import com.nitc.slotone.ui.components.computeLandscapeRowHeight
 import com.nitc.slotone.ui.theme.SlotPalette
+import com.nitc.slotone.ui.theme.isDark
+import com.nitc.slotone.ui.theme.materialScheme
+import com.nitc.slotone.ui.theme.paletteFor
 import com.nitc.slotone.ui.theme.subjectPaletteFor
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ThemeTest {
     @Test
+    fun savedAppearanceFollowsTheDeviceOnlyInSystemMode() {
+        for (mode in ThemeMode.entries) {
+            val workspace = WorkspaceSnapshot()
+            val saved = workspace.copy(settings = workspace.settings.copy(themeMode = mode))
+            val restored = Json.decodeFromString<WorkspaceSnapshot>(Json.encodeToString(saved))
+            assertEquals(mode, restored.settings.themeMode)
+            for (systemDark in listOf(false, true)) {
+                val dark = mode == ThemeMode.DARK || (mode == ThemeMode.SYSTEM && systemDark)
+                assertEquals(dark, paletteFor(restored.settings.themeMode.isDark(systemDark)).dark)
+            }
+        }
+    }
+
+    @Test
+    fun materialControlsMatchTheAppPalette() {
+        for (dark in listOf(false, true)) with(paletteFor(dark)) {
+            val scheme = materialScheme()
+            assertEquals(Canvas, scheme.background)
+            assertEquals(Surface, scheme.surface)
+            assertEquals(Accent, scheme.primary)
+            assertContrast(scheme.onPrimary, scheme.primary)
+            assertContrast(scheme.onSecondary, scheme.secondary)
+            assertContrast(scheme.onTertiary, scheme.tertiary)
+            assertContrast(scheme.onSurfaceVariant, scheme.surfaceVariant)
+            assertContrast(scheme.inversePrimary, scheme.inverseSurface)
+        }
+    }
+
+    @Test
     fun bodyTextAndPrimaryActionsHaveReadableContrast() {
         for (palette in listOf(SlotPalette(false), SlotPalette(true))) {
             with(palette) {
-                for (background in listOf(Canvas, Surface, SurfaceSubtle, SurfaceElevated, SurfaceMuted)) {
+                for (background in listOf(Canvas, Surface, SurfaceSubtle, SurfaceElevated, SurfaceMuted, Sheet, Toolbar)) {
                     for (text in listOf(InkPrimary, InkSecondary, InkMuted, InkSubtle, Accent)) {
                         assertContrast(text, background)
                     }

@@ -34,7 +34,7 @@
                 android:paddingHorizontal="8dp"
                 android:paddingVertical="4dp"
                 android:background="@drawable/widget_label"
-                android:textColor="#2355C2" style="@style/WidgetDetail"/>
+                android:textColor="@color/widget_accent" style="@style/WidgetDetail"/>
             <ImageView
                 android:id="@+id/widget_refresh"
                 android:background="@drawable/widget_label"
@@ -42,7 +42,7 @@
                 android:layout_width="32dp"
                 android:layout_height="32dp"
                 android:padding="7dp"
-                android:tint="#52647C"
+                android:tint="@color/widget_refresh"
                 android:contentDescription="Refresh"
                 android:src="@drawable/widget_ic_refresh"/>
         </LinearLayout>
@@ -57,7 +57,7 @@
                 android:id="@+id/widget_status"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textColor="#2058D6" style="@style/WidgetDetail"/>
+                android:textColor="@color/widget_link" style="@style/WidgetDetail"/>
             <TextView
                 android:id="@+id/widget_title"
                 android:layout_width="match_parent"

@@ -9,7 +9,7 @@ This file provides complete architectural, product, Firebase, build, and release
 **SlotOne** is a fast, minimal, native Android app (Kotlin + Jetpack Compose) for **NIT Calicut (NITC) Slot System 1**, the official **Winter Semester 2026–27 Academic Calendar**, **Attendance tracking**, **Tasks & Deadlines**, and **Friends QR timetable sharing**.
 
 Follow these non-negotiable user preferences in every change:
-1. **Strictly Light Theme Only**: No dark mode toggle, no dark surfaces (except crisp `#0F172A` primary ink buttons/pills). Follow the calm, airy Gallery-Light aesthetic (`#F8FAFC` canvas, `#FFFFFF` cards, `#E8EDF4` hairline borders, Nordic pastel timetable tiles).
+1. **Appearance**: Support System (default), Light and Dark in Profile → Settings. Preserve the light palette and use charcoal surfaces, soft white text and blue accents in dark mode. Use semantic colors for both themes. Keep QR sharing and scanning in Profile and off the top bar.
 2. **Minimal, Low-Noise UI**: Avoid cluttered multi-banner stacks, heavy box borders, redundant icons, or unnecessary features. Keep copy crisp and scannable.
 3. **Zero Class Notifications**: Do **NOT** re-introduce Android push notifications, `POST_NOTIFICATIONS` permission, notification channels, test alert buttons, or schedule alert feeds. The user explicitly rejected class notifications as bloat.
 4. **Zero Default Sample Data**: Fresh installs start completely empty (`WorkspaceSnapshot()`). Never pre-populate fake courses, tasks, or friends.
@@ -27,7 +27,7 @@ Follow these non-negotiable user preferences in every change:
 ## 2. Tech Stack & Version Info
 
 - **Package / App ID**: `com.nitc.slotone`
-- **Current Version**: `2.3.0` (`versionCode = 5`) — bump both `versionCode` and `versionName` in `app/build.gradle.kts` for every new release.
+- **Current Version**: `2.20.0` (`versionCode = 25`) — bump both `versionCode` and `versionName` in `app/build.gradle.kts` for every new release.
 - **Tooling**: Kotlin `2.3.20`, AGP `9.0.1`, Gradle `9.1.0`, JVM Toolchain `21`, Compose BOM `2026.03.01`, `compileSdk = 36`, `targetSdk = 36`, `minSdk = 26`.
 - **Key Libraries** (`gradle/libs.versions.toml`):
   - Jetpack Compose + Material 3 + `material-icons-extended` (R8 strips unused icons in release builds)
@@ -54,7 +54,7 @@ c:\Users\kames\Documents\SlotOne\
 │       │   │   ├── drawable/ic_launcher_background.xml   # Pure white #FFFFFF
 │       │   │   └── xml/file_paths.xml                    # FileProvider cache-path "updates/" for APK installer
 │       │   └── kotlin/com/nitc/slotone/
-│       │       ├── MainActivity.kt                       # Edge-to-edge light status/nav bars entry point
+│       │       ├── MainActivity.kt                       # Theme-aware edge-to-edge status/nav bars
 │       │       ├── model/TimetableModels.kt              # All @Serializable models (Subject, Override, Attendance, AcademicDay, FriendProfile, StudentTask, WorkspaceSnapshot)
 │       │       ├── data/
 │       │       │   ├── NitcSlots.kt                      # Official NITC Slot System 1 definitions (A1-E1, A1+-F+, F/G/H, P1-T1, PA1-TB1) + short label generator
@@ -67,8 +67,8 @@ c:\Users\kames\Documents\SlotOne\
 │       │       ├── engine/TimetableEngine.kt             # Pure schedule resolution, conflict detection, extra-to-regular transitions, attendance math
 │       │       ├── viewmodel/SlotOneViewModel.kt         # Single StateFlow (`SlotOneUiState`), CRUD for subjects/overrides/attendance/calendar/friends/tasks + updater
 │       │       └── ui/
-│       │           ├── SlotOneApp.kt                     # Top bar (BrandMark, Update pill, 1-tap QR Hub, Google avatar/Sign in, Tune Settings), 5-tab router, modal sheets
-│       │           ├── theme/Theme.kt                    # Light-only Nordic palette (`SlotOneColors`, `SubjectColorId.palette()`, `AcademicDayKind.tone()`)
+│       │           ├── SlotOneApp.kt                     # Top bar (BrandMark, date or tab title, update, Settings, Profile), 5-tab router, modal sheets
+│       │           ├── theme/Theme.kt                    # Light and dark palettes (`SlotOneColors`, `SubjectColorId.palette()`, `AcademicDayKind.tone()`)
 │       │           ├── components/
 │       │           │   ├── MotionComponents.kt           # BrandMark (with "1"), SurfaceCard, StatusPill, FloatingBottomDock (5 tabs), AnimatedToastOverlay
 │       │           │   ├── TimetableGridSheet.kt         # Live & Standard 5x9 NITC Slot 1 grid + 90-deg fullscreen landscape dialog

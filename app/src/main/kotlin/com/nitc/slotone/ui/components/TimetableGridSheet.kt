@@ -918,9 +918,9 @@ private fun LiveTileCell(
                                             ),
                                         )
                                     }
-                                } else {
+                                } else if (isActivePeriod || isCanceled || !c.dark) {
                                     Modifier.border(borderWidth, tileBorder, tileShape)
-                                },
+                                } else Modifier,
                             )
                             .semantics(mergeDescendants = true) { contentDescription = tileSemanticDesc }
                             .clickable { onSelectSession(session) },
@@ -1160,11 +1160,11 @@ private fun LandscapeFullscreenSheetDialog(
         val canvasArgb = c.Canvas.toArgb()
         SideEffect {
             val dialogWindow = (dialogView.parent as? DialogWindowProvider)?.window ?: return@SideEffect
-            applyLightDialogSystemBars(dialogWindow, dialogView, canvasArgb)
+            applyDialogSystemBars(dialogWindow, dialogView, canvasArgb, c.dark)
             if (!dialogView.isAttachedToWindow) {
                 dialogView.post {
                     if (dialogView.isAttachedToWindow) {
-                        applyLightDialogSystemBars(dialogWindow, dialogView, canvasArgb)
+                        applyDialogSystemBars(dialogWindow, dialogView, canvasArgb, c.dark)
                     }
                 }
             }
@@ -1272,10 +1272,11 @@ private fun LandscapeFullscreenSheetDialog(
 }
 
 @Suppress("DEPRECATION")
-private fun applyLightDialogSystemBars(
+private fun applyDialogSystemBars(
     dialogWindow: Window,
     dialogView: View,
     backgroundArgb: Int,
+    dark: Boolean,
 ) {
     if ((dialogWindow.decorView.background as? ColorDrawable)?.color != backgroundArgb) {
         dialogWindow.setBackgroundDrawable(ColorDrawable(backgroundArgb))
@@ -1308,8 +1309,8 @@ private fun applyLightDialogSystemBars(
         }
     }
     WindowInsetsControllerCompat(dialogWindow, dialogView).apply {
-        isAppearanceLightStatusBars = true
-        isAppearanceLightNavigationBars = true
+        isAppearanceLightStatusBars = !dark
+        isAppearanceLightNavigationBars = !dark
     }
 }
 
