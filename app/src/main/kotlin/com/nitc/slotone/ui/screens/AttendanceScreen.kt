@@ -1,17 +1,13 @@
 package com.nitc.slotone.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,34 +22,28 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Cancel
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -65,23 +55,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nitc.slotone.data.NitcSlots
 import com.nitc.slotone.engine.TimetableEngine
 import com.nitc.slotone.model.AcademicCalendarOverride
 import com.nitc.slotone.model.AttendanceHealth
@@ -92,32 +82,26 @@ import com.nitc.slotone.model.ScheduleOverride
 import com.nitc.slotone.model.SemesterAttendanceProjection
 import com.nitc.slotone.model.Subject
 import com.nitc.slotone.model.SubjectAttendanceStats
-import com.nitc.slotone.ui.components.AnimatedCounterText
-import com.nitc.slotone.ui.components.EmptyStatePlate
 import com.nitc.slotone.ui.components.SectionTabs
-import com.nitc.slotone.ui.components.StatusPill
-import com.nitc.slotone.ui.components.SurfaceCard
 import com.nitc.slotone.ui.components.bounceClick
 import com.nitc.slotone.ui.sheets.TripBunkPlannerSheet
 import com.nitc.slotone.ui.sheets.UnmarkedClassesSheet
 import com.nitc.slotone.ui.theme.SlotOneColors
 import com.nitc.slotone.ui.theme.palette
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
+import kotlin.math.roundToInt
 
-private enum class SubjectFilter(val label: String) {
-    ALL("All"),
-    SHORTAGE("Low"),
-    BORDERLINE("Close"),
-    SAFE("Safe"),
+private enum class SubjectFilter {
+    ALL,
+    SHORTAGE,
+    BORDERLINE,
+    SAFE,
 }
 
 private enum class LogFilter(val label: String) {
     ALL("All"),
     PRESENT("Present"),
     ABSENT("Absent"),
-    NOT_TAKEN("Not Taken"),
+    NOT_TAKEN("Not taken"),
 }
 
 private data class SimulatorCounts(
@@ -197,6 +181,9 @@ fun AttendanceScreen(
     val shortageCount = remember(overall.perSubject) {
         overall.perSubject.count { it.health == AttendanceHealth.SHORTAGE }
     }
+    val noDataCount = remember(overall.perSubject) {
+        overall.perSubject.count { it.health == AttendanceHealth.NO_DATA }
+    }
 
     val filteredSubjects = remember(overall.perSubject, subjectFilter) {
         when (subjectFilter) {
@@ -208,9 +195,11 @@ fun AttendanceScreen(
     }
 
     val recentMarks = remember(attendance) {
-        attendance.filter { it.status == AttendanceStatus.PRESENT || it.status == AttendanceStatus.ABSENT }
+        attendance
+            .filter { it.status == AttendanceStatus.PRESENT || it.status == AttendanceStatus.ABSENT }
             .sortedWith(compareBy<AttendanceRecord> { it.date }.thenBy { it.periodId.index })
-            .groupBy { it.subjectId }.mapValues { (_, marks) -> marks.takeLast(8) }
+            .groupBy { it.subjectId }
+            .mapValues { (_, marks) -> marks.takeLast(8) }
     }
 
     val filteredRecords = remember(attendance, statusFilter, effectiveSubjectId) {
@@ -228,442 +217,345 @@ fun AttendanceScreen(
             .sortedByDescending { it.date }
     }
 
-    val gaugeAnim = remember { Animatable(0f) }
-    LaunchedEffect(overall.percentage) {
-        val target = (overall.percentage ?: 0.0).toFloat().coerceIn(0f, 100f)
-        gaugeAnim.animateTo(
-            targetValue = target,
-            animationSpec = spring(dampingRatio = 0.84f, stiffness = 480f),
-        )
+    val overallFraction by animateFloatAsState(
+        targetValue = ((overall.percentage ?: 0.0) / 100.0).toFloat().coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+        label = "overallAttendanceTrack",
+    )
+
+    val standingLine = when {
+        overall.conducted == 0 -> "Mark a class on Today to begin tracking."
+        shortageCount == 1 -> "1 course below target"
+        shortageCount > 1 -> "$shortageCount courses below target"
+        borderlineCount == 1 -> "1 course close to its target"
+        borderlineCount > 1 -> "$borderlineCount courses close to their targets"
+        noDataCount > 0 -> "All marked courses above target"
+        else -> "Every course is above target"
     }
 
-    val summary = when {
-        overall.conducted == 0 -> "Mark a class on Today to start tracking."
-        shortageCount > 0 -> "$shortageCount below target"
-        borderlineCount > 0 -> "$borderlineCount near the limit"
-        else -> "All courses on track"
+    val standingColor = when {
+        overall.conducted == 0 -> SlotOneColors.InkMuted
+        shortageCount > 0 -> SlotOneColors.Danger
+        borderlineCount > 0 -> SlotOneColors.Warning
+        else -> SlotOneColors.Safe
     }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
     ) {
-        if (overall.perSubject.isNotEmpty()) item(key = "overview") {
-            val c = SlotOneColors
-            val heroSignal = when {
-                overall.conducted == 0 -> c.Accent
-                shortageCount > 0 || (overall.percentage != null && overall.percentage < globalTarget) -> c.Danger
-                borderlineCount > 0 -> c.Warning
-                else -> c.Safe
-            }
-            val pctNumber = overall.percentage?.let {
-                if (it % 1.0 == 0.0) it.toInt().toString() else it.toString()
-            } ?: "—"
-            SurfaceCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(
-                            modifier = Modifier.weight(1f).padding(end = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            // Oversized Swiss Editorial Display Percentage
-                            Row(verticalAlignment = Alignment.Top) {
-                                Text(
-                                    text = pctNumber,
-                                    fontSize = 54.sp,
-                                    lineHeight = 54.sp,
-                                    letterSpacing = (-2.6).sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = c.InkPrimary,
-                                    maxLines = 1,
-                                )
-                                if (overall.percentage != null) {
-                                    Text(
-                                        text = "%",
-                                        fontSize = 22.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = heroSignal,
-                                        modifier = Modifier.padding(top = 6.dp, start = 2.dp),
-                                    )
-                                }
-                            }
-                            Text(
-                                text = "${overall.present} / ${overall.conducted} attended · Target $globalTarget%",
-                                fontSize = 12.5.sp,
-                                fontFamily = FontFamily.Monospace,
-                                color = c.InkMuted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = summary,
-                                color = if (shortageCount > 0) c.Danger else if (borderlineCount > 0) c.Warning else c.Safe,
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            // Tactile stadium-tick breakdown (not a flat SaaS progress bar)
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text("$safeCount safe", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.Safe)
-                                if (borderlineCount > 0) {
-                                    Text("$borderlineCount close", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.Warning)
-                                }
-                                if (shortageCount > 0) {
-                                    Text("$shortageCount low", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.Danger)
-                                }
-                            }
-                        }
-
-                        // 100-Dot Hardware LED Matrix (1 dot = 1%, horizontal target laser line)
-                        AttendanceDotMatrix(
-                            animatedPercent = { gaugeAnim.value },
-                            hasData = overall.percentage != null,
-                            targetPercent = globalTarget,
-                            litColor = heroSignal,
-                        )
-                    }
-
-                    // Clean architectural hairline action strip (zero chunky bordered pill buttons)
-                    HorizontalDivider(thickness = 0.75.dp, color = c.Hairline)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        if (unmarkedPast.isNotEmpty()) {
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .bounceClick(haptic = true) { unmarkedSheetOpen = true }
-                                    .padding(vertical = 4.dp, horizontal = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Box(Modifier.size(7.dp).clip(CircleShape).background(c.Warning))
-                                Text(
-                                    text = "${unmarkedPast.size} unmarked",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = c.Warning,
-                                )
-                            }
-                        } else {
-                            Text(
-                                text = "All past classes marked",
-                                fontSize = 12.5.sp,
-                                color = c.InkMuted,
-                            )
-                        }
-                        Text(
-                            text = "Trip planner ↗",
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = c.Accent,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .bounceClick(haptic = true) { tripPlannerOpen = true }
-                                .padding(vertical = 4.dp, horizontal = 4.dp),
-                        )
-                    }
-                }
-            }
+        item(key = "att_heading") {
+            Text(
+                text = "Attendance",
+                style = MaterialTheme.typography.headlineLarge,
+                color = SlotOneColors.InkPrimary,
+            )
+            Spacer(modifier = Modifier.height(18.dp))
         }
+
         if (overall.perSubject.isEmpty()) {
             item(key = "att_no_subjects") {
-                EmptyStatePlate(
-                    icon = Icons.AutoMirrored.Rounded.FactCheck,
-                    artwork = if (SlotOneColors.dark) com.nitc.slotone.R.drawable.notebook_dark else com.nitc.slotone.R.drawable.notebook,
-                    title = "Plan your attendance",
-                    subtitle = "See how many classes you can miss and still meet your $globalTarget% target.",
-                    ctaLabel = "Add first course",
-                    onCta = onAddCourse,
-                )
-            }
-        } else {
-            item(key = "att_subject_filter") {
-                SectionTabs(
-                    items = listOf("All", "Low  $shortageCount", "Close  $borderlineCount", "Safe  $safeCount"),
-                    selectedIndex = subjectFilter.ordinal,
-                    onSelect = { subjectFilter = SubjectFilter.entries[it] },
-                )
-            }
-
-            if (filteredSubjects.isEmpty()) {
-                item(key = "att_filtered_empty") {
-                    val (title, subtitle) = when (subjectFilter) {
-                        SubjectFilter.SHORTAGE -> "No attendance shortages" to "None of your tracked subjects are below their target attendance."
-                        SubjectFilter.BORDERLINE -> "No borderline courses" to "Your tracked courses are either comfortably safe or clearly flagged."
-                        SubjectFilter.SAFE -> "No safe courses yet" to "Log attendance on Today to see courses meeting your target."
-                        SubjectFilter.ALL -> "No courses" to "Add courses in Week to track attendance."
+                HorizontalDivider(thickness = 0.75.dp, color = SlotOneColors.Hairline)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "No courses tracked yet",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = SlotOneColors.InkPrimary,
+                    )
+                    Text(
+                        text = "Add your courses to track standing against your $globalTarget% target and plan safe absences.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = SlotOneColors.InkSecondary,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(role = Role.Button, onClick = onAddCourse)
+                            .heightIn(min = 44.dp)
+                            .padding(end = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = null,
+                            tint = SlotOneColors.Accent,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = "Add first course",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = SlotOneColors.Accent,
+                        )
                     }
-                    EmptyStatePlate(
-                        icon = Icons.Rounded.CheckCircle,
-                        title = title,
-                        subtitle = subtitle,
-                        ctaLabel = "Show All",
-                        onCta = { subjectFilter = SubjectFilter.ALL },
+                }
+                HorizontalDivider(thickness = 0.75.dp, color = SlotOneColors.Hairline)
+            }
+            return@LazyColumn
+        }
+
+        item(key = "att_overview") {
+            val c = SlotOneColors
+            val isBelowTarget = overall.percentage != null && overall.percentage < globalTarget
+            val trackColor = when {
+                overall.conducted == 0 -> c.HairlineStrong
+                isBelowTarget -> c.Danger
+                borderlineCount > 0 -> c.Warning
+                else -> c.Accent
+            }
+            val pctLabel = formatPercent(overall.percentage)
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics(mergeDescendants = true) {
+                            contentDescription =
+                                "Overall attendance $pctLabel, ${overall.present} of ${overall.conducted} attended, target $globalTarget percent. $standingLine"
+                        },
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    BasicText(
+                        text = pctLabel,
+                        modifier = Modifier.widthIn(max = 152.dp),
+                        style = MaterialTheme.typography.displayLarge.copy(
+                            fontSize = 50.sp,
+                            lineHeight = 52.sp,
+                            letterSpacing = (-2.0).sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum",
+                            color = when {
+                                overall.conducted == 0 -> c.InkMuted
+                                isBelowTarget -> c.Danger
+                                else -> c.InkPrimary
+                            },
+                        ),
+                        autoSize = TextAutoSize.StepBased(34.sp, 50.sp, 1.sp),
+                        maxLines = 1,
+                    )
+
+                    Text(
+                        text = "${overall.present} of ${overall.conducted} attended",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = c.InkPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(bottom = 6.dp),
                     )
                 }
-            } else {
-                items(filteredSubjects, key = { it.subjectId }) { stat ->
-                    val subject = subjectMap[stat.subjectId] ?: return@items
-                    val isExpanded = expandedSubjectId == stat.subjectId
-                    val simCounts = simulatorBySubject[stat.subjectId] ?: SimulatorCounts()
-                    SubjectAttendanceCard(
-                        subject = subject,
-                        stat = stat,
-                        projection = projections[stat.subjectId],
-                        marks = recentMarks[stat.subjectId].orEmpty(),
-                        expanded = isExpanded,
-                        attendNext = simCounts.attendNext,
-                        missNext = simCounts.missNext,
-                        onToggleExpand = {
-                            expandedSubjectId = if (isExpanded) null else stat.subjectId
-                        },
-                        onUpdateSim = { nextAttend, nextMiss ->
-                            simulatorBySubject = simulatorBySubject + (
-                                stat.subjectId to SimulatorCounts(
-                                    attendNext = nextAttend.coerceIn(0, 50),
-                                    missNext = nextMiss.coerceIn(0, 50),
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                LedgerTargetTrack(
+                    fillFraction = overallFraction,
+                    targetPercent = globalTarget,
+                    activeColor = trackColor,
+                    showTargetLabel = true,
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Text(
+                    text = standingLine,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = if (shortageCount > 0 || borderlineCount > 0) FontWeight.Medium else FontWeight.Normal,
+                    ),
+                    color = standingColor,
+                )
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (unmarkedPast.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable(
+                                    role = Role.Button,
+                                    onClickLabel = "Review unmarked classes",
+                                    onClick = { unmarkedSheetOpen = true },
                                 )
+                                .heightIn(min = 44.dp)
+                                .padding(end = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(c.Warning),
                             )
-                        },
+                            Text(
+                                text = "${unmarkedPast.size} unmarked",
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFeatureSettings = "tnum",
+                                ),
+                                color = c.Warning,
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = "All past classes marked",
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                            color = c.InkMuted,
+                            modifier = Modifier.padding(vertical = 10.dp),
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable(
+                                role = Role.Button,
+                                onClickLabel = "Open trip planner",
+                                onClick = { tripPlannerOpen = true },
+                            )
+                            .heightIn(min = 44.dp)
+                            .padding(start = 8.dp),
+                        contentAlignment = Alignment.CenterEnd,
+                    ) {
+                        Text(
+                            text = "Trip planner ↗",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = c.Accent,
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+                HorizontalDivider(thickness = 0.75.dp, color = c.Hairline)
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
+
+        item(key = "att_subject_filter") {
+            SectionTabs(
+                items = listOf("All", "Low $shortageCount", "Close $borderlineCount", "Safe $safeCount"),
+                selectedIndex = subjectFilter.ordinal,
+                onSelect = { subjectFilter = SubjectFilter.entries[it] },
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+        }
+
+        if (filteredSubjects.isEmpty()) {
+            item(key = "att_filtered_empty") {
+                val (title, subtitle) = when (subjectFilter) {
+                    SubjectFilter.SHORTAGE -> "No shortages" to "None of your courses are currently below target."
+                    SubjectFilter.BORDERLINE -> "No courses on the margin" to "Your tracked courses are either comfortably safe or flagged below target."
+                    SubjectFilter.SAFE -> "No courses in safe standing yet" to "Record attendance on Today to track courses meeting your target."
+                    SubjectFilter.ALL -> "No courses" to "Add courses in Week to track attendance."
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = SlotOneColors.InkPrimary,
                     )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = SlotOneColors.InkMuted,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Show all courses",
+                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.5.sp),
+                        color = SlotOneColors.Accent,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable(role = Role.Button) { subjectFilter = SubjectFilter.ALL }
+                            .padding(vertical = 10.dp),
+                    )
+                }
+            }
+        } else {
+            itemsIndexed(filteredSubjects, key = { _, stat -> stat.subjectId }) { index, stat ->
+                val subject = subjectMap[stat.subjectId] ?: return@itemsIndexed
+                val isExpanded = expandedSubjectId == stat.subjectId
+                val simCounts = simulatorBySubject[stat.subjectId] ?: SimulatorCounts()
+                SubjectLedgerRow(
+                    subject = subject,
+                    stat = stat,
+                    projection = projections[stat.subjectId],
+                    marks = recentMarks[stat.subjectId].orEmpty(),
+                    expanded = isExpanded,
+                    attendNext = simCounts.attendNext,
+                    missNext = simCounts.missNext,
+                    onToggleExpand = {
+                        expandedSubjectId = if (isExpanded) null else stat.subjectId
+                    },
+                    onUpdateSim = { nextAttend, nextMiss ->
+                        simulatorBySubject = simulatorBySubject + (
+                            stat.subjectId to SimulatorCounts(
+                                attendNext = nextAttend.coerceIn(0, 50),
+                                missNext = nextMiss.coerceIn(0, 50),
+                            )
+                        )
+                    },
+                )
+                if (index < filteredSubjects.lastIndex) {
+                    HorizontalDivider(thickness = 0.75.dp, color = SlotOneColors.Hairline)
                 }
             }
         }
 
         if (subjects.isEmpty()) return@LazyColumn
+
         item(key = "att_log") {
-            SurfaceCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-            ) {
-                Column {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .bounceClick(pressedScale = 0.985f, haptic = true, onClick = { logExpanded = !logExpanded })
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(9.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.History,
-                                contentDescription = null,
-                                tint = SlotOneColors.Accent,
-                                modifier = Modifier.size(19.dp),
-                            )
-                            Text(
-                                text = "Class history",
-                                fontSize = 14.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = SlotOneColors.InkPrimary,
-                            )
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            StatusPill(
-                                text = "${filteredRecords.size}",
-                                bg = SlotOneColors.SurfaceMuted,
-                                fg = SlotOneColors.InkSecondary,
-                                border = SlotOneColors.Hairline,
-                                mono = true,
-                            )
-                            Icon(
-                                imageVector = if (logExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                                contentDescription = "Toggle log",
-                                tint = SlotOneColors.InkMuted,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-
-                    AnimatedVisibility(
-                        visible = logExpanded,
-                        enter = expandVertically() + fadeIn(),
-                        exit = shrinkVertically() + fadeOut(),
-                    ) {
-                        Column(modifier = Modifier.padding(bottom = 12.dp)) {
-                            HorizontalDivider(thickness = 0.75.dp, color = SlotOneColors.Hairline)
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            if (subjects.isNotEmpty()) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState())
-                                        .padding(horizontal = 16.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    FilterChipPill("All", effectiveSubjectId == "all") {
-                                        selectedSubjectId = "all"
-                                        logVisibleLimit = 25
-                                    }
-                                    subjects.forEach { s ->
-                                        FilterChipPill(
-                                            label = s.name,
-                                            selected = effectiveSubjectId == s.id,
-                                            dotColor = s.color.palette().accent,
-                                        ) {
-                                            selectedSubjectId = s.id
-                                            logVisibleLimit = 25
-                                        }
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(8.dp))
-                            }
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState())
-                                    .padding(horizontal = 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                LogFilter.entries.forEach { tab ->
-                                    FilterChipPill(tab.label, statusFilter == tab) {
-                                        statusFilter = tab
-                                        logVisibleLimit = 25
-                                    }
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(10.dp))
-                            HorizontalDivider(thickness = 0.75.dp, color = SlotOneColors.Hairline)
-
-                            if (filteredRecords.isEmpty()) {
-                                Box(modifier = Modifier.padding(14.dp)) {
-                                    EmptyStatePlate(
-                                        icon = Icons.Rounded.History,
-                                        title = "No sessions recorded",
-                                        subtitle = if (attendance.isEmpty()) {
-                                            "Tap Present, Absent, or Not Taken on any class in Today to build your log."
-                                        } else {
-                                            "No attendance entries match the active filters."
-                                        },
-                                    )
-                                }
-                            } else {
-                                val displayed = filteredRecords.take(logVisibleLimit)
-                                displayed.forEachIndexed { idx, entry ->
-                                    val sub = subjectMap[entry.subjectId] ?: return@forEachIndexed
-                                    val subPal = sub.color.palette()
-                                    val (statusText, statusColor, statusIcon) = when (entry.status) {
-                                        AttendanceStatus.PRESENT -> Triple("Present", SlotOneColors.Safe, Icons.Rounded.CheckCircle)
-                                        AttendanceStatus.ABSENT -> Triple("Absent", SlotOneColors.Danger, Icons.Rounded.Cancel)
-                                        AttendanceStatus.NOT_TAKEN -> Triple("Not Taken", SlotOneColors.InkSecondary, Icons.Rounded.Schedule)
-                                        AttendanceStatus.CANCELED -> Triple("Canceled", SlotOneColors.InkMuted, Icons.Rounded.Cancel)
-                                    }
-
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(start = 16.dp, end = 6.dp, top = 11.dp, bottom = 11.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(8.dp)
-                                                .clip(CircleShape)
-                                                .background(subPal.accent),
-                                        )
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = sub.name,
-                                                fontSize = 13.5.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                color = SlotOneColors.InkPrimary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                            Text(
-                                                text = "${TimetableEngine.formatShortDate(entry.date)} · ${entry.periodId.startTime}",
-                                                fontSize = 11.sp,
-                                                fontFamily = FontFamily.Monospace,
-                                                color = SlotOneColors.InkMuted,
-                                            )
-                                        }
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                        ) {
-                                            Icon(statusIcon, null, tint = statusColor, modifier = Modifier.size(14.dp))
-                                            Text(statusText, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = statusColor)
-                                        }
-                                        IconButton(onClick = { onClearAttendance(entry.id) }, modifier = Modifier.size(34.dp)) {
-                                            Icon(Icons.Rounded.DeleteOutline, "Delete", tint = SlotOneColors.InkMuted, modifier = Modifier.size(17.dp))
-                                        }
-                                    }
-                                    if (idx < displayed.lastIndex) {
-                                        HorizontalDivider(
-                                            modifier = Modifier.padding(horizontal = 16.dp),
-                                            thickness = 0.65.dp,
-                                            color = SlotOneColors.Hairline,
-                                        )
-                                    }
-                                }
-
-                                if (filteredRecords.size > displayed.size) {
-                                    HorizontalDivider(
-                                        modifier = Modifier.padding(horizontal = 16.dp),
-                                        thickness = 0.65.dp,
-                                        color = SlotOneColors.Hairline,
-                                    )
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Text(
-                                            text = "Showing ${displayed.size} of ${filteredRecords.size}",
-                                            fontSize = 11.5.sp,
-                                            color = SlotOneColors.InkMuted,
-                                        )
-                                        Surface(
-                                            modifier = Modifier.bounceClick(haptic = true, onClick = { logVisibleLimit += 30 }),
-                                            shape = CircleShape,
-                                            color = SlotOneColors.AccentSoft,
-                                            tonalElevation = 0.dp,
-                                            border = BorderStroke(0.75.dp, SlotOneColors.AccentBorder),
-                                        ) {
-                                            Text(
-                                                text = "Show more",
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = SlotOneColors.Accent,
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            Spacer(modifier = Modifier.height(14.dp))
+            HorizontalDivider(thickness = 1.dp, color = SlotOneColors.HairlineStrong.copy(alpha = 0.55f))
+            AttendanceLogSection(
+                subjects = subjects,
+                subjectMap = subjectMap,
+                attendanceEmpty = attendance.isEmpty(),
+                filteredRecords = filteredRecords,
+                effectiveSubjectId = effectiveSubjectId,
+                statusFilter = statusFilter,
+                expanded = logExpanded,
+                visibleLimit = logVisibleLimit,
+                onToggleExpanded = { logExpanded = !logExpanded },
+                onSelectSubject = { id ->
+                    selectedSubjectId = id
+                    logVisibleLimit = 25
+                },
+                onSelectStatus = { filter ->
+                    statusFilter = filter
+                    logVisibleLimit = 25
+                },
+                onShowMore = { logVisibleLimit += 30 },
+                onClearAttendance = onClearAttendance,
+            )
         }
     }
 
@@ -689,370 +581,128 @@ fun AttendanceScreen(
     }
 }
 
-/**
- * 270° Calibrated Open-Arc Attendance Dial (135° start, 270° sweep) with outer precision ticks,
- * optional ghost baseline arc, luminous leading-edge orb, and target threshold pin.
- */
 @Composable
-private fun OpenArcAttendanceGauge(
-    percentage: Double?,
-    animatedPercent: () -> Float,
+private fun LedgerTargetTrack(
+    fillFraction: Float,
     targetPercent: Int,
-    arcColor: Color,
-    size: Dp,
-    strokeWidth: Dp,
-    notchOverhang: Dp,
-    showBigPercent: Boolean,
-    ghostPercent: Float? = null,
-    showTicks: Boolean = false,
-) {
-    val trackColor = SlotOneColors.SurfaceMuted
-    val notchColor = SlotOneColors.InkPrimary
-    val tickBase = SlotOneColors.HairlineStrong
-    val ghostColor = SlotOneColors.InkMuted.copy(alpha = 0.34f)
-    val surfaceColor = SlotOneColors.Surface
-
-    Box(
-        modifier = Modifier.size(size),
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val strokePx = strokeWidth.toPx()
-            val overhangPx = notchOverhang.toPx()
-            val tickAllowance = if (showTicks) 8.dp.toPx() else 2.dp.toPx()
-            val pad = strokePx / 2f + overhangPx + tickAllowance
-            val arcSize = Size(this.size.width - pad * 2f, this.size.height - pad * 2f)
-            val topLeft = Offset(pad, pad)
-            val startAngle = 135f
-            val totalSweep = 270f
-            val cx = this.size.width / 2f
-            val cy = this.size.height / 2f
-            val radius = arcSize.width / 2f
-
-            val progress = animatedPercent().coerceIn(0f, 100f)
-
-            // Outer calibrated precision tick ring
-            if (showTicks) {
-                val steps = 20
-                for (i in 0..steps) {
-                    val pctStep = i * (100f / steps)
-                    val angleDeg = startAngle + (i.toFloat() / steps) * totalSweep
-                    val rad = angleDeg * (PI / 180.0)
-                    val cosA = cos(rad).toFloat()
-                    val sinA = sin(rad).toFloat()
-                    val major = i % 5 == 0
-                    val rStart = radius + strokePx / 2f + 2.5.dp.toPx()
-                    val rEnd = rStart + (if (major) 5.dp else 2.5.dp).toPx()
-                    val lit = percentage != null && pctStep <= progress + 0.5f
-                    drawLine(
-                        color = if (lit) arcColor.copy(alpha = if (major) 0.9f else 0.52f)
-                        else tickBase.copy(alpha = if (major) 0.85f else 0.45f),
-                        start = Offset(cx + rStart * cosA, cy + rStart * sinA),
-                        end = Offset(cx + rEnd * cosA, cy + rEnd * sinA),
-                        strokeWidth = (if (major) 1.6.dp else 1.dp).toPx(),
-                        cap = StrokeCap.Round,
-                    )
-                }
-            }
-
-            // Track arc
-            drawArc(
-                color = trackColor,
-                startAngle = startAngle,
-                sweepAngle = totalSweep,
-                useCenter = false,
-                topLeft = topLeft,
-                size = arcSize,
-                style = Stroke(width = strokePx, cap = StrokeCap.Round),
-            )
-
-            // Optional baseline ghost arc (during What-If simulation)
-            if (ghostPercent != null && ghostPercent > 0f) {
-                val ghostSweep = (ghostPercent.coerceIn(0f, 100f) / 100f) * totalSweep
-                drawArc(
-                    color = ghostColor,
-                    startAngle = startAngle,
-                    sweepAngle = ghostSweep,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(width = strokePx, cap = StrokeCap.Round),
-                )
-            }
-
-            if (percentage != null && progress > 0.2f) {
-                val sweep = (progress / 100f) * totalSweep
-                // Subtle soft under-glow behind active sweep
-                drawArc(
-                    color = arcColor.copy(alpha = 0.20f),
-                    startAngle = startAngle,
-                    sweepAngle = sweep,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(width = strokePx + 5.dp.toPx(), cap = StrokeCap.Round),
-                )
-                drawArc(
-                    brush = Brush.sweepGradient(
-                        0.0f to arcColor,
-                        0.5f to arcColor.copy(alpha = 0.88f),
-                        1.0f to arcColor,
-                    ),
-                    startAngle = startAngle,
-                    sweepAngle = sweep,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(width = strokePx, cap = StrokeCap.Round),
-                )
-                // Luminous leading-edge indicator orb
-                val tipRad = (startAngle + sweep) * (PI / 180.0)
-                val tipOffset = Offset(
-                    cx + radius * cos(tipRad).toFloat(),
-                    cy + radius * sin(tipRad).toFloat(),
-                )
-                drawCircle(color = surfaceColor, radius = strokePx * 0.34f, center = tipOffset)
-                drawCircle(color = arcColor, radius = strokePx * 0.18f, center = tipOffset)
-            }
-
-            // Target threshold notch extending beyond arc
-            val targetAngleDeg = startAngle + (targetPercent.coerceIn(0, 100) / 100f) * totalSweep
-            val rad = targetAngleDeg * (PI / 180.0)
-            val innerR = radius - strokePx / 2f - 2.dp.toPx()
-            val outerR = radius + strokePx / 2f + overhangPx
-            val cosA = cos(rad).toFloat()
-            val sinA = sin(rad).toFloat()
-            drawLine(
-                color = notchColor,
-                start = Offset(cx + innerR * cosA, cy + innerR * sinA),
-                end = Offset(cx + outerR * cosA, cy + outerR * sinA),
-                strokeWidth = 2.2.dp.toPx(),
-                cap = StrokeCap.Round,
-            )
-        }
-
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(top = if (showBigPercent) 8.dp else 4.dp),
-        ) {
-            val pctLabel = percentage?.let {
-                if (it % 1.0 == 0.0) "${it.toInt()}%" else "${it}%"
-            } ?: "—"
-            if (showBigPercent) {
-                BasicText(pctLabel, Modifier.widthIn(max = 82.dp),
-                    style = MaterialTheme.typography.headlineMedium.copy(color = SlotOneColors.InkPrimary),
-                    autoSize = TextAutoSize.StepBased(14.sp, 26.sp, 1.sp), maxLines = 1)
-            } else AnimatedCounterText(
-                text = pctLabel,
-                color = SlotOneColors.InkPrimary,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.8).sp,
-            )
-            BasicText(
-                text = if (showBigPercent) "Target $targetPercent%" else "$targetPercent%",
-                modifier = Modifier.widthIn(max = if (showBigPercent) 76.dp else 50.dp),
-                style = MaterialTheme.typography.labelMedium.copy(color = SlotOneColors.InkMuted),
-                autoSize = TextAutoSize.StepBased(8.sp, if (showBigPercent) 11.5.sp else 8.5.sp, .5.sp),
-                maxLines = 1,
-            )
-        }
-    }
-}
-
-/**
- * 10×10 Hardware LED Dot Matrix (100 micro-dots = 1% each) filling bottom-to-top,
- * with a razor-sharp horizontal calibration line across the target percentage threshold.
- */
-@Composable
-private fun AttendanceDotMatrix(
-    animatedPercent: () -> Float,
-    hasData: Boolean,
-    targetPercent: Int,
-    litColor: Color,
-) {
-    val c = SlotOneColors
-    Canvas(modifier = Modifier.size(104.dp)) {
-        val cols = 10
-        val rows = 10
-        val pad = 4.dp.toPx()
-        val usableW = size.width - pad * 2f
-        val usableH = size.height - pad * 2f
-        val stepX = usableW / (cols - 1)
-        val stepY = usableH / (rows - 1)
-        val dotR = 2.8.dp.toPx()
-        val litCount = if (hasData) animatedPercent().coerceIn(0f, 100f).toInt() else 0
-
-        for (i in 0 until 100) {
-            val rowFromBottom = i / cols
-            val col = i % cols
-            val cx = pad + col * stepX
-            val cy = size.height - pad - rowFromBottom * stepY
-            val isLit = i < litCount
-            drawCircle(
-                color = if (isLit) litColor else c.SurfaceMuted,
-                radius = if (isLit) dotR else dotR * 0.78f,
-                center = Offset(cx, cy),
-            )
-        }
-
-        // Calibration threshold line at targetPercent (e.g. 80% = between row 7 & row 8)
-        val targetFrac = (targetPercent / 100f).coerceIn(0.05f, 0.95f)
-        val targetY = size.height - pad - usableH * targetFrac
-        drawLine(
-            color = c.InkPrimary.copy(alpha = 0.85f),
-            start = Offset(0f, targetY),
-            end = Offset(size.width, targetY),
-            strokeWidth = 1.4.dp.toPx(),
-            cap = StrokeCap.Round,
-        )
-    }
-}
-
-/**
- * Braun / Camera-Lens Vernier Caliper Scale (41 machined ticks across 0..100%).
- * Active ticks rise taller in the subject's health color; a machined downward triangle (▼)
- * and vertical calibration needle mark the exact target threshold.
- */
-@Composable
-private fun AttendanceCaliperScale(
-    percentage: Double?,
-    targetPercent: Int,
-    maxPossiblePercent: Double?,
     activeColor: Color,
+    maxPossibleFraction: Float? = null,
+    ghostFraction: Float? = null,
+    showTargetLabel: Boolean = false,
 ) {
     val c = SlotOneColors
-    val fillFrac by animateFloatAsState(
-        targetValue = ((percentage ?: 0.0) / 100.0).toFloat().coerceIn(0f, 1f),
-        animationSpec = tween(420, easing = FastOutSlowInEasing),
-        label = "caliperFill",
-    )
+    val clampedFill = fillFraction.coerceIn(0f, 1f)
     val targetFrac = (targetPercent / 100f).coerceIn(0f, 1f)
-    val maxFrac = maxPossiblePercent?.let { (it / 100.0).toFloat().coerceIn(0f, 1f) } ?: 1f
+    val maxFrac = maxPossibleFraction?.coerceIn(0f, 1f)
+    val ghostFrac = ghostFraction?.coerceIn(0f, 1f)
 
-    Canvas(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(34.dp),
+            .semantics(mergeDescendants = true) {
+                progressBarRangeInfo = ProgressBarRangeInfo(clampedFill, 0f..1f)
+            },
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        val ticks = 40
-        val topPad = 8.dp.toPx()
-        val bottomY = size.height - 2.dp.toPx()
-        val fullH = bottomY - topPad
-        val stepX = size.width / ticks
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(14.dp),
+        ) {
+            val thickness = 3.5.dp.toPx()
+            val inset = thickness / 2f
+            val span = (size.width - thickness).coerceAtLeast(0f)
+            fun xAt(fraction: Float) = inset + span * fraction
 
-        for (i in 0..ticks) {
-            val frac = i.toFloat() / ticks
-            val x = i * stepX
-            val major = i % 10 == 0
-            val lit = percentage != null && frac <= fillFrac + 0.004f
-            val unreachable = frac > maxFrac + 0.005f
-
-            val h = when {
-                lit -> if (major) fullH else fullH * 0.78f
-                major -> fullH * 0.62f
-                else -> fullH * 0.36f
-            }
-            val color = when {
-                lit -> activeColor
-                unreachable -> c.Hairline.copy(alpha = 0.55f)
-                major -> c.HairlineStrong
-                else -> c.HairlineStrong.copy(alpha = 0.65f)
-            }
-            val strokeW = when {
-                lit -> 2.4.dp.toPx()
-                major -> 1.5.dp.toPx()
-                else -> 1.1.dp.toPx()
-            }
             drawLine(
-                color = color,
-                start = Offset(x, bottomY - h),
-                end = Offset(x, bottomY),
-                strokeWidth = strokeW,
+                color = c.SurfaceMuted,
+                start = Offset(inset, center.y),
+                end = Offset(inset + span, center.y),
+                strokeWidth = thickness,
+                cap = StrokeCap.Round,
+            )
+            if (maxFrac != null && maxFrac > 0f && maxFrac < 0.995f) {
+                drawLine(
+                    color = c.HairlineStrong.copy(alpha = 0.42f),
+                    start = Offset(inset, center.y),
+                    end = Offset(xAt(maxFrac), center.y),
+                    strokeWidth = thickness,
+                    cap = StrokeCap.Round,
+                )
+            }
+            if (clampedFill > 0.004f) {
+                drawLine(
+                    color = activeColor,
+                    start = Offset(inset, center.y),
+                    end = Offset(xAt(clampedFill), center.y),
+                    strokeWidth = thickness,
+                    cap = StrokeCap.Round,
+                )
+            }
+            if (ghostFrac != null) {
+                val gx = xAt(ghostFrac)
+                drawLine(
+                    color = c.InkMuted.copy(alpha = 0.65f),
+                    start = Offset(gx, 3.dp.toPx()),
+                    end = Offset(gx, size.height - 3.dp.toPx()),
+                    strokeWidth = 1.25.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+            }
+            val tx = xAt(targetFrac)
+            drawLine(
+                color = c.InkPrimary,
+                start = Offset(tx, 1.5.dp.toPx()),
+                end = Offset(tx, size.height - 1.5.dp.toPx()),
+                strokeWidth = 1.75.dp.toPx(),
                 cap = StrokeCap.Round,
             )
         }
 
-        // Machined Target Pointer (inverted triangle ▼ + full-height calibration needle)
-        val tx = (size.width * targetFrac).coerceIn(4.dp.toPx(), size.width - 4.dp.toPx())
-        val tri = Path().apply {
-            moveTo(tx - 4.dp.toPx(), 0f)
-            lineTo(tx + 4.dp.toPx(), 0f)
-            lineTo(tx, 5.5.dp.toPx())
-            close()
+        if (showTargetLabel) {
+            TargetMarkerLabel(
+                text = "Target $targetPercent%",
+                fraction = targetFrac,
+            )
         }
-        drawPath(tri, color = c.InkPrimary)
-        drawLine(
-            color = c.InkPrimary,
-            start = Offset(tx, 5.dp.toPx()),
-            end = Offset(tx, bottomY + 1.dp.toPx()),
-            strokeWidth = 1.6.dp.toPx(),
-            cap = StrokeCap.Round,
-        )
     }
 }
 
-/**
- * Tactile notched bunk coupons (for safe margin) or hollow recovery blocks (for shortage).
- */
 @Composable
-private fun BunkCouponStrip(
-    stat: SubjectAttendanceStats,
-    healthColor: Color,
+private fun TargetMarkerLabel(
+    text: String,
+    fraction: Float,
+    modifier: Modifier = Modifier,
 ) {
-    val c = SlotOneColors
-    val label = when {
-        stat.conducted == 0 -> "No records yet"
-        stat.mustAttend > 0 -> "Need +${stat.mustAttend} in a row"
-        stat.canMiss > 0 -> "${stat.canMiss} free ${if (stat.canMiss == 1) "bunk" else "bunks"}"
-        else -> "On ${stat.target}% edge"
-    }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        if (stat.canMiss > 0) {
-            val stubs = stat.canMiss.coerceAtMost(4)
-            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                repeat(stubs) {
-                    Canvas(Modifier.size(width = 14.dp, height = 10.dp)) {
-                        drawRoundRect(
-                            color = c.Safe,
-                            size = size,
-                            cornerRadius = CornerRadius(2.dp.toPx()),
-                        )
-                        // Punched side notches like a real transit coupon
-                        drawCircle(color = c.Surface, radius = 2.dp.toPx(), center = Offset(0f, size.height / 2f))
-                        drawCircle(color = c.Surface, radius = 2.dp.toPx(), center = Offset(size.width, size.height / 2f))
-                    }
-                }
-            }
-        } else if (stat.mustAttend > 0) {
-            val slots = stat.mustAttend.coerceAtMost(5)
-            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                repeat(slots) {
-                    Box(
-                        modifier = Modifier
-                            .size(width = 9.dp, height = 9.dp)
-                            .border(1.4.dp, c.Danger, RoundedCornerShape(2.5.dp)),
-                    )
-                }
-            }
+    Layout(
+        modifier = modifier.fillMaxWidth(),
+        content = {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontFeatureSettings = "tnum",
+                ),
+                color = SlotOneColors.InkMuted,
+                maxLines = 1,
+                softWrap = false,
+            )
+        },
+    ) { measurables, constraints ->
+        val placeable = measurables.first().measure(constraints.copy(minWidth = 0))
+        val totalWidth = constraints.maxWidth
+        val centerX = (totalWidth * fraction.coerceIn(0f, 1f)).roundToInt()
+        val x = (centerX - placeable.width / 2).coerceIn(0, (totalWidth - placeable.width).coerceAtLeast(0))
+        layout(totalWidth, placeable.height) {
+            placeable.placeRelative(x, 0)
         }
-        Text(
-            text = label,
-            fontSize = 13.sp,
-            color = if (stat.conducted == 0) c.InkMuted else healthColor,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 
 @Composable
-private fun SubjectAttendanceCard(
+private fun SubjectLedgerRow(
     subject: Subject,
     stat: SubjectAttendanceStats,
     projection: SemesterAttendanceProjection?,
@@ -1066,136 +716,191 @@ private fun SubjectAttendanceCard(
     val c = SlotOneColors
     val pal = subject.color.palette()
     val hColor = healthColor(stat.health)
-    val shortLabel = remember(subject.name) { NitcSlots.getShortSubjectLabel(subject.name) }
-    val pctText = stat.percentage?.let { "${it.toString().removeSuffix(".0")}%" } ?: "—"
+    val pctText = formatPercent(stat.percentage)
+    val rateColor = when (stat.health) {
+        AttendanceHealth.SHORTAGE -> c.Danger
+        AttendanceHealth.BORDERLINE -> c.Warning
+        AttendanceHealth.SAFE -> c.InkPrimary
+        AttendanceHealth.NO_DATA -> c.InkMuted
+    }
+    val remaining = projection?.remainingClasses ?: 0
+    val isHundredUnrecoverable = stat.target >= 100 && stat.absent > 0
+    val isUnrecoverable = isHundredUnrecoverable || (projection != null && !projection.isRecoverable)
+    val canMissNow = stat.canMiss.coerceAtMost(remaining)
 
-    SurfaceCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        borderColor = if (stat.health == AttendanceHealth.SHORTAGE) c.DangerBorder else c.Hairline,
-    ) {
+    val guidanceText = when {
+        stat.conducted == 0 -> "No classes marked yet"
+        remaining <= 0 -> when {
+            isHundredUnrecoverable -> "Cannot reach 100% target"
+            stat.health == AttendanceHealth.SHORTAGE -> "Below ${stat.target}% target"
+            else -> "Meets ${stat.target}% target"
+        }
+        isUnrecoverable -> {
+            val best = projection?.maxPossiblePercentage
+            if (best != null) "Best possible ${formatPercent(best)} this term"
+            else "Cannot reach ${stat.target}% target"
+        }
+        stat.mustAttend == 1 -> "Attend the next class to reach ${stat.target}%"
+        stat.mustAttend > 1 -> "Attend next ${stat.mustAttend} classes in a row"
+        canMissNow > 0 -> "Can miss ${formatCount(canMissNow, "class", "classes")} now"
+        else -> "Attend the next class"
+    }
+    val guidanceColor = when {
+        stat.conducted == 0 -> c.InkMuted
+        remaining <= 0 -> if (stat.health == AttendanceHealth.SHORTAGE) c.Danger else c.Safe
+        isUnrecoverable || stat.mustAttend > 0 -> c.Danger
+        canMissNow > 0 -> c.Safe
+        stat.health == AttendanceHealth.BORDERLINE -> c.Warning
+        else -> c.InkSecondary
+    }
+    val projectionNote = when {
+        remaining <= 0 -> "No more classes scheduled"
+        isUnrecoverable ->
+            "${formatCount(remaining, "class", "classes")} left · ${stat.target}% unreachable"
+        else -> {
+            val termMisses = projection?.totalSafeBunksRemaining ?: 0
+            "${formatCount(remaining, "class", "classes")} left · ${formatCount(termMisses, "miss", "misses")} by term end"
+        }
+    }
+    val projectionNoteColor = if (remaining > 0 && isUnrecoverable) c.Danger else c.InkMuted
+    val simulating = attendNext + missNext > 0
+
+    Column(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onToggleExpand)
-                .padding(15.dp),
-            verticalArrangement = Arrangement.spacedBy(11.dp),
+                .clickable(
+                    onClickLabel = if (expanded) "Close simulator for ${subject.name}" else "Simulate attendance for ${subject.name}",
+                    onClick = onToggleExpand,
+                )
+                .padding(vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Header: Geometric Course Stamp + Title + Sculptural Oversized Percentage
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(pal.fill)
-                        .border(1.dp, pal.border, RoundedCornerShape(8.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = shortLabel.take(3),
-                        fontSize = 10.5.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        color = pal.onFill,
-                        maxLines = 1,
-                    )
-                }
-                Column(
+                Row(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(1.dp),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
-                    Text(
-                        text = subject.name,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = c.InkPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 7.dp)
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(pal.accent),
                     )
-                    Text(
-                        text = "${stat.present}/${stat.conducted} · Target ${stat.target}%",
-                        fontSize = 12.sp,
-                        fontFamily = FontFamily.Monospace,
-                        color = c.InkMuted,
-                        maxLines = 1,
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = subject.name,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontSize = 16.sp,
+                                lineHeight = 21.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = c.InkPrimary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "${stat.present} / ${stat.conducted} · Target ${stat.target}%",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = 12.5.sp,
+                                fontFeatureSettings = "tnum",
+                            ),
+                            color = c.InkMuted,
+                            maxLines = 1,
+                        )
+                    }
                 }
+
                 Text(
                     text = pctText,
-                    fontSize = 27.sp,
-                    lineHeight = 29.sp,
-                    letterSpacing = (-1.1).sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (stat.conducted == 0) c.InkMuted else hColor,
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontSize = 23.sp,
+                        lineHeight = 26.sp,
+                        letterSpacing = (-0.8).sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = rateColor,
+                    maxLines = 1,
                 )
             }
 
-            // Centerpiece: Precision Vernier Caliper Scale
-            AttendanceCaliperScale(
-                percentage = stat.percentage,
+            LedgerTargetTrack(
+                fillFraction = ((stat.percentage ?: 0.0) / 100.0).toFloat(),
                 targetPercent = stat.target,
-                maxPossiblePercent = projection?.maxPossiblePercentage,
                 activeColor = if (stat.conducted == 0) pal.accent else hColor,
+                maxPossibleFraction = projection?.maxPossiblePercentage?.let { (it / 100.0).toFloat() },
             )
 
-            // Middle Row: Notched Bunk Coupons / Recovery Slots + Punch-Card History
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(modifier = Modifier.weight(1f)) {
-                    BunkCouponStrip(stat = stat, healthColor = hColor)
-                }
+                Text(
+                    text = guidanceText,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 13.5.sp,
+                        fontWeight = if (stat.conducted == 0) FontWeight.Normal else FontWeight.Medium,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = guidanceColor,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 10.dp),
+                )
                 if (marks.isNotEmpty()) {
                     RecentMarks(marks)
                 }
             }
 
-            // Minimal Architectural Hairline Footer
-            HorizontalDivider(thickness = 0.65.dp, color = c.Hairline)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val projText = when {
-                    projection == null || projection.remainingClasses <= 0 -> "Semester complete"
-                    !projection.isRecoverable ->
-                        "${projection.remainingClasses} left · max ${projection.maxPossiblePercentage?.toString()?.removeSuffix(".0") ?: "—"}% (shortage)"
-                    stat.conducted == 0 ->
-                        "${projection.remainingClasses} left · ${projection.totalSafeBunksRemaining} sem bunks"
-                    else ->
-                        "${projection.remainingClasses} left · max ${projection.maxPossiblePercentage?.toString()?.removeSuffix(".0") ?: "—"}% · ${projection.totalSafeBunksRemaining} bunks"
-                }
                 Text(
-                    text = projText,
-                    fontSize = 11.5.sp,
-                    fontFamily = FontFamily.Monospace,
-                    color = if (projection != null && !projection.isRecoverable) c.Danger else c.InkMuted,
-                    maxLines = 1,
+                    text = projectionNote,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 12.sp,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = projectionNoteColor,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 10.dp),
                 )
-                val simulating = attendNext + missNext > 0
                 Text(
-                    text = if (expanded) "Close ↗" else if (simulating) "Simulating ↘" else "What if ↘",
+                    text = when {
+                        expanded -> "Done"
+                        simulating -> "Simulating"
+                        else -> "What if"
+                    },
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
                     color = c.Accent,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Bold,
                 )
             }
         }
+
         AnimatedVisibility(
             visible = expanded,
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut(),
         ) {
-            WhatIfSimulatorTray(
+            WhatIfSimulatorDrawer(
                 stat = stat,
                 attendNext = attendNext,
                 missNext = missNext,
@@ -1206,19 +911,19 @@ private fun SubjectAttendanceCard(
 }
 
 @Composable
-private fun WhatIfSimulatorTray(
+private fun WhatIfSimulatorDrawer(
     stat: SubjectAttendanceStats,
     attendNext: Int,
     missNext: Int,
     onUpdateSim: (attendNext: Int, missNext: Int) -> Unit,
 ) {
+    val c = SlotOneColors
     val haptic = LocalHapticFeedback.current
     val sim = remember(stat, attendNext, missNext) {
         TimetableEngine.simulateAttendanceWhatIf(stat, attendNext, missNext)
     }
     val hasChanges = attendNext > 0 || missNext > 0
 
-    // Fire crisp haptic feedback whenever simulation crosses the target threshold
     val isCurrentlyAboveTarget = (sim.simulatedPercentage ?: 0.0) >= stat.target.toDouble()
     var lastThresholdState by remember(stat.subjectId) { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(isCurrentlyAboveTarget, hasChanges) {
@@ -1228,229 +933,199 @@ private fun WhatIfSimulatorTray(
         lastThresholdState = isCurrentlyAboveTarget
     }
 
-    val simGaugeAnim = remember(stat.subjectId) {
-        Animatable((stat.percentage ?: 0.0).toFloat().coerceIn(0f, 100f))
-    }
-    LaunchedEffect(sim.simulatedPercentage) {
-        simGaugeAnim.animateTo(
-            targetValue = (sim.simulatedPercentage ?: 0.0).toFloat().coerceIn(0f, 100f),
-            animationSpec = spring(dampingRatio = 0.84f, stiffness = 480f),
-        )
-    }
-
-    val simHealthColor = healthColor(sim.health)
-    val (simHealthLabel, simHealthBg, simHealthBorder) = when (sim.health) {
-        AttendanceHealth.SAFE -> Triple("Safe", SlotOneColors.SafeSoft, SlotOneColors.SafeBorder)
-        AttendanceHealth.BORDERLINE -> Triple("Borderline", SlotOneColors.WarningSoft, SlotOneColors.WarningBorder)
-        AttendanceHealth.SHORTAGE -> Triple("Shortage", SlotOneColors.DangerSoft, SlotOneColors.DangerBorder)
-        AttendanceHealth.NO_DATA -> Triple("No data", SlotOneColors.SurfaceMuted, SlotOneColors.Hairline)
-    }
-
+    val simColor = healthColor(sim.health)
     val verdict = when {
-        !hasChanges -> "Adjust Attend or Miss to preview future standing."
+        !hasChanges -> "Adjust attend or miss counts to project future standing."
         sim.health == AttendanceHealth.SAFE ->
-            if (sim.canMiss > 0) "Safe · can miss ${sim.canMiss} more"
-            else "Safe · right above ${stat.target}% target"
+            if (sim.canMiss > 0) "Safe · can miss ${formatCount(sim.canMiss, "more class", "more classes")}"
+            else "Safe · attend the next class"
         sim.health == AttendanceHealth.BORDERLINE ->
-            if (sim.canMiss > 0) "Borderline · can miss ${sim.canMiss} more"
-            else "On ${stat.target}% edge · attend next"
-        sim.health == AttendanceHealth.SHORTAGE ->
-            "Drops below ${stat.target}% · need ${sim.mustAttend} in a row"
+            if (sim.canMiss > 0) "Close · can miss ${formatCount(sim.canMiss, "more class", "more classes")}"
+            else "Close · attend the next class"
+        sim.health == AttendanceHealth.SHORTAGE -> when {
+            stat.target >= 100 -> "Below 100% · cannot reach 100% again"
+            sim.mustAttend == 1 -> "Below ${stat.target}% · attend the next class"
+            else -> "Below ${stat.target}% · need ${formatCount(sim.mustAttend, "class", "classes")} in a row"
+        }
         else -> "Add simulated classes to see projection."
     }
 
+    val ruleColor = c.Accent
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(SlotOneColors.SurfaceElevated)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(bottom = 16.dp)
+            .drawBehind {
+                drawLine(
+                    color = ruleColor,
+                    start = Offset(1.dp.toPx(), 2.dp.toPx()),
+                    end = Offset(1.dp.toPx(), size.height - 2.dp.toPx()),
+                    strokeWidth = 2.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+            }
+            .padding(start = 14.dp, top = 4.dp, bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        HorizontalDivider(thickness = 0.75.dp, color = SlotOneColors.HairlineStrong.copy(alpha = 0.55f))
-
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "WHAT-IF SIMULATOR",
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.8.sp,
-                color = SlotOneColors.Accent,
+                text = "What-if projection",
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                color = c.InkSecondary,
             )
             if (hasChanges) {
-                Row(
+                Text(
+                    text = "Reset",
+                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp),
+                    color = c.Accent,
                     modifier = Modifier
-                        .clip(CircleShape)
-                        .background(SlotOneColors.SurfaceMuted)
-                        .border(0.75.dp, SlotOneColors.HairlineStrong, CircleShape)
-                        .bounceClick(haptic = true, onClick = { onUpdateSim(0, 0) })
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = "Reset simulator",
-                        tint = SlotOneColors.InkSecondary,
-                        modifier = Modifier.size(12.dp),
-                    )
-                    Text(
-                        text = "Reset",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = SlotOneColors.InkSecondary,
-                    )
-                }
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(role = Role.Button) { onUpdateSim(0, 0) }
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                )
             }
         }
 
-        // Dual Tactile Steppers
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SimulatorStepperRow(
-                label = "Attend next",
-                dotColor = SlotOneColors.Safe,
-                value = attendNext,
-                onDecrement = { onUpdateSim((attendNext - 1).coerceAtLeast(0), missNext) },
-                onIncrement = { onUpdateSim((attendNext + 1).coerceAtMost(50), missNext) },
-            )
-            SimulatorStepperRow(
-                label = "Miss next",
-                dotColor = SlotOneColors.Danger,
-                value = missNext,
-                onDecrement = { onUpdateSim(attendNext, (missNext - 1).coerceAtLeast(0)) },
-                onIncrement = { onUpdateSim(attendNext, (missNext + 1).coerceAtMost(50)) },
-            )
-        }
+        SimulatorStepperRow(
+            label = "Attend next",
+            accent = c.Safe,
+            value = attendNext,
+            onDecrement = { onUpdateSim((attendNext - 1).coerceAtLeast(0), missNext) },
+            onIncrement = { onUpdateSim((attendNext + 1).coerceAtMost(50), missNext) },
+        )
 
-        // Live Projected Readout Plate with 270° Ghost-Baseline Mini Gauge
+        SimulatorStepperRow(
+            label = "Miss next",
+            accent = c.Danger,
+            value = missNext,
+            onDecrement = { onUpdateSim(attendNext, (missNext - 1).coerceAtLeast(0)) },
+            onIncrement = { onUpdateSim(attendNext, (missNext + 1).coerceAtMost(50)) },
+        )
+
+        HorizontalDivider(thickness = 0.75.dp, color = c.Hairline)
+
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(SlotOneColors.Surface)
-                .border(0.85.dp, SlotOneColors.HairlineStrong, RoundedCornerShape(16.dp))
-                .padding(13.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom,
         ) {
-            OpenArcAttendanceGauge(
-                percentage = sim.simulatedPercentage,
-                animatedPercent = { simGaugeAnim.value },
-                targetPercent = stat.target,
-                arcColor = simHealthColor,
-                size = 86.dp,
-                strokeWidth = 7.dp,
-                notchOverhang = 3.dp,
-                showBigPercent = false,
-                ghostPercent = if (hasChanges) stat.percentage?.toFloat() else null,
-            )
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    StatusPill(
-                        text = simHealthLabel,
-                        bg = simHealthBg,
-                        fg = simHealthColor,
-                        border = simHealthBorder,
-                    )
-                    if (hasChanges && stat.percentage != null) {
-                        val deltaText = when {
-                            sim.deltaPercentage > 0.0 -> "+${sim.deltaPercentage}%"
-                            sim.deltaPercentage < 0.0 -> "${sim.deltaPercentage}%"
-                            else -> "0.0%"
-                        }
-                        val (dBg, dFg, dBorder) = when {
-                            sim.deltaPercentage > 0.0 -> Triple(SlotOneColors.SafeSoft, SlotOneColors.Safe, SlotOneColors.SafeBorder)
-                            sim.deltaPercentage < 0.0 -> Triple(SlotOneColors.DangerSoft, SlotOneColors.Danger, SlotOneColors.DangerBorder)
-                            else -> Triple(SlotOneColors.SurfaceMuted, SlotOneColors.InkSecondary, SlotOneColors.Hairline)
-                        }
-                        StatusPill(text = deltaText, bg = dBg, fg = dFg, border = dBorder, mono = true)
+                Text(
+                    text = formatPercent(sim.simulatedPercentage),
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontSize = 24.sp,
+                        lineHeight = 27.sp,
+                        letterSpacing = (-0.8).sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = if (sim.simulatedConducted == 0) c.InkMuted else simColor,
+                )
+                if (hasChanges && stat.percentage != null) {
+                    val deltaText = when {
+                        sim.deltaPercentage > 0.0 -> "+${sim.deltaPercentage}%"
+                        sim.deltaPercentage < 0.0 -> "${sim.deltaPercentage}%"
+                        else -> "0.0%"
                     }
+                    val deltaColor = when {
+                        sim.deltaPercentage > 0.0 -> c.Safe
+                        sim.deltaPercentage < 0.0 -> c.Danger
+                        else -> c.InkMuted
+                    }
+                    Text(
+                        text = deltaText,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontSize = 13.sp,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = deltaColor,
+                        modifier = Modifier.padding(bottom = 2.dp),
+                    )
                 }
-
-                Text(
-                    text = verdict,
-                    fontSize = 12.sp,
-                    fontWeight = if (hasChanges) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (hasChanges) simHealthColor else SlotOneColors.InkSecondary,
-                    lineHeight = 16.sp,
-                )
-
-                Text(
-                    text = "${sim.simulatedPresent}/${sim.simulatedConducted} classes projected",
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace,
-                    color = SlotOneColors.InkMuted,
-                )
             }
+            Text(
+                text = "${sim.simulatedPresent} / ${sim.simulatedConducted} projected",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = 12.sp,
+                    fontFeatureSettings = "tnum",
+                ),
+                color = c.InkMuted,
+                modifier = Modifier.padding(bottom = 2.dp),
+            )
         }
+
+        LedgerTargetTrack(
+            fillFraction = ((sim.simulatedPercentage ?: 0.0) / 100.0).toFloat(),
+            targetPercent = stat.target,
+            activeColor = if (sim.simulatedConducted == 0) c.HairlineStrong else simColor,
+            ghostFraction = if (hasChanges) stat.percentage?.let { (it / 100.0).toFloat() } else null,
+        )
+
+        Text(
+            text = verdict,
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontSize = 13.sp,
+                fontWeight = if (hasChanges) FontWeight.Medium else FontWeight.Normal,
+                fontFeatureSettings = "tnum",
+            ),
+            color = if (hasChanges) simColor else c.InkSecondary,
+        )
     }
 }
 
 @Composable
 private fun SimulatorStepperRow(
     label: String,
-    dotColor: Color,
+    accent: Color,
     value: Int,
     onDecrement: () -> Unit,
     onIncrement: () -> Unit,
 ) {
+    val c = SlotOneColors
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(SlotOneColors.SurfaceMuted)
-            .border(0.75.dp, SlotOneColors.Hairline, RoundedCornerShape(14.dp))
-            .padding(horizontal = 12.dp, vertical = 9.dp),
+            .heightIn(min = 40.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+            color = c.InkPrimary,
+        )
+
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(dotColor),
-            )
-            Text(
-                text = label,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                color = SlotOneColors.InkPrimary,
-            )
-        }
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
             val canDec = value > 0
             Box(
                 modifier = Modifier
-                    .size(32.dp)
+                    .size(36.dp)
                     .clip(CircleShape)
-                    .background(if (canDec) SlotOneColors.Surface else SlotOneColors.SurfaceSubtle)
-                    .border(0.8.dp, if (canDec) SlotOneColors.HairlineStrong else SlotOneColors.Hairline, CircleShape)
+                    .border(
+                        width = 1.dp,
+                        color = if (canDec) c.HairlineStrong else c.Hairline,
+                        shape = CircleShape,
+                    )
                     .bounceClick(enabled = canDec, haptic = true, onClick = onDecrement),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Remove,
                     contentDescription = "Decrease $label",
-                    tint = if (canDec) SlotOneColors.InkPrimary else SlotOneColors.InkSubtle,
+                    tint = if (canDec) c.InkPrimary else c.InkSubtle,
                     modifier = Modifier.size(16.dp),
                 )
             }
@@ -1459,31 +1134,321 @@ private fun SimulatorStepperRow(
                 modifier = Modifier.width(28.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                AnimatedCounterText(
+                Text(
                     text = value.toString(),
-                    fontSize = 14.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                    color = if (value > 0) dotColor else SlotOneColors.InkPrimary,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = if (value > 0) accent else c.InkPrimary,
+                    maxLines = 1,
                 )
             }
 
             Box(
                 modifier = Modifier
-                    .size(32.dp)
+                    .size(36.dp)
                     .clip(CircleShape)
-                    .background(SlotOneColors.AccentButton)
+                    .border(1.dp, c.Accent, CircleShape)
                     .bounceClick(haptic = true, onClick = onIncrement),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Add,
                     contentDescription = "Increase $label",
-                    tint = SlotOneColors.OnAccent,
+                    tint = c.Accent,
                     modifier = Modifier.size(16.dp),
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun AttendanceLogSection(
+    subjects: List<Subject>,
+    subjectMap: Map<String, Subject>,
+    attendanceEmpty: Boolean,
+    filteredRecords: List<AttendanceRecord>,
+    effectiveSubjectId: String,
+    statusFilter: LogFilter,
+    expanded: Boolean,
+    visibleLimit: Int,
+    onToggleExpanded: () -> Unit,
+    onSelectSubject: (String) -> Unit,
+    onSelectStatus: (LogFilter) -> Unit,
+    onShowMore: () -> Unit,
+    onClearAttendance: (String) -> Unit,
+) {
+    val c = SlotOneColors
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = if (expanded) "Collapse class history" else "Expand class history",
+                    onClick = onToggleExpanded,
+                )
+                .heightIn(min = 54.dp)
+                .padding(vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Class history",
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                color = c.InkPrimary,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "${filteredRecords.size}",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = c.InkMuted,
+                )
+                Icon(
+                    imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = if (expanded) "Collapse log" else "Expand log",
+                    tint = c.InkMuted,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp),
+            ) {
+                if (subjects.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        LedgerTextFilter(
+                            label = "All courses",
+                            selected = effectiveSubjectId == "all",
+                            onClick = { onSelectSubject("all") },
+                        )
+                        subjects.forEach { s ->
+                            LedgerTextFilter(
+                                label = s.name,
+                                selected = effectiveSubjectId == s.id,
+                                dotColor = s.color.palette().accent,
+                                onClick = { onSelectSubject(s.id) },
+                            )
+                        }
+                    }
+                    HorizontalDivider(thickness = 0.75.dp, color = c.Hairline)
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    LogFilter.entries.forEach { tab ->
+                        LedgerTextFilter(
+                            label = tab.label,
+                            selected = statusFilter == tab,
+                            onClick = { onSelectStatus(tab) },
+                        )
+                    }
+                }
+                HorizontalDivider(thickness = 0.75.dp, color = c.Hairline)
+
+                if (filteredRecords.isEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 22.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = "No sessions recorded",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = c.InkPrimary,
+                        )
+                        Text(
+                            text = if (attendanceEmpty) {
+                                "Mark Present, Absent, or Not Taken on Today to populate your ledger."
+                            } else {
+                                "No attendance entries match the selected filters."
+                            },
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                            color = c.InkMuted,
+                        )
+                    }
+                } else {
+                    val displayed = filteredRecords.take(visibleLimit)
+                    displayed.forEachIndexed { idx, entry ->
+                        val sub = subjectMap[entry.subjectId] ?: return@forEachIndexed
+                        val subPal = sub.color.palette()
+                        val (statusText, statusColor) = when (entry.status) {
+                            AttendanceStatus.PRESENT -> "Present" to c.Safe
+                            AttendanceStatus.ABSENT -> "Absent" to c.Danger
+                            AttendanceStatus.NOT_TAKEN -> "Not taken" to c.InkSecondary
+                            AttendanceStatus.CANCELED -> "Canceled" to c.InkMuted
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(subPal.accent),
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(1.dp),
+                            ) {
+                                Text(
+                                    text = sub.name,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                    color = c.InkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = "${TimetableEngine.formatShortDate(entry.date)} · ${entry.periodId.startTime}",
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontSize = 12.sp,
+                                        fontFeatureSettings = "tnum",
+                                    ),
+                                    color = c.InkMuted,
+                                )
+                            }
+                            Text(
+                                text = statusText,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                                color = statusColor,
+                            )
+                            IconButton(
+                                onClick = { onClearAttendance(entry.id) },
+                                modifier = Modifier.size(36.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DeleteOutline,
+                                    contentDescription = "Delete entry",
+                                    tint = c.InkMuted,
+                                    modifier = Modifier.size(17.dp),
+                                )
+                            }
+                        }
+
+                        if (idx < displayed.lastIndex) {
+                            HorizontalDivider(thickness = 0.65.dp, color = c.Hairline)
+                        }
+                    }
+
+                    if (filteredRecords.size > displayed.size) {
+                        HorizontalDivider(thickness = 0.65.dp, color = c.Hairline)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Showing ${displayed.size} of ${filteredRecords.size}",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = 12.sp,
+                                    fontFeatureSettings = "tnum",
+                                ),
+                                color = c.InkMuted,
+                            )
+                            Text(
+                                text = "Show more",
+                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+                                color = c.Accent,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable(role = Role.Button, onClick = onShowMore)
+                                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LedgerTextFilter(
+    label: String,
+    selected: Boolean,
+    dotColor: Color? = null,
+    onClick: () -> Unit,
+) {
+    val c = SlotOneColors
+    val underlineColor = c.Accent
+    Row(
+        modifier = Modifier
+            .semantics { this.selected = selected }
+            .clickable(role = Role.Tab, onClick = onClick)
+            .drawBehind {
+                if (selected) {
+                    val stroke = 2.dp.toPx()
+                    drawLine(
+                        color = underlineColor,
+                        start = Offset(0f, size.height - stroke / 2f),
+                        end = Offset(size.width, size.height - stroke / 2f),
+                        strokeWidth = stroke,
+                    )
+                }
+            }
+            .heightIn(min = 40.dp)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (dotColor != null) {
+            Box(
+                modifier = Modifier
+                    .size(5.5.dp)
+                    .clip(CircleShape)
+                    .background(dotColor),
+            )
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = 13.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            ),
+            color = if (selected) c.InkPrimary else c.InkMuted,
+            maxLines = 1,
+        )
     }
 }
 
@@ -1495,53 +1460,9 @@ private fun healthColor(health: AttendanceHealth): Color = when (health) {
     AttendanceHealth.NO_DATA -> SlotOneColors.HairlineStrong
 }
 
+private fun formatPercent(value: Double?): String = value?.let {
+    if (it % 1.0 == 0.0) "${it.toInt()}%" else "$it%"
+} ?: "—"
 
-@Composable
-private fun FilterChipPill(
-    label: String,
-    selected: Boolean,
-    dotColor: Color? = null,
-    onClick: () -> Unit,
-) {
-    val bg by animateColorAsState(
-        if (selected) SlotOneColors.AccentSoft else SlotOneColors.SurfaceMuted,
-        label = "chipBg",
-    )
-    val fg by animateColorAsState(
-        if (selected) SlotOneColors.Accent else SlotOneColors.InkSecondary,
-        label = "chipFg",
-    )
-    val border by animateColorAsState(
-        if (selected) SlotOneColors.AccentBorder else SlotOneColors.Hairline,
-        label = "chipBorder",
-    )
-    Surface(
-        modifier = Modifier.bounceClick(haptic = true, onClick = onClick),
-        shape = CircleShape,
-        color = bg,
-        tonalElevation = 0.dp,
-        border = BorderStroke(0.8.dp, border),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            if (dotColor != null) {
-                Box(
-                    modifier = Modifier
-                        .size(6.5.dp)
-                        .clip(CircleShape)
-                        .background(dotColor),
-                )
-            }
-            Text(
-                text = label,
-                fontSize = 11.5.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                color = fg,
-                maxLines = 1,
-            )
-        }
-    }
-}
+private fun formatCount(count: Int, singular: String, plural: String): String =
+    "$count ${if (count == 1) singular else plural}"

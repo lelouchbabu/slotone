@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -195,7 +194,7 @@ fun SlotOneApp(
         Column(modifier = Modifier.fillMaxSize()) {
             PageHeader(
                 tab = uiState.activeTab,
-                date = uiState.selectedDate,
+                onShare = { myQrSheetOpen = true },
                 user = uiState.cloudUser,
                 updateVersion = uiState.availableUpdate?.takeIf { !uiState.updateBannerDismissed }?.versionName,
                 onOpenUpdate = { updateSheetOpen = true },
@@ -375,7 +374,7 @@ fun SlotOneApp(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = 90.dp),
+                .padding(bottom = 72.dp),
         )
     }
 

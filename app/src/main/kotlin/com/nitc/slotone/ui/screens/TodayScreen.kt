@@ -1,19 +1,23 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
 package com.nitc.slotone.ui.screens
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,6 +26,8 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
@@ -31,11 +37,12 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -44,26 +51,27 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.nitc.slotone.R
 import com.nitc.slotone.data.NitcAcademicCalendar
 import com.nitc.slotone.data.NitcSlots
 import com.nitc.slotone.engine.TaskTimes
@@ -91,19 +99,27 @@ import com.nitc.slotone.ui.theme.palette
 import com.nitc.slotone.ui.theme.tone
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.format.TextStyle as JavaTextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 
 private const val DAY_PAGER_CENTER = 500
+private val TIME_COL_WIDTH = 44.dp
+private val SPINE_GUTTER_WIDTH = 20.dp
+private val SPINE_CENTER_X = TIME_COL_WIDTH + SPINE_GUTTER_WIDTH / 2
 
 private data class WeekStripDay(
     val iso: String,
     val dayNumber: Int,
     val info: AcademicDayInfo,
-    val activeClassCount: Int,
 )
+
+private sealed interface AgendaGap {
+    data class FreePeriods(val periods: List<PeriodId>) : AgendaGap
+    data class Lunch(val hint: String?) : AgendaGap
+}
 
 @Composable
 fun TodayScreen(
@@ -184,33 +200,13 @@ fun TodayScreen(
         }
     }
 
-    val weekStripDays = remember(
-        mondayIso,
-        subjects,
-        activeOverrides,
-        calendarOverrides,
-        respectAcademicCalendar,
-    ) {
+    val weekStripDays = remember(mondayIso, calendarOverrides, respectAcademicCalendar) {
         (0L..6L).map { offset ->
             val iso = TimetableEngine.addDaysIso(mondayIso, offset)
-            val info = NitcAcademicCalendar.resolveDay(iso, calendarOverrides, respectAcademicCalendar)
-            val activeCount = if (subjects.isEmpty()) {
-                0
-            } else {
-                TimetableEngine.resolveSessionsForDate(
-                    dateStr = iso,
-                    subjects = subjects,
-                    overrides = activeOverrides,
-                    attendanceRecords = emptyList(),
-                    calendarOverrides = calendarOverrides,
-                    respectAcademicCalendar = respectAcademicCalendar,
-                ).count { it.state != SessionState.CANCELED }
-            }
             WeekStripDay(
                 iso = iso,
                 dayNumber = iso.takeLast(2).toInt(),
-                info = info,
-                activeClassCount = activeCount,
+                info = NitcAcademicCalendar.resolveDay(iso, calendarOverrides, respectAcademicCalendar),
             )
         }
     }
@@ -220,7 +216,14 @@ fun TodayScreen(
     }
 
     val parsedSelected = remember(selectedDate) { LocalDate.parse(selectedDate) }
-    val monthName = remember(parsedSelected) { parsedSelected.month.getDisplayName(java.time.format.TextStyle.FULL, Locale.ENGLISH) }
+    val selectedDateMeta = remember(parsedSelected, selectedDayInfo) {
+        val monthName = parsedSelected.month.getDisplayName(JavaTextStyle.FULL, Locale.ENGLISH)
+        val dateText = "${parsedSelected.dayOfMonth} $monthName ${parsedSelected.year}"
+        val note = selectedDayInfo.instructionalDayNumber?.let {
+            "Day $it of ${NitcAcademicCalendar.TOTAL_INSTRUCTIONAL_DAYS}"
+        } ?: selectedDayInfo.kind.label
+        "$dateText  ·  $note"
+    }
     val isViewingToday = selectedDate == todayIso
 
     val todaySessions = remember(
@@ -287,91 +290,38 @@ fun TodayScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 0.dp, bottom = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
+        contentPadding = PaddingValues(top = 2.dp, bottom = 24.dp),
     ) {
-        item(key = "date") {
-            Column(Modifier.padding(horizontal = 16.dp)) {
-                val day = selectedDayInfo
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.weight(1f).clickable { onOpenAcademicDayDetail(day) }.padding(start = 5.dp, top = 9.dp, bottom = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        val date = if (isViewingToday && LocalDensity.current.fontScale <= 1.15f) "${parsedSelected.dayOfMonth} $monthName"
-                            else TimetableEngine.formatShortDate(selectedDate)
-                        val note = day.instructionalDayNumber?.let { "Day $it of 65" } ?: day.kind.label
-                        Text("$date  ·  $note", Modifier.weight(1f, fill = false), fontSize = 15.sp,
-                            color = SlotOneColors.InkSecondary)
-                        Icon(Icons.Rounded.ChevronRight, "Edit day", Modifier.size(16.dp), tint = SlotOneColors.InkMuted)
-                    }
-                    if (!isViewingToday) Text("Today", Modifier.clickable { onJumpToDate(todayIso) }.padding(7.dp),
-                        fontWeight = FontWeight.Bold, color = SlotOneColors.Accent)
-                    IconButton(onClick = { onShiftWeek(-1) }, modifier = Modifier.size(40.dp)) {
-                        Icon(Icons.Rounded.ChevronLeft, "Previous week")
-                    }
-                    IconButton(onClick = { onShiftWeek(1) }, modifier = Modifier.size(40.dp)) {
-                        Icon(Icons.Rounded.ChevronRight, "Next week")
-                    }
-                }
-                val c = SlotOneColors
-                Row(
-                    Modifier.fillMaxWidth()
-                        .padding(top = 6.dp, bottom = 3.dp)
-                        .clip(RoundedCornerShape(23.dp))
-                        .background(c.Surface)
-                        .border(1.dp, c.Hairline, RoundedCornerShape(23.dp))
-                        .padding(5.dp),
-                ) {
-                    weekStripDays.forEach { day ->
-                        val active = day.iso == selectedDate
-                        val today = day.iso == todayIso
-                        val tone = day.info.kind.tone(day.info.isTimetableSwap)
-                        val special = day.info.isTimetableSwap || when (day.info.kind) {
-                            AcademicDayKind.INSTRUCTIONAL, AcademicDayKind.WEEKEND, AcademicDayKind.BREAK -> false
-                            else -> true
-                        }
-                        Column(
-                            Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
-                                .background(when {
-                                    active -> c.DateFill
-                                    today -> c.AccentSoft
-                                    else -> Color.Transparent
-                                })
-                                .semantics { selected = active }
-                                .clickable { onSelectDateInWeek(day.iso) }.padding(vertical = 9.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text(day.info.dayKey.shortLabel, fontSize = 12.sp, lineHeight = 16.sp,
-                                fontWeight = FontWeight.Medium, maxLines = 1,
-                                color = if (active) c.OnDate else if (today) c.Accent else c.InkMuted)
-                            Spacer(Modifier.height(3.dp))
-                            Text(day.dayNumber.toString(), fontSize = 18.sp, lineHeight = 22.sp,
-                                fontWeight = FontWeight.Bold, color = when {
-                                    active -> c.OnDate
-                                    today -> c.Accent
-                                    special -> tone.fg
-                                    else -> c.InkPrimary
-                                })
-                            Spacer(Modifier.height(6.dp))
-                            Box(Modifier.height(4.dp).width((4 + day.activeClassCount * 2).dp).background(when {
-                                !special && day.activeClassCount == 0 -> Color.Transparent
-                                active -> c.OnDate
-                                special -> tone.dot
-                                else -> c.InkMuted
-                            }, CircleShape))
-                        }
-                    }
-                }
-            }
+        item(key = "masthead") {
+            DayMasthead(
+                weekday = selectedDayInfo.dayKey.fullLabel,
+                dateMeta = selectedDateMeta,
+                showTodayReturn = !isViewingToday,
+                onOpenDay = { onOpenAcademicDayDetail(selectedDayInfo) },
+                onShiftWeek = onShiftWeek,
+                onJumpToday = { onJumpToDate(todayIso) },
+            )
         }
 
-        item(key = "swipeable_day_pager") {
+        item(key = "week_strip") {
+            WeekDayStrip(
+                days = weekStripDays,
+                selectedDate = selectedDate,
+                todayIso = todayIso,
+                onSelectDay = onSelectDateInWeek,
+            )
+        }
+
+        item(key = "day_pager") {
             HorizontalPager(
                 state = dayPagerState,
-                contentPadding = PaddingValues(horizontal = 18.dp),
-                pageSpacing = 18.dp,
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                pageSpacing = 20.dp,
                 beyondViewportPageCount = 0,
                 verticalAlignment = Alignment.Top,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp),
             ) { page ->
                 val pageIso = remember(page, todayDate) {
                     todayDate.plusDays((page - DAY_PAGER_CENTER).toLong()).toString()
@@ -400,15 +350,19 @@ fun TodayScreen(
                 val pageSummary = remember(pageIso, pageSessions, tasks) {
                     TimetableEngine.computeDaySummary(pageIso, pageSessions, tasks)
                 }
-
+                val occupiedSet = remember(pageSessions) {
+                    periodOccupancy(pageSessions).keys
+                }
+                val freePeriodsForDay = remember(occupiedSet) {
+                    NitcSlots.ALL_PERIODS.filter { it !in occupiedSet }
+                }
+                val unmarkedActive = remember(pageSessions) {
+                    pageSessions.filter { it.state != SessionState.CANCELED && it.attendance == null }
+                }
                 val pageTasks = remember(tasks, pageIso, todayIso, clock) {
                     val relevant = tasks.filter { task ->
                         if (task.completed || task.dueDate.isNullOrBlank()) return@filter false
-                        if (pageIso == todayIso) {
-                            task.dueDate <= todayIso
-                        } else {
-                            task.dueDate == pageIso
-                        }
+                        if (pageIso == todayIso) task.dueDate <= todayIso else task.dueDate == pageIso
                     }
                     relevant.sortedWith(
                         compareBy<StudentTask>(
@@ -418,203 +372,146 @@ fun TodayScreen(
                             },
                             { if (it.priority == TaskPriority.HIGH) 0 else 1 },
                             { TaskTimes.deadline(it.dueDate, it.dueTime) ?: LocalDateTime.MAX },
-                        ).thenByDescending { it.createdAt }
+                        ).thenByDescending { it.createdAt },
                     )
                 }
 
-                val showAcademicEventBanner = pageDayInfo.isTimetableSwap ||
+                val isTodayPage = pageIso == todayIso
+                val showEventNote = pageDayInfo.isTimetableSwap ||
                     pageDayInfo.isCustomOverride ||
                     (pageDayInfo.kind != AcademicDayKind.INSTRUCTIONAL &&
                         pageDayInfo.kind != AcademicDayKind.WEEKEND)
 
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    if (showAcademicEventBanner) {
-                        val tone = pageDayInfo.kind.tone(pageDayInfo.isTimetableSwap)
-                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(tone.bg)
-                            .clickable { onOpenAcademicDayDetail(pageDayInfo) }.padding(15.dp)) {
-                            Text(pageDayInfo.title, color = tone.fg, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                            if (pageDayInfo.subtitle.isNotBlank()) Text(pageDayInfo.subtitle,
-                                color = SlotOneColors.InkSecondary, fontSize = 14.sp)
-                        }
+                var periodChooserOpen by remember(pageIso) { mutableStateOf(false) }
+
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    if (showEventNote) {
+                        AcademicEventNotice(
+                            dayInfo = pageDayInfo,
+                            onClick = { onOpenAcademicDayDetail(pageDayInfo) },
+                        )
+                        Spacer(Modifier.height(10.dp))
                     }
 
                     when {
-                        subjects.isEmpty() -> CourseWelcome(onOpenAddSubject)
-                        pageSessions.isEmpty() -> {
-                            FreeDay(onAdd = { onOpenExtraClass(pageIso, null) })
-                        }
+                        subjects.isEmpty() -> EmptyTimetableInvitation(onAdd = onOpenAddSubject)
+                        pageSessions.isEmpty() -> FreeDay(onAdd = { onOpenExtraClass(pageIso, null) })
                         else -> {
-                            if (pageIso == todayIso && !busHint.isNullOrBlank() && ongoingSession == null && nextUpSession != null) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(SlotOneColors.AccentSoft)
-                                        .clickable(onClick = onOpenBusTool)
-                                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Text(
-                                        text = busHint,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = SlotOneColors.Accent,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Icon(
-                                        Icons.Rounded.ChevronRight,
-                                        contentDescription = "Open Bus",
-                                        tint = SlotOneColors.Accent,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
-                            }
-                            val unmarkedActive = remember(pageSessions) {
-                                pageSessions.filter { it.state != SessionState.CANCELED && it.attendance == null }
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                val count = pageSummary.activeClasses
-                                val duration = formatDurationCompact(pageSummary.totalClassMinutes)
-                                val classes = if (count == 1) "1 class" else "$count classes"
-                                Text(if (pageIso == todayIso && allTodayClassesDone) classes
-                                    else listOfNotNull(classes, duration).joinToString("  ·  "),
-                                    Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                                if (unmarkedActive.size >= 2 && pageIso <= todayIso) {
-                                    TextButton(onClick = { onMarkAllPresent(unmarkedActive) }) {
-                                        Text("Mark all")
+                            ScheduleSummaryBar(
+                                activeCount = pageSummary.activeClasses,
+                                canceledCount = pageSummary.canceledClasses,
+                                totalMinutes = pageSummary.totalClassMinutes,
+                                canMarkAll = unmarkedActive.size >= 2 && pageIso <= todayIso,
+                                chooserOpen = periodChooserOpen,
+                                onMarkAll = { onMarkAllPresent(unmarkedActive) },
+                                onClickExtra = {
+                                    if (freePeriodsForDay.isEmpty()) {
+                                        onOpenExtraClass(pageIso, null)
+                                    } else {
+                                        periodChooserOpen = !periodChooserOpen
                                     }
-                                }
-                                TextButton(onClick = { onOpenExtraClass(pageIso, null) }) {
-                                    Icon(Icons.Rounded.Add, null, Modifier.size(17.dp))
-                                    Text("Extra")
-                                }
-                            }
-                            if (pageSummary.activeClasses > 0) {
-                                DayTimeline(
-                                    sessions = pageSessions,
-                                    nowMinutes = nowMinutes.takeIf { pageIso == todayIso },
-                                    onOpenClass = onSelectSession,
-                                    onFreePeriod = { onOpenExtraClass(pageIso, it) },
-                                )
-                            }
-                            // Start with the current class. Keep earlier entries reachable for late marking.
-                            val focus = if (pageIso == todayIso) ongoingSession ?: nextUpSession else null
-                            val split = pageSessions.indexOfFirst { it.instanceId == focus?.instanceId }.coerceAtLeast(0)
-                            val ordered = remember(pageSessions, split) {
-                                if (split == 0) pageSessions else pageSessions.drop(split) + pageSessions.take(split)
-                            }
-                            ordered.forEachIndexed { index, session ->
-                                val earlier = split > 0 && index == ordered.size - split
-                                if (earlier) Text("Earlier today", Modifier.padding(top = 9.dp), fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                                val prev = if (earlier) null else ordered.getOrNull(index - 1)
-                                if (prev != null && !(split > 0 && index > ordered.size - split)) {
-                                    val isLunchGap = !prev.periodId.isAfternoon && session.periodId.isAfternoon
-                                    val gap = when {
-                                        isLunchGap -> if (pageIso == todayIso && !lunchHint.isNullOrBlank()) "Lunch  ·  $lunchHint" else "Lunch"
-                                        prev.state == SessionState.CANCELED || session.state == SessionState.CANCELED -> null
-                                        else -> computeFreeGapLabel(prev, session)
-                                    }
-                                    if (gap != null) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .then(if (isLunchGap && pageIso == todayIso && !lunchHint.isNullOrBlank()) Modifier.clickable(onClick = onOpenMessTool) else Modifier)
-                                                .padding(start = 63.dp, top = 2.dp, bottom = 2.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Text(
-                                                text = gap,
-                                                color = if (isLunchGap && pageIso == todayIso && !lunchHint.isNullOrBlank()) SlotOneColors.Warning else SlotOneColors.InkMuted,
-                                                fontSize = 13.sp,
-                                                fontWeight = if (isLunchGap && pageIso == todayIso && !lunchHint.isNullOrBlank()) FontWeight.Medium else FontWeight.Normal,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f, fill = false),
-                                            )
-                                            if (isLunchGap && pageIso == todayIso && !lunchHint.isNullOrBlank()) {
-                                                Icon(
-                                                    Icons.Rounded.ChevronRight,
-                                                    contentDescription = "Open Mess menu",
-                                                    tint = SlotOneColors.Warning,
-                                                    modifier = Modifier.size(15.dp),
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                                ScheduleRow(
-                                    session = session,
-                                    live = pageIso == todayIso && session == ongoingSession,
-                                    next = pageIso == todayIso && ongoingSession == null && session == nextUpSession,
-                                    nowMinutes = nowMinutes,
-                                    onClick = { onSelectSession(session) },
-                                    mark = { onQuickMarkAttendance(session, it) },
-                                    restore = {
-                                        session.override?.let { onRestoreSession(it.id, session.subject.name, session.date, session.periodId) }
+                                },
+                            )
+
+                            if (periodChooserOpen && freePeriodsForDay.isNotEmpty()) {
+                                FreePeriodChooser(
+                                    freePeriods = freePeriodsForDay,
+                                    onSelectPeriod = { period ->
+                                        periodChooserOpen = false
+                                        onOpenExtraClass(pageIso, period)
+                                    },
+                                    onAnySlot = {
+                                        periodChooserOpen = false
+                                        onOpenExtraClass(pageIso, null)
                                     },
                                 )
                             }
-                            if (pageIso == todayIso && allTodayClassesDone && tomorrowPreview != null) {
-                                val (info, first) = tomorrowPreview
-                                val firstPal = first?.subject?.color?.palette()
-                                val c = SlotOneColors
-                                Row(
-                                    Modifier.fillMaxWidth()
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .background(if (c.dark) c.Surface else c.AccentSoft)
-                                        .border(1.dp, if (c.dark) c.Hairline else c.AccentBorder, RoundedCornerShape(18.dp))
-                                        .clickable { onJumpToDate(tomorrowIso) }
-                                        .padding(horizontal = 15.dp, vertical = 13.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    if (firstPal != null) {
-                                        Box(
-                                            Modifier.width(3.5.dp).height(32.dp)
-                                                .clip(CircleShape)
-                                                .background(firstPal.accent),
-                                        )
-                                    }
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(
-                                            "Tomorrow" + (first?.let { "  ·  ${it.periodId.startTime}" } ?: ""),
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = c.Accent,
-                                        )
-                                        Text(
-                                            first?.subject?.name ?: if (info.hasRegularClasses) "No classes" else info.title,
-                                            fontSize = 15.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = c.InkPrimary,
-                                        )
-                                    }
-                                    if (first != null && firstPal != null) {
-                                        Text(
-                                            text = if (first.state == SessionState.EXTRA) "EXTRA" else first.slotCode,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = firstPal.onFill,
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(6.dp))
-                                                .background(firstPal.fill)
-                                                .border(0.75.dp, firstPal.border, RoundedCornerShape(6.dp))
-                                                .padding(horizontal = 7.dp, vertical = 3.dp),
-                                        )
-                                    }
-                                    Icon(Icons.Rounded.ChevronRight, null, tint = c.InkMuted)
-                                }
+
+                            if (isTodayPage && !busHint.isNullOrBlank() && ongoingSession == null && nextUpSession != null) {
+                                CommuteHintRow(hint = busHint, onClick = onOpenBusTool)
+                            }
+
+                            Spacer(Modifier.height(6.dp))
+
+                            // Start with the current/next class on today; keep earlier classes below for late marking.
+                            val focusSession = if (isTodayPage) ongoingSession ?: nextUpSession else null
+                            val splitIndex = remember(pageSessions, focusSession) {
+                                if (focusSession == null) 0
+                                else pageSessions.indexOfFirst { it.instanceId == focusSession.instanceId }
+                                    .coerceAtLeast(0)
+                            }
+                            val primarySessions = remember(pageSessions, splitIndex) {
+                                if (splitIndex == 0) pageSessions else pageSessions.drop(splitIndex)
+                            }
+                            val earlierSessions = remember(pageSessions, splitIndex) {
+                                if (splitIndex == 0) emptyList() else pageSessions.take(splitIndex)
+                            }
+
+                            AgendaSection(
+                                sessions = primarySessions,
+                                featuredSession = focusSession,
+                                ongoingSession = if (isTodayPage) ongoingSession else null,
+                                nextUpSession = if (isTodayPage && ongoingSession == null) nextUpSession else null,
+                                nowMinutes = nowMinutes,
+                                showGaps = true,
+                                occupiedPeriods = occupiedSet,
+                                lunchHint = if (isTodayPage) lunchHint else null,
+                                onSelectSession = onSelectSession,
+                                onQuickMark = onQuickMarkAttendance,
+                                onRestoreSession = onRestoreSession,
+                                onAddExtraAtPeriod = { period -> onOpenExtraClass(pageIso, period) },
+                                onOpenMessTool = onOpenMessTool,
+                            )
+
+                            if (earlierSessions.isNotEmpty()) {
+                                Spacer(Modifier.height(18.dp))
+                                Text(
+                                    text = "Earlier today",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = SlotOneColors.InkMuted,
+                                    modifier = Modifier
+                                        .padding(bottom = 4.dp)
+                                        .semantics { heading() },
+                                )
+                                AgendaSection(
+                                    sessions = earlierSessions,
+                                    featuredSession = null,
+                                    ongoingSession = null,
+                                    nextUpSession = null,
+                                    nowMinutes = nowMinutes,
+                                    showGaps = false,
+                                    occupiedPeriods = occupiedSet,
+                                    lunchHint = null,
+                                    onSelectSession = onSelectSession,
+                                    onQuickMark = onQuickMarkAttendance,
+                                    onRestoreSession = onRestoreSession,
+                                    onAddExtraAtPeriod = { period -> onOpenExtraClass(pageIso, period) },
+                                    onOpenMessTool = onOpenMessTool,
+                                )
+                            }
+
+                            if (isTodayPage && allTodayClassesDone && tomorrowPreview != null) {
+                                Spacer(Modifier.height(14.dp))
+                                TomorrowPreviewRow(
+                                    info = tomorrowPreview.first,
+                                    firstClass = tomorrowPreview.second,
+                                    onClick = { onJumpToDate(tomorrowIso) },
+                                )
                             }
                         }
                     }
+
                     if (pageTasks.isNotEmpty()) {
-                        SelectedDayTasks(pageTasks, subjectsById, todayDate, clock, onToggleTask, onOpenTasksTab)
+                        Spacer(Modifier.height(16.dp))
+                        DeadlinesChecklist(
+                            tasks = pageTasks,
+                            subjectsById = subjectsById,
+                            todayDate = todayDate,
+                            clock = clock,
+                            onToggleTask = onToggleTask,
+                            onOpenPlanner = onOpenTasksTab,
+                        )
                     }
                 }
             }
@@ -623,250 +520,1291 @@ fun TodayScreen(
 }
 
 @Composable
-private fun CourseWelcome(addCourse: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(top = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Image(
-            painterResource(if (SlotOneColors.dark) R.drawable.glider_dark else R.drawable.glider),
-            null,
-            Modifier.fillMaxWidth().height(92.dp),
-        )
-        Spacer(Modifier.height(22.dp))
-        Text("Build your timetable", fontWeight = FontWeight.Bold, fontSize = 25.sp, letterSpacing = (-0.8).sp)
-        Spacer(Modifier.height(7.dp))
-        Text("Choose your course and its NITC slots.\nYour week fills in automatically.",
-            textAlign = TextAlign.Center, fontSize = 15.sp, lineHeight = 22.sp, color = SlotOneColors.InkMuted)
-        Spacer(Modifier.height(23.dp))
-        Row(Modifier.clip(CircleShape).background(SlotOneColors.Action).bounceClick(onClick = addCourse)
-            .padding(horizontal = 22.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Add, null, Modifier.size(20.dp), tint = SlotOneColors.OnAction)
-            Text("Add first course", Modifier.padding(start = 7.dp), color = SlotOneColors.OnAction,
-                fontSize = 15.sp, fontWeight = FontWeight.Bold)
+private fun DayMasthead(
+    weekday: String,
+    dateMeta: String,
+    showTodayReturn: Boolean,
+    onOpenDay: () -> Unit,
+    onShiftWeek: (Long) -> Unit,
+    onJumpToday: () -> Unit,
+) {
+    val c = SlotOneColors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp, bottom = 10.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicText(
+                text = weekday,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { heading() },
+                style = MaterialTheme.typography.headlineLarge.copy(
+                    color = c.InkPrimary,
+                    lineHeight = 1.05.em,
+                    letterSpacing = (-1.4).sp,
+                ),
+                autoSize = TextAutoSize.StepBased(
+                    minFontSize = 26.sp,
+                    maxFontSize = 50.sp,
+                    stepSize = 1.sp,
+                ),
+                maxLines = 1,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = { onShiftWeek(-1) },
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronLeft,
+                        contentDescription = "Previous week",
+                        tint = c.InkSecondary,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                IconButton(
+                    onClick = { onShiftWeek(1) },
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = "Next week",
+                        tint = c.InkSecondary,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable(onClickLabel = "Edit day", onClick = onOpenDay)
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicText(
+                    text = dateMeta,
+                    modifier = Modifier.weight(1f, fill = false),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        color = c.InkSecondary,
+                        fontSize = 13.5.sp,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    autoSize = TextAutoSize.StepBased(
+                        minFontSize = 11.sp,
+                        maxFontSize = 13.5.sp,
+                        stepSize = 0.5.sp,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = c.InkMuted,
+                    modifier = Modifier
+                        .padding(start = 2.dp)
+                        .size(15.dp),
+                )
+            }
+            if (showTodayReturn) {
+                Text(
+                    text = "Today",
+                    color = c.Accent,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .padding(start = 10.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(onClick = onJumpToday)
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun ScheduleRow(
+private fun WeekDayStrip(
+    days: List<WeekStripDay>,
+    selectedDate: String,
+    todayIso: String,
+    onSelectDay: (String) -> Unit,
+) {
+    val c = SlotOneColors
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 4.dp),
+        ) {
+            days.forEach { day ->
+                val isSelected = day.iso == selectedDate
+                val isToday = day.iso == todayIso
+                val tone = day.info.kind.tone(day.info.isTimetableSwap)
+                val isAcademicSpecial = day.info.isTimetableSwap || when (day.info.kind) {
+                    AcademicDayKind.INSTRUCTIONAL,
+                    AcademicDayKind.WEEKEND,
+                    AcademicDayKind.BREAK,
+                    -> false
+                    else -> true
+                }
+                val numberColor = when {
+                    isSelected -> c.OnDate
+                    isToday -> c.Accent
+                    isAcademicSpecial -> tone.fg
+                    else -> c.InkPrimary
+                }
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .semantics {
+                            selected = isSelected
+                            contentDescription = buildString {
+                                append(day.info.dayKey.fullLabel)
+                                append(" ")
+                                append(day.dayNumber)
+                                if (isToday) append(", today")
+                                if (isAcademicSpecial) append(", ${day.info.title}")
+                            }
+                        }
+                        .clickable { onSelectDay(day.iso) }
+                        .padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = day.info.dayKey.shortLabel,
+                        fontSize = 11.5.sp,
+                        lineHeight = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = c.InkMuted,
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(if (isSelected) c.DateFill else Color.Transparent),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = day.dayNumber.toString(),
+                            fontSize = 16.sp,
+                            lineHeight = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = numberColor,
+                            style = TextStyle(fontFeatureSettings = "tnum"),
+                            maxLines = 1,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 4.dp)
+                            .height(4.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (isToday && !isSelected) {
+                            Box(
+                                modifier = Modifier
+                                    .size(4.dp)
+                                    .background(c.Accent, CircleShape),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        HorizontalDivider(
+            modifier = Modifier.padding(horizontal = 20.dp),
+            thickness = 1.dp,
+            color = c.Hairline,
+        )
+    }
+}
+
+@Composable
+private fun AcademicEventNotice(
+    dayInfo: AcademicDayInfo,
+    onClick: () -> Unit,
+) {
+    val tone = dayInfo.kind.tone(dayInfo.isTimetableSwap)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(tone.bg)
+            .clickable(onClickLabel = "Edit academic day", onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(2.5.dp)
+                .height(if (dayInfo.subtitle.isNotBlank()) 30.dp else 18.dp)
+                .clip(CircleShape)
+                .background(tone.fg),
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(1.dp),
+        ) {
+            Text(
+                text = dayInfo.title,
+                color = tone.fg,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (dayInfo.subtitle.isNotBlank()) {
+                Text(
+                    text = dayInfo.subtitle,
+                    color = SlotOneColors.InkSecondary,
+                    fontSize = 12.5.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = tone.fg.copy(alpha = 0.7f),
+            modifier = Modifier.size(16.dp),
+        )
+    }
+}
+
+@Composable
+private fun ScheduleSummaryBar(
+    activeCount: Int,
+    canceledCount: Int,
+    totalMinutes: Int,
+    canMarkAll: Boolean,
+    chooserOpen: Boolean,
+    onMarkAll: () -> Unit,
+    onClickExtra: () -> Unit,
+) {
+    val c = SlotOneColors
+    val summaryText = remember(activeCount, canceledCount, totalMinutes) {
+        if (activeCount == 0 && canceledCount > 0) {
+            if (canceledCount == 1) "1 canceled" else "$canceledCount canceled"
+        } else {
+            val countLabel = if (activeCount == 1) "1 class" else "$activeCount classes"
+            val duration = formatDurationCompact(totalMinutes)
+            if (duration != null) "$countLabel  ·  $duration" else countLabel
+        }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = summaryText,
+            color = c.InkSecondary,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            style = TextStyle(fontFeatureSettings = "tnum"),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (canMarkAll) {
+            Text(
+                text = "Mark all",
+                color = c.Accent,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable(onClick = onMarkAll)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+            )
+        }
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(6.dp))
+                .clickable(onClick = onClickExtra)
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Icon(
+                imageVector = if (chooserOpen) Icons.Rounded.Close else Icons.Rounded.Add,
+                contentDescription = null,
+                tint = if (chooserOpen) c.Accent else c.InkPrimary,
+                modifier = Modifier.size(15.dp),
+            )
+            Text(
+                text = "Extra",
+                color = if (chooserOpen) c.Accent else c.InkPrimary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+}
+
+@Composable
+private fun FreePeriodChooser(
+    freePeriods: List<PeriodId>,
+    onSelectPeriod: (PeriodId) -> Unit,
+    onAnySlot: () -> Unit,
+) {
+    val c = SlotOneColors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp, bottom = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Choose a free period",
+                fontSize = 12.sp,
+                color = c.InkMuted,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "Any slot",
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = c.Accent,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable(onClick = onAnySlot)
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            )
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            freePeriods.forEach { period ->
+                Text(
+                    text = "${period.startTime} · ${period.name}",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = c.InkPrimary,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(c.Surface)
+                        .border(1.dp, c.Hairline, RoundedCornerShape(8.dp))
+                        .clickable(onClickLabel = "Add extra class at ${period.startTime}") {
+                            onSelectPeriod(period)
+                        }
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                )
+            }
+        }
+        HorizontalDivider(color = c.Hairline)
+    }
+}
+
+@Composable
+private fun CommuteHintRow(
+    hint: String,
+    onClick: () -> Unit,
+) {
+    val c = SlotOneColors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp, bottom = 2.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(c.AccentSoft)
+            .clickable(onClickLabel = "Open Bus schedule", onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = hint,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = c.Accent,
+            style = TextStyle(fontFeatureSettings = "tnum"),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = "Open Bus",
+            tint = c.Accent,
+            modifier = Modifier.size(16.dp),
+        )
+    }
+}
+
+@Composable
+private fun AgendaSection(
+    sessions: List<ResolvedClassSession>,
+    featuredSession: ResolvedClassSession?,
+    ongoingSession: ResolvedClassSession?,
+    nextUpSession: ResolvedClassSession?,
+    nowMinutes: Int,
+    showGaps: Boolean,
+    occupiedPeriods: Set<PeriodId>,
+    lunchHint: String?,
+    onSelectSession: (ResolvedClassSession) -> Unit,
+    onQuickMark: (ResolvedClassSession, AttendanceStatus) -> Unit,
+    onRestoreSession: (String, String, String, PeriodId) -> Unit,
+    onAddExtraAtPeriod: (PeriodId) -> Unit,
+    onOpenMessTool: () -> Unit,
+) {
+    val gapsBeforeSession = remember(sessions, showGaps, occupiedPeriods, lunchHint) {
+        if (!showGaps) {
+            emptyList()
+        } else {
+            List(sessions.size) { index ->
+                if (index == 0) {
+                    emptyList()
+                } else {
+                    computeAgendaGaps(sessions[index - 1], sessions[index], occupiedPeriods, lunchHint)
+                }
+            }
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        sessions.forEachIndexed { index, session ->
+            val isFeatured = featuredSession != null && session.instanceId == featuredSession.instanceId
+            val prev = sessions.getOrNull(index - 1)
+            val prevWasFeatured = prev != null && featuredSession != null && prev.instanceId == featuredSession.instanceId
+            val gaps = gapsBeforeSession.getOrElse(index) { emptyList() }
+
+            gaps.forEachIndexed { gapIdx, gap ->
+                val connectTop = !prevWasFeatured || gapIdx > 0
+                val connectBottom = !isFeatured || gapIdx < gaps.lastIndex
+                AgendaGapRow(
+                    gap = gap,
+                    connectTop = connectTop,
+                    connectBottom = connectBottom,
+                    onAddExtraAtPeriod = onAddExtraAtPeriod,
+                    onOpenMessTool = onOpenMessTool,
+                )
+            }
+
+            if (isFeatured) {
+                FeaturedAgendaBlock(
+                    session = session,
+                    live = ongoingSession != null && session.instanceId == ongoingSession.instanceId,
+                    next = nextUpSession != null && session.instanceId == nextUpSession.instanceId,
+                    nowMinutes = nowMinutes,
+                    onClick = { onSelectSession(session) },
+                    onMark = { onQuickMark(session, it) },
+                )
+                if (index < sessions.lastIndex) {
+                    Spacer(Modifier.height(6.dp))
+                }
+            } else {
+                val connectTop = index > 0 && (!prevWasFeatured || gaps.isNotEmpty())
+                val connectBottom = index < sessions.lastIndex
+                val showTopHairline = index > 0 && !prevWasFeatured && gaps.isEmpty()
+
+                SpineClassRow(
+                    session = session,
+                    connectTop = connectTop,
+                    connectBottom = connectBottom,
+                    showTopHairline = showTopHairline,
+                    onClick = { onSelectSession(session) },
+                    onMark = { onQuickMark(session, it) },
+                    onRestore = {
+                        session.override?.let {
+                            onRestoreSession(it.id, session.subject.name, session.date, session.periodId)
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeaturedAgendaBlock(
     session: ResolvedClassSession,
     live: Boolean,
     next: Boolean,
     nowMinutes: Int,
     onClick: () -> Unit,
-    mark: (AttendanceStatus) -> Unit,
-    restore: () -> Unit,
+    onMark: (AttendanceStatus) -> Unit,
 ) {
+    val c = SlotOneColors
     val pal = session.subject.color.palette()
-    val canceled = session.state == SessionState.CANCELED
     val status = session.attendance?.status
     var changing by remember(session.instanceId, status) { mutableStateOf(false) }
+
     val end = remember(session.periodId, session.spanPeriods) {
         NitcSlots.getCoveredPeriods(session.periodId, session.spanPeriods).last()
     }
-    val slot = if (session.state == SessionState.EXTRA) "Extra" else session.slotCode
-    val details = listOfNotNull(slot, session.subject.instructor.takeIf { it.isNotBlank() }).joinToString("  ·  ")
-    val featured = live || next
-    val time = session.periodId.startTime
+    val slotLabel = if (session.state == SessionState.EXTRA) "Extra" else session.slotCode
+    val secondary = listOfNotNull(
+        slotLabel,
+        session.subject.instructor.takeIf { it.isNotBlank() },
+    ).joinToString("  ·  ")
+
     val marked = status == AttendanceStatus.PRESENT || status == AttendanceStatus.ABSENT
-    val present = status == AttendanceStatus.PRESENT
-    val ink = if (present) SlotOneColors.Safe else SlotOneColors.Danger
-    val c = SlotOneColors
-    val shape = RoundedCornerShape(if (featured) 24.dp else 19.dp)
-    val backdrop = if (featured) {
-        Modifier.background(pal.soft)
-            .border(1.dp, pal.border, shape)
-    } else Modifier.background(c.Surface).border(1.dp, c.Hairline, shape)
-    Column(Modifier.fillMaxWidth().clip(shape).then(backdrop).clickable(onClick = onClick)
-        .padding(horizontal = if (featured) 18.dp else 12.dp, vertical = if (featured) 15.dp else 10.dp)) {
-        if (featured) {
-            val liveProgress = if (live) {
-                ((nowMinutes - session.periodId.startMinutes).toFloat() /
-                    (end.endMinutes - session.periodId.startMinutes).coerceAtLeast(1)).coerceIn(0f, 1f)
-            } else 0f
-            val label = if (live) "Now  ·  ${formatDurationCompact(end.endMinutes - nowMinutes)} left"
-                else "Up next  ·  in ${formatDurationCompact(session.periodId.startMinutes - nowMinutes)}"
-            Row(Modifier.padding(top = 4.dp, bottom = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        if (live) {
-                            LivePulseDot(color = pal.accent, size = 6.dp)
-                        }
-                        Text(label, fontSize = 13.5.sp, color = pal.onFill, fontWeight = FontWeight.Bold)
-                    }
-                    Text(session.subject.name, Modifier.padding(vertical = 5.dp), fontSize = 25.sp,
-                        lineHeight = 29.sp, letterSpacing = (-0.9).sp, fontWeight = FontWeight.Bold)
-                    if (details.isNotEmpty()) Text(details, fontSize = 13.5.sp, color = pal.onFill)
+    val isPresent = status == AttendanceStatus.PRESENT
+    val statusInk = if (isPresent) c.Safe else c.Danger
+
+    val statusEyebrow = when {
+        live -> {
+            val remaining = (end.endMinutes - nowMinutes).coerceAtLeast(1)
+            "Now  ·  ${formatMinutesReadable(remaining)} left"
+        }
+        next -> {
+            val wait = (session.periodId.startMinutes - nowMinutes).coerceAtLeast(1)
+            "Up next  ·  in ${formatMinutesReadable(wait)}"
+        }
+        else -> slotLabel
+    }
+
+    val liveProgress = if (live) {
+        ((nowMinutes - session.periodId.startMinutes).toFloat() /
+            (end.endMinutes - session.periodId.startMinutes).coerceAtLeast(1)).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(pal.fill)
+            .border(0.75.dp, pal.border.copy(alpha = 0.65f), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                if (live) {
+                    LivePulseDot(color = pal.accent, size = 5.dp)
                 }
-                ClassClock(
-                    minutes = if (live) nowMinutes else session.periodId.startMinutes,
-                    progress = liveProgress,
-                    accent = pal.accent,
+                Text(
+                    text = statusEyebrow,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = pal.onFill,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (live) {
-                // 20-segment discrete hardware LED minute-bar
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 12.dp)
-                        .height(7.dp),
-                ) {
-                    val segs = 20
-                    val gap = 2.5.dp.toPx()
-                    val segW = (size.width - gap * (segs - 1)) / segs
-                    val lit = (liveProgress * segs).toInt().coerceIn(0, segs)
-                    for (i in 0 until segs) {
-                        drawRoundRect(
-                            color = if (i < lit) pal.accent else pal.border.copy(alpha = 0.5f),
-                            topLeft = Offset(i * (segW + gap), 0f),
-                            size = Size(segW, size.height),
-                            cornerRadius = CornerRadius(1.8.dp.toPx()),
-                        )
-                    }
-                }
-            }
-            HorizontalDivider(color = pal.border)
-            Row(Modifier.fillMaxWidth().padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("$time – ${end.endTime}", Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                if (marked && !changing) {
-                    Row(Modifier.clickable { changing = true }.padding(vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Icon(if (present) Icons.Rounded.Check else Icons.Rounded.Close, null, Modifier.size(17.dp), ink)
-                        Text(if (present) " Present" else " Absent", fontSize = 14.sp, color = ink, fontWeight = FontWeight.Bold)
-                        Icon(Icons.Rounded.ChevronRight, "Change attendance", Modifier.size(16.dp), tint = ink)
-                    }
-                }
-            }
-        } else {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.width(3.5.dp).height(38.dp)
-                        .clip(CircleShape)
-                        .background(if (canceled) c.HairlineStrong else pal.accent),
+            Text(
+                text = "${session.periodId.startTime} – ${end.endTime}",
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = pal.onFill.copy(alpha = 0.85f),
+                style = TextStyle(fontFeatureSettings = "tnum"),
+                maxLines = 1,
+            )
+        }
+
+        Spacer(Modifier.height(6.dp))
+
+        Text(
+            text = session.subject.name,
+            fontSize = 23.sp,
+            lineHeight = 27.sp,
+            letterSpacing = (-0.6).sp,
+            fontWeight = FontWeight.Bold,
+            color = c.InkPrimary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+
+        val metaLine = if (status == AttendanceStatus.NOT_TAKEN) "Not taken  ·  $secondary" else secondary
+        if (metaLine.isNotBlank()) {
+            Text(
+                text = metaLine,
+                fontSize = 13.sp,
+                color = pal.onFill.copy(alpha = 0.82f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 3.dp),
+            )
+        }
+
+        if (live) {
+            Spacer(Modifier.height(12.dp))
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp),
+            ) {
+                val radius = CornerRadius(size.height / 2f, size.height / 2f)
+                drawRoundRect(
+                    color = pal.accent.copy(alpha = 0.2f),
+                    size = size,
+                    cornerRadius = radius,
                 )
-                Spacer(Modifier.width(8.dp))
-                Column(Modifier.width(56.dp)
-                    .background(if (canceled) c.SurfaceMuted else pal.fill, RoundedCornerShape(12.dp))
-                    .border(0.75.dp, if (canceled) c.Hairline else pal.border, RoundedCornerShape(12.dp))
-                    .padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    val tint = if (canceled) c.InkMuted else pal.onFill
-                    Text(time, fontSize = 13.5.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, color = tint)
-                    Text(end.endTime, fontSize = 11.5.sp, lineHeight = 15.sp, color = tint)
-                }
-                Column(Modifier.weight(1f).padding(start = 11.dp, end = 5.dp)) {
-                    Text(session.subject.name, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold,
-                        textDecoration = if (canceled) TextDecoration.LineThrough else null)
-                    val meta = when {
-                        canceled -> "Canceled"
-                        status == AttendanceStatus.NOT_TAKEN -> "Not taken"
-                        else -> details
-                    }
-                    if (meta.isNotBlank()) Text(meta, fontSize = 13.sp, lineHeight = 18.sp, color = c.InkMuted)
-                }
-                if (canceled) {
-                    TextButton(onClick = restore) { Text("Restore") }
-                } else if (marked && !changing) {
-                    IconButton(onClick = { changing = true }) {
-                        Icon(if (present) Icons.Rounded.Check else Icons.Rounded.Close,
-                            if (present) "Present, change attendance" else "Absent, change attendance",
-                            Modifier.size(28.dp).background(ink.copy(alpha = 0.09f), CircleShape).padding(5.dp), tint = ink)
-                    }
-                } else {
-                    AttendanceChoice(true) { changing = false; mark(AttendanceStatus.PRESENT) }
-                    AttendanceChoice(false) { changing = false; mark(AttendanceStatus.ABSENT) }
+                val fillW = (size.width * liveProgress).coerceIn(0f, size.width)
+                if (fillW > 0.5f) {
+                    drawRoundRect(
+                        color = pal.accent,
+                        size = Size(fillW, size.height),
+                        cornerRadius = radius,
+                    )
                 }
             }
         }
-        if (featured && !canceled && (changing || !marked)) {
-            if (status == AttendanceStatus.NOT_TAKEN) Text("Not taken", fontSize = 13.sp, color = pal.onFill)
-            Row(Modifier.padding(top = 9.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (choice in listOf(AttendanceStatus.PRESENT, AttendanceStatus.ABSENT)) {
-                    val yes = choice == AttendanceStatus.PRESENT
-                    Row(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                        .background(c.Surface.copy(alpha = .82f))
-                        .semantics { selected = status == choice }.bounceClick(haptic = true) { changing = false; mark(choice) }
-                        .padding(vertical = 12.dp), horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Icon(if (yes) Icons.Rounded.Check else Icons.Rounded.Close, null, Modifier.size(17.dp),
-                            tint = if (yes) SlotOneColors.Safe else SlotOneColors.Danger)
-                        Text(if (yes) " Present" else " Absent", fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                    }
+
+        Spacer(Modifier.height(12.dp))
+        HorizontalDivider(thickness = 0.75.dp, color = pal.accent.copy(alpha = 0.18f))
+
+        if (marked && !changing) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Icon(
+                        imageVector = if (isPresent) Icons.Rounded.Check else Icons.Rounded.Close,
+                        contentDescription = null,
+                        tint = statusInk,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = if (isPresent) "Present" else "Absent",
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = statusInk,
+                    )
                 }
+                Text(
+                    text = "Change",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = pal.onFill,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(onClickLabel = "Change attendance") { changing = true }
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                UnboxedAttendanceAction(
+                    label = "Present",
+                    icon = Icons.Rounded.Check,
+                    tint = c.Safe,
+                    isSelected = status == AttendanceStatus.PRESENT,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        changing = false
+                        onMark(AttendanceStatus.PRESENT)
+                    },
+                )
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .height(18.dp)
+                        .background(pal.accent.copy(alpha = 0.22f)),
+                )
+                UnboxedAttendanceAction(
+                    label = "Absent",
+                    icon = Icons.Rounded.Close,
+                    tint = c.Danger,
+                    isSelected = status == AttendanceStatus.ABSENT,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        changing = false
+                        onMark(AttendanceStatus.ABSENT)
+                    },
+                )
             }
         }
     }
 }
 
 @Composable
-private fun AttendanceChoice(present: Boolean, onClick: () -> Unit) {
-    val c = SlotOneColors
-    Box(Modifier.size(48.dp).clip(CircleShape).bounceClick(haptic = true, onClick = onClick),
-        contentAlignment = Alignment.Center) {
+private fun UnboxedAttendanceAction(
+    label: String,
+    icon: ImageVector,
+    tint: Color,
+    isSelected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .semantics { selected = isSelected }
+            .bounceClick(haptic = true, onClick = onClick)
+            .heightIn(min = 40.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Icon(
-            if (present) Icons.Rounded.Check else Icons.Rounded.Close,
-            if (present) "Mark present" else "Mark absent",
-            Modifier.size(37.dp).background(if (present) c.SafeSoft else c.DangerSoft, CircleShape).padding(8.dp),
-            tint = if (present) c.Safe else c.Danger,
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(16.dp),
+        )
+        Spacer(Modifier.width(5.dp))
+        Text(
+            text = label,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = SlotOneColors.InkPrimary,
         )
     }
 }
 
 @Composable
-private fun ClassClock(minutes: Int, progress: Float, accent: Color) {
-    val colors = SlotOneColors
-    Canvas(Modifier.size(75.dp)) {
-        val radius = size.minDimension / 2
-        val ink = colors.InkPrimary
-        drawCircle(accent.copy(alpha = .18f))
-        drawCircle(colors.Surface, radius * .92f)
-        drawArc(accent, -90f, 360f * progress.coerceIn(0f, 1f), false, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
-        repeat(60) { index ->
-            rotate(index * 6f) {
-                val major = index % 5 == 0
-                drawLine(if (major) ink else colors.HairlineStrong, Offset(radius, radius * .18f),
-                    Offset(radius, radius * (if (major) .29f else .21f)),
-                    (if (major) 1.5.dp else .75.dp).toPx(), StrokeCap.Round)
+private fun SpineClassRow(
+    session: ResolvedClassSession,
+    connectTop: Boolean,
+    connectBottom: Boolean,
+    showTopHairline: Boolean,
+    onClick: () -> Unit,
+    onMark: (AttendanceStatus) -> Unit,
+    onRestore: () -> Unit,
+) {
+    val c = SlotOneColors
+    val pal = session.subject.color.palette()
+    val canceled = session.state == SessionState.CANCELED
+    val status = session.attendance?.status
+    var changing by remember(session.instanceId, status) { mutableStateOf(false) }
+
+    val end = remember(session.periodId, session.spanPeriods) {
+        NitcSlots.getCoveredPeriods(session.periodId, session.spanPeriods).last()
+    }
+    val slotLabel = if (session.state == SessionState.EXTRA) "Extra" else session.slotCode
+    val secondary = listOfNotNull(
+        slotLabel,
+        session.subject.instructor.takeIf { it.isNotBlank() },
+    ).joinToString("  ·  ")
+
+    val marked = status == AttendanceStatus.PRESENT || status == AttendanceStatus.ABSENT
+    val isPresent = status == AttendanceStatus.PRESENT
+    val statusInk = if (isPresent) c.Safe else c.Danger
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .drawBehind {
+                val x = SPINE_CENTER_X.toPx()
+                val markerY = 21.5.dp.toPx().coerceAtMost(size.height / 2f)
+                val lineWidth = 1.dp.toPx()
+                val dotRadius = 3.75.dp.toPx()
+                val gap = dotRadius + 3.dp.toPx()
+
+                if (showTopHairline) {
+                    drawLine(
+                        color = c.Hairline,
+                        start = Offset((TIME_COL_WIDTH + SPINE_GUTTER_WIDTH).toPx(), 0f),
+                        end = Offset(size.width, 0f),
+                        strokeWidth = 0.75.dp.toPx(),
+                    )
+                }
+                if (connectTop && markerY - gap > 0f) {
+                    drawLine(
+                        color = c.HairlineStrong.copy(alpha = 0.75f),
+                        start = Offset(x, 0f),
+                        end = Offset(x, markerY - gap),
+                        strokeWidth = lineWidth,
+                    )
+                }
+                if (connectBottom && markerY + gap < size.height) {
+                    drawLine(
+                        color = c.HairlineStrong.copy(alpha = 0.75f),
+                        start = Offset(x, markerY + gap),
+                        end = Offset(x, size.height),
+                        strokeWidth = lineWidth,
+                    )
+                }
+                if (canceled) {
+                    drawCircle(
+                        color = c.HairlineStrong,
+                        radius = dotRadius,
+                        center = Offset(x, markerY),
+                        style = Stroke(width = 1.5.dp.toPx()),
+                    )
+                } else {
+                    drawCircle(
+                        color = pal.accent,
+                        radius = dotRadius,
+                        center = Offset(x, markerY),
+                    )
+                }
+            }
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Column(
+            modifier = Modifier.width(TIME_COL_WIDTH),
+            horizontalAlignment = Alignment.End,
+        ) {
+            Text(
+                text = session.periodId.startTime,
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (canceled) c.InkSubtle else c.InkPrimary,
+                style = TextStyle(fontFeatureSettings = "tnum"),
+                maxLines = 1,
+            )
+            Text(
+                text = end.endTime,
+                fontSize = 11.5.sp,
+                lineHeight = 15.sp,
+                color = c.InkMuted,
+                style = TextStyle(fontFeatureSettings = "tnum"),
+                maxLines = 1,
+            )
+        }
+
+        Spacer(Modifier.width(SPINE_GUTTER_WIDTH))
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 6.dp),
+        ) {
+            Text(
+                text = session.subject.name,
+                fontSize = 16.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (canceled) c.InkMuted else c.InkPrimary,
+                textDecoration = if (canceled) TextDecoration.LineThrough else null,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val meta = when {
+                canceled -> "Canceled  ·  $slotLabel"
+                status == AttendanceStatus.NOT_TAKEN -> "Not taken  ·  $secondary"
+                else -> secondary
+            }
+            if (meta.isNotBlank()) {
+                Text(
+                    text = meta,
+                    fontSize = 12.5.sp,
+                    lineHeight = 17.sp,
+                    color = c.InkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
             }
         }
-        rotate(minutes * .5f) { drawLine(ink, center, Offset(radius, radius * .62f), 3.dp.toPx(), StrokeCap.Round) }
-        rotate(minutes * 6f) { drawLine(ink, center, Offset(radius, radius * .41f), 2.dp.toPx(), StrokeCap.Round) }
-        drawCircle(accent, 3.dp.toPx())
+
+        if (canceled) {
+            Text(
+                text = "Restore",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = c.Accent,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable(onClick = onRestore)
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+            )
+        } else if (marked && !changing) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .clickable(
+                        onClickLabel = if (isPresent) "Present, change attendance" else "Absent, change attendance",
+                    ) { changing = true },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (isPresent) Icons.Rounded.Check else Icons.Rounded.Close,
+                    contentDescription = if (isPresent) "Present, change attendance" else "Absent, change attendance",
+                    tint = statusInk,
+                    modifier = Modifier
+                        .size(26.dp)
+                        .background(statusInk.copy(alpha = 0.10f), CircleShape)
+                        .padding(5.dp),
+                )
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                QuickMarkButton(
+                    present = true,
+                    onClick = {
+                        changing = false
+                        onMark(AttendanceStatus.PRESENT)
+                    },
+                )
+                QuickMarkButton(
+                    present = false,
+                    onClick = {
+                        changing = false
+                        onMark(AttendanceStatus.ABSENT)
+                    },
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun SelectedDayTasks(
+private fun QuickMarkButton(
+    present: Boolean,
+    onClick: () -> Unit,
+) {
+    val c = SlotOneColors
+    val tint = if (present) c.Safe else c.Danger
+    Box(
+        modifier = Modifier
+            .size(width = 40.dp, height = 42.dp)
+            .clip(CircleShape)
+            .bounceClick(haptic = true, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = if (present) Icons.Rounded.Check else Icons.Rounded.Close,
+            contentDescription = if (present) "Mark present" else "Mark absent",
+            tint = tint,
+            modifier = Modifier
+                .size(28.dp)
+                .background(if (present) c.SafeSoft else c.DangerSoft, CircleShape)
+                .padding(6.dp),
+        )
+    }
+}
+
+@Composable
+private fun AgendaGapRow(
+    gap: AgendaGap,
+    connectTop: Boolean,
+    connectBottom: Boolean,
+    onAddExtraAtPeriod: (PeriodId) -> Unit,
+    onOpenMessTool: () -> Unit,
+) {
+    val c = SlotOneColors
+    val timeText = when (gap) {
+        is AgendaGap.Lunch -> "12:50"
+        is AgendaGap.FreePeriods -> gap.periods.first().startTime
+    }
+    val isLunchWithHint = gap is AgendaGap.Lunch && !gap.hint.isNullOrBlank()
+    val singleFree = (gap as? AgendaGap.FreePeriods)?.periods?.singleOrNull()
+
+    val rowClickable = when {
+        isLunchWithHint -> Modifier.clickable(onClickLabel = "Open Mess menu", onClick = onOpenMessTool)
+        singleFree != null -> Modifier.clickable(
+            onClickLabel = "Add extra class at ${singleFree.startTime}",
+        ) { onAddExtraAtPeriod(singleFree) }
+        else -> Modifier
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(rowClickable)
+            .drawBehind {
+                val x = SPINE_CENTER_X.toPx()
+                val midY = size.height / 2f
+                val lineWidth = 1.dp.toPx()
+                if (connectTop) {
+                    drawLine(
+                        color = c.HairlineStrong.copy(alpha = 0.75f),
+                        start = Offset(x, 0f),
+                        end = Offset(x, midY),
+                        strokeWidth = lineWidth,
+                    )
+                }
+                if (connectBottom) {
+                    drawLine(
+                        color = c.HairlineStrong.copy(alpha = 0.75f),
+                        start = Offset(x, midY),
+                        end = Offset(x, size.height),
+                        strokeWidth = lineWidth,
+                    )
+                }
+                drawLine(
+                    color = if (isLunchWithHint) c.Warning else c.HairlineStrong,
+                    start = Offset(x - 3.dp.toPx(), midY),
+                    end = Offset(x + 3.dp.toPx(), midY),
+                    strokeWidth = 1.25.dp.toPx(),
+                )
+            }
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = timeText,
+            fontSize = 11.5.sp,
+            color = c.InkSubtle,
+            style = TextStyle(fontFeatureSettings = "tnum"),
+            maxLines = 1,
+            modifier = Modifier.width(TIME_COL_WIDTH),
+            textAlign = TextAlign.End,
+        )
+        Spacer(Modifier.width(SPINE_GUTTER_WIDTH))
+
+        when (gap) {
+            is AgendaGap.Lunch -> {
+                Text(
+                    text = if (isLunchWithHint) "Lunch  ·  ${gap.hint}" else "Lunch",
+                    fontSize = 12.5.sp,
+                    fontWeight = if (isLunchWithHint) FontWeight.Medium else FontWeight.Normal,
+                    color = if (isLunchWithHint) c.Warning else c.InkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (isLunchWithHint) {
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = "Open Mess menu",
+                        tint = c.Warning,
+                        modifier = Modifier.size(15.dp),
+                    )
+                }
+            }
+
+            is AgendaGap.FreePeriods -> {
+                if (singleFree != null) {
+                    Text(
+                        text = "1h free  ·  ${singleFree.name}",
+                        fontSize = 12.5.sp,
+                        color = c.InkMuted,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = "+ Extra",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = c.InkMuted,
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = "${gap.periods.size}h free",
+                            fontSize = 12.5.sp,
+                            color = c.InkMuted,
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            gap.periods.forEach { period ->
+                                Text(
+                                    text = "+ ${period.name} (${period.startTime})",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = c.Accent,
+                                    style = TextStyle(fontFeatureSettings = "tnum"),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .clickable(onClickLabel = "Add extra class at ${period.startTime}") {
+                                            onAddExtraAtPeriod(period)
+                                        }
+                                        .padding(vertical = 2.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TomorrowPreviewRow(
+    info: AcademicDayInfo,
+    firstClass: ResolvedClassSession?,
+    onClick: () -> Unit,
+) {
+    val c = SlotOneColors
+    val firstPal = firstClass?.subject?.color?.palette()
+    Column(modifier = Modifier.fillMaxWidth()) {
+        HorizontalDivider(color = c.Hairline)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClickLabel = "Open tomorrow", onClick = onClick)
+                .padding(vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (firstPal != null) {
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .height(30.dp)
+                        .clip(CircleShape)
+                        .background(firstPal.accent),
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = "Tomorrow" + (firstClass?.let { "  ·  ${it.periodId.startTime}" } ?: ""),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = c.Accent,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
+                )
+                Text(
+                    text = firstClass?.subject?.name
+                        ?: if (info.hasRegularClasses) "No classes" else info.title,
+                    fontSize = 15.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = c.InkPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (firstClass != null) {
+                Text(
+                    text = if (firstClass.state == SessionState.EXTRA) "Extra" else firstClass.slotCode,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = c.InkMuted,
+                )
+            }
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = c.InkMuted,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DeadlinesChecklist(
     tasks: List<StudentTask>,
     subjectsById: Map<String, Subject>,
     todayDate: LocalDate,
     clock: LocalDateTime,
     onToggleTask: (String) -> Unit,
     onOpenPlanner: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().clickable(onClick = onOpenPlanner).padding(vertical = 13.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Text("Deadlines", Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Text(if (tasks.size > 2) "See all ${tasks.size}" else "Planner", color = SlotOneColors.Accent,
-                fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            Icon(Icons.Rounded.ChevronRight, "Open Planner", Modifier.size(17.dp), tint = SlotOneColors.Accent)
+    val c = SlotOneColors
+    Column(modifier = Modifier.fillMaxWidth()) {
+        HorizontalDivider(color = c.Hairline)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onOpenPlanner)
+                .padding(top = 14.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Deadlines",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = c.InkPrimary,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { heading() },
+            )
+            Text(
+                text = if (tasks.size > 2) "See all ${tasks.size}" else "Planner",
+                color = c.Accent,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = "Open Planner",
+                tint = c.Accent,
+                modifier = Modifier.size(16.dp),
+            )
         }
         tasks.take(2).forEach { task ->
-            androidx.compose.runtime.key(task.id) {
+            key(task.id) {
                 val overdue = TaskTimes.deadline(task.dueDate, task.dueTime)?.isBefore(clock) == true
                 val subject = task.subjectId?.let { subjectsById[it] }
-                Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TactileCheckbox(checked = task.completed, highPriority = task.priority == TaskPriority.HIGH,
-                        onToggle = { onToggleTask(task.id) })
-                    Column(Modifier.weight(1f).clickable(onClick = onOpenPlanner).padding(start = 9.dp)) {
-                        Text(task.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2,
-                            overflow = TextOverflow.Ellipsis)
-                        Text(listOfNotNull(formatTaskDueMeta(task, todayDate), subject?.name).joinToString("  ·  "),
-                            fontSize = 13.sp, color = if (overdue) SlotOneColors.Danger else SlotOneColors.InkMuted)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TactileCheckbox(
+                        checked = task.completed,
+                        highPriority = task.priority == TaskPriority.HIGH,
+                        onToggle = { onToggleTask(task.id) },
+                    )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable(onClick = onOpenPlanner)
+                            .padding(start = 8.dp),
+                    ) {
+                        Text(
+                            text = task.title,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = c.InkPrimary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = listOfNotNull(
+                                formatTaskDueMeta(task, todayDate),
+                                subject?.name,
+                            ).joinToString("  ·  "),
+                            fontSize = 12.5.sp,
+                            color = if (overdue) c.Danger else c.InkMuted,
+                            style = TextStyle(fontFeatureSettings = "tnum"),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
@@ -874,23 +1812,86 @@ private fun SelectedDayTasks(
     }
 }
 
-private fun computeFreeGapLabel(
+@Composable
+private fun EmptyTimetableInvitation(onAdd: () -> Unit) {
+    val c = SlotOneColors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 36.dp, bottom = 16.dp),
+    ) {
+        Text(
+            text = "Set up your timetable.",
+            style = MaterialTheme.typography.headlineMedium.copy(
+                color = c.InkPrimary,
+                letterSpacing = (-0.6).sp,
+            ),
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = "Add your NITC Slot 1 courses once. Classes, holidays, and day-order swaps fall into place automatically.",
+            fontSize = 14.5.sp,
+            lineHeight = 21.sp,
+            color = c.InkSecondary,
+        )
+        Spacer(Modifier.height(22.dp))
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(c.Action)
+                .bounceClick(haptic = true, onClick = onAdd)
+                .padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Add,
+                contentDescription = null,
+                tint = c.OnAction,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = "Add first course",
+                color = c.OnAction,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+}
+
+private fun computeAgendaGaps(
     prev: ResolvedClassSession,
     next: ResolvedClassSession,
-): String? {
+    occupiedPeriods: Set<PeriodId>,
+    lunchHint: String?,
+): List<AgendaGap> {
+    val result = mutableListOf<AgendaGap>()
     val prevEndIdx = (prev.periodId.index + prev.spanPeriods - 1).coerceAtMost(NitcSlots.ALL_PERIODS.lastIndex)
     val gapStartIdx = prevEndIdx + 1
     val gapEndIdx = next.periodId.index - 1
-    if (gapStartIdx > gapEndIdx) return null
+    val crossesLunch = !prev.periodId.isAfternoon && next.periodId.isAfternoon
 
-    val freePeriods = NitcSlots.ALL_PERIODS.subList(gapStartIdx, gapEndIdx + 1)
-    val hours = freePeriods.size
-    val periodSpan = if (hours == 1) {
-        freePeriods.first().name
-    } else {
-        "${freePeriods.first().name}–${freePeriods.last().name}"
+    if (crossesLunch) {
+        val rawBetween = if (gapStartIdx <= gapEndIdx &&
+            prev.state != SessionState.CANCELED &&
+            next.state != SessionState.CANCELED
+        ) {
+            NitcSlots.ALL_PERIODS.subList(gapStartIdx, gapEndIdx + 1).filter { it !in occupiedPeriods }
+        } else {
+            emptyList()
+        }
+        val morningFree = rawBetween.filter { !it.isAfternoon }
+        val afternoonFree = rawBetween.filter { it.isAfternoon }
+        if (morningFree.isNotEmpty()) result += AgendaGap.FreePeriods(morningFree)
+        result += AgendaGap.Lunch(lunchHint)
+        if (afternoonFree.isNotEmpty()) result += AgendaGap.FreePeriods(afternoonFree)
+    } else if (prev.state != SessionState.CANCELED && next.state != SessionState.CANCELED && gapStartIdx <= gapEndIdx) {
+        val free = NitcSlots.ALL_PERIODS.subList(gapStartIdx, gapEndIdx + 1).filter { it !in occupiedPeriods }
+        if (free.isNotEmpty()) result += AgendaGap.FreePeriods(free)
     }
-    return "${hours}h free · $periodSpan"
+    return result
 }
 
 private fun formatDurationCompact(totalMinutes: Int): String? {
@@ -902,4 +1903,9 @@ private fun formatDurationCompact(totalMinutes: Int): String? {
         hours > 0 -> "${hours}h"
         else -> "${mins}m"
     }
+}
+
+private fun formatMinutesReadable(totalMinutes: Int): String {
+    if (totalMinutes < 60) return "$totalMinutes min"
+    return formatDurationCompact(totalMinutes) ?: "$totalMinutes min"
 }

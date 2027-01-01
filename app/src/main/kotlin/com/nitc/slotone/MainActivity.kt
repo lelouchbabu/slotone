@@ -1,7 +1,6 @@
 package com.nitc.slotone
 
 import android.content.Intent
-import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
@@ -11,24 +10,18 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nitc.slotone.background.HomeWidgets
 import com.nitc.slotone.engine.TimetableEngine
 import com.nitc.slotone.ui.SlotOneApp
-import com.nitc.slotone.ui.theme.Appearance
 import com.nitc.slotone.ui.theme.SlotOneColors
 import com.nitc.slotone.ui.theme.SlotOneTheme
-import com.nitc.slotone.ui.theme.paletteFor
 import com.nitc.slotone.viewmodel.NavTab
 import com.nitc.slotone.viewmodel.SlotOneViewModel
 
@@ -38,27 +31,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val preferences = getSharedPreferences("appearance", MODE_PRIVATE)
-        val saved = preferences.getString("mode", null)
-        val initial = Appearance.entries.firstOrNull { it.name == saved } ?: Appearance.System
-        val systemDark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
-            Configuration.UI_MODE_NIGHT_YES
-        applyWindowTheme(if (initial == Appearance.System) systemDark else initial == Appearance.Dark)
+        val bars = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+        window.setBackgroundDrawable(ColorDrawable(getColor(R.color.slotone_canvas)))
 
         if (savedInstanceState == null) handleShortcut(intent)
         setContent {
             val state by model.uiState.collectAsStateWithLifecycle()
-            var appearance by remember { mutableStateOf(initial) }
-            val dark = when (appearance) {
-                Appearance.System -> isSystemInDarkTheme()
-                Appearance.Light -> false
-                Appearance.Dark -> true
-            }
-            SlotOneTheme(appearance, dark, onAppearanceChange = {
-                appearance = it
-                preferences.edit().putString("mode", it.name).apply()
-            }) {
-                LaunchedEffect(dark) { applyWindowTheme(dark) }
+            SlotOneTheme {
                 if (state.loaded) {
                     SlotOneApp(model, plannerAction) { plannerAction = null }
                 } else {
@@ -70,13 +50,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-    }
-
-    private fun applyWindowTheme(dark: Boolean) {
-        val bars = if (dark) SystemBarStyle.dark(Color.TRANSPARENT)
-            else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
-        window.setBackgroundDrawable(ColorDrawable(paletteFor(dark).Canvas.toArgb()))
     }
 
     override fun onResume() {

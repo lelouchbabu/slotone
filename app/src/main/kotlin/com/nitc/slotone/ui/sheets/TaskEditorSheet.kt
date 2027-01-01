@@ -19,9 +19,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -32,17 +36,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Flag
-import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -63,14 +65,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.nitc.slotone.background.DeviceUpdates
-import com.nitc.slotone.data.NitcSlots
 import com.nitc.slotone.engine.TaskTimes
 import com.nitc.slotone.engine.TimetableEngine
 import com.nitc.slotone.model.StudentTask
@@ -197,16 +199,14 @@ fun TaskEditorSheet(
 
     val inputColors = OutlinedTextFieldDefaults.colors(
         focusedContainerColor = SlotOneColors.Surface,
-        unfocusedContainerColor = SlotOneColors.SurfaceMuted,
-        focusedBorderColor = SlotOneColors.Accent,
-        unfocusedBorderColor = Color.Transparent,
+        unfocusedContainerColor = SlotOneColors.Surface,
+        focusedBorderColor = SlotOneColors.InkPrimary,
+        unfocusedBorderColor = SlotOneColors.HairlineStrong,
         focusedTextColor = SlotOneColors.InkPrimary,
         unfocusedTextColor = SlotOneColors.InkPrimary,
-        focusedLabelColor = SlotOneColors.Accent,
-        unfocusedLabelColor = SlotOneColors.InkSecondary,
         focusedPlaceholderColor = SlotOneColors.InkSubtle,
         unfocusedPlaceholderColor = SlotOneColors.InkSubtle,
-        cursorColor = SlotOneColors.Accent,
+        cursorColor = SlotOneColors.InkPrimary,
     )
 
     ModalBottomSheet(
@@ -215,7 +215,7 @@ fun TaskEditorSheet(
         containerColor = SlotOneColors.SurfaceElevated,
         scrimColor = SlotOneColors.SheetScrim,
         dragHandle = { SheetDragHandle() },
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
     ) {
         Column(
             modifier = Modifier
@@ -233,76 +233,77 @@ fun TaskEditorSheet(
             )
 
             // Title input
-            OutlinedTextField(
-                value = title,
-                onValueChange = { title = it.take(120) },
-                label = { Text("What needs to get done?", fontSize = 12.sp) },
-                placeholder = {
-                    Text(
-                        text = "e.g. OS Lab Report, Prepare Mid-Sem…",
-                        fontSize = 13.sp,
-                    )
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                colors = inputColors,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                TaskSectionLabel("Title")
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it.take(120) },
+                    placeholder = {
+                        Text(
+                            text = "OS Lab Report, Mid-Sem revision…",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    },
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                    singleLine = true,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = inputColors,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
 
             // Notes input
-            OutlinedTextField(
-                value = notes,
-                onValueChange = { notes = it.take(300) },
-                label = { Text("Notes (optional)", fontSize = 12.sp) },
-                placeholder = {
-                    Text(
-                        text = "Links, chapters, submission details…",
-                        fontSize = 13.sp,
-                    )
-                },
-                maxLines = 3,
-                shape = RoundedCornerShape(14.dp),
-                colors = inputColors,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            // Schedule & Deadline section
-            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text(
-                    text = "Due date",
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp,
-                    color = SlotOneColors.InkMuted,
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                TaskSectionLabel("Notes (optional)")
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it.take(300) },
+                    placeholder = {
+                        Text(
+                            text = "Links, chapters, submission details…",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    },
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                    maxLines = 3,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = inputColors,
+                    modifier = Modifier.fillMaxWidth(),
                 )
+            }
+
+            HorizontalDivider(thickness = 1.dp, color = SlotOneColors.Hairline)
+
+            // Due date, time & reminder
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                TaskSectionLabel("Due date")
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    EditorChoicePill(
+                    EditorChoiceOption(
                         label = "Today",
                         selected = dueDate == todayIso,
                         onClick = { dueDate = todayIso },
                     )
-                    EditorChoicePill(
+                    EditorChoiceOption(
                         label = "Tomorrow",
                         selected = dueDate == tomorrowIso,
                         onClick = { dueDate = tomorrowIso },
                     )
                     if (selectedPresetDate != null) {
-                        EditorChoicePill(
+                        EditorChoiceOption(
                             label = TimetableEngine.formatShortDate(selectedPresetDate),
                             selected = dueDate == selectedPresetDate,
-                            leadingIcon = Icons.Rounded.CalendarToday,
                             onClick = { dueDate = selectedPresetDate },
                         )
                     }
-                    EditorChoicePill(
-                        label = "Next Week",
+                    EditorChoiceOption(
+                        label = "Next week",
                         selected = dueDate == nextWeekIso,
                         onClick = { dueDate = nextWeekIso },
                     )
-                    EditorChoicePill(
+                    EditorChoiceOption(
                         label = "Anytime",
                         selected = dueDate == null,
                         onClick = {
@@ -311,30 +312,27 @@ fun TaskEditorSheet(
                             reminder = null
                         },
                     )
-                    EditorChoicePill(
-                        label = if (customPickedDate != null) TimetableEngine.formatShortDate(customPickedDate) else "Pick Date",
+                    EditorChoiceOption(
+                        label = if (customPickedDate != null) TimetableEngine.formatShortDate(customPickedDate) else "Pick date",
                         selected = customPickedDate != null,
-                        leadingIcon = Icons.Rounded.CalendarToday,
                         onClick = { datePickerOpen = true },
                     )
                 }
 
-                // Optional Time & Reminder controls when dated
                 if (dueDate != null) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        val timeChipText = formatDueTimeDisplay(dueTime) ?: "Set Time"
-                        EditorChoicePill(
+                        val timeChipText = formatDueTimeDisplay(dueTime) ?: "Set time"
+                        EditorChoiceOption(
                             label = timeChipText,
                             selected = dueTime.isNotBlank(),
-                            leadingIcon = Icons.Rounded.Schedule,
                             onClick = { showTimePicker = true },
                         )
                         if (dueTime.isNotBlank()) {
-                            EditorChoicePill(
-                                label = "Clear Time",
+                            EditorChoiceOption(
+                                label = "Clear time",
                                 selected = false,
                                 onClick = {
                                     dueTime = ""
@@ -345,28 +343,11 @@ fun TaskEditorSheet(
                     }
 
                     if (parsedTime != null && editingTask?.completed != true) {
-                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.NotificationsActive,
-                                    contentDescription = null,
-                                    tint = SlotOneColors.Accent,
-                                    modifier = Modifier.size(14.dp),
-                                )
-                                Text(
-                                    text = "Reminder",
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.8.sp,
-                                    color = SlotOneColors.InkMuted,
-                                )
-                            }
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TaskSectionLabel("Reminder")
                             FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(7.dp),
-                                verticalArrangement = Arrangement.spacedBy(7.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 listOf(
                                     null to "Off",
@@ -374,7 +355,7 @@ fun TaskEditorSheet(
                                     15 to "15m early",
                                     60 to "1h early",
                                 ).forEach { (mins, label) ->
-                                    EditorChoicePill(
+                                    EditorChoiceOption(
                                         label = label,
                                         selected = reminder == mins,
                                         onClick = {
@@ -387,46 +368,37 @@ fun TaskEditorSheet(
                                 }
                             }
                             when {
-                                isReminderInPast -> Text(
+                                isReminderInPast -> TaskWarningStrip(
+                                    accentColor = SlotOneColors.Danger,
+                                    backgroundColor = SlotOneColors.DangerSoft,
                                     text = "Choose a future deadline or earlier reminder offset.",
-                                    color = SlotOneColors.Danger,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
                                 )
-                                reminder != null && !notificationsAllowed -> Text(
+                                reminder != null && !notificationsAllowed -> TaskWarningStrip(
+                                    accentColor = SlotOneColors.Danger,
+                                    backgroundColor = SlotOneColors.DangerSoft,
                                     text = "Notifications are off. Tap to enable task reminders.",
-                                    color = SlotOneColors.Danger,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable {
-                                            context.startActivity(
-                                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
-                                            )
-                                        }
-                                        .padding(vertical = 4.dp),
+                                    onClick = {
+                                        context.startActivity(
+                                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                                        )
+                                    },
                                 )
-                                reminder != null && !preciseAlarms && Build.VERSION.SDK_INT >= 31 -> Text(
+                                reminder != null && !preciseAlarms && Build.VERSION.SDK_INT >= 31 -> TaskWarningStrip(
+                                    accentColor = SlotOneColors.Accent,
+                                    backgroundColor = SlotOneColors.AccentSoft,
                                     text = "Reminders may be delayed. Tap to allow exact alarms.",
-                                    color = SlotOneColors.Accent,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable {
-                                            val intent = Intent(
-                                                Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                                                Uri.parse("package:${context.packageName}"),
-                                            )
-                                            try {
-                                                context.startActivity(intent)
-                                            } catch (_: ActivityNotFoundException) {
-                                                context.startActivity(Intent(Settings.ACTION_SETTINGS))
-                                            }
+                                    onClick = {
+                                        val intent = Intent(
+                                            Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                            Uri.parse("package:${context.packageName}"),
+                                        )
+                                        try {
+                                            context.startActivity(intent)
+                                        } catch (_: ActivityNotFoundException) {
+                                            context.startActivity(Intent(Settings.ACTION_SETTINGS))
                                         }
-                                        .padding(vertical = 4.dp),
+                                    },
                                 )
                             }
                         }
@@ -434,28 +406,24 @@ fun TaskEditorSheet(
                 }
             }
 
-            // Optional Course Link
+            HorizontalDivider(thickness = 1.dp, color = SlotOneColors.Hairline)
+
+            // Course Link (full legible course names)
             if (subjects.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Course",
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp,
-                        color = SlotOneColors.InkMuted,
-                    )
+                    TaskSectionLabel("Course")
                     FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
-                        verticalArrangement = Arrangement.spacedBy(7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        EditorChoicePill(
+                        EditorChoiceOption(
                             label = "None",
                             selected = subjectId == null,
                             onClick = { subjectId = null },
                         )
                         subjects.forEach { sub ->
-                            EditorChoicePill(
-                                label = NitcSlots.getShortSubjectLabel(sub.name),
+                            EditorChoiceOption(
+                                label = sub.name,
                                 selected = subjectId == sub.id,
                                 dotColor = sub.color.palette().accent,
                                 onClick = { subjectId = sub.id },
@@ -467,19 +435,13 @@ fun TaskEditorSheet(
 
             // Category
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Category",
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp,
-                    color = SlotOneColors.InkMuted,
-                )
+                TaskSectionLabel("Category")
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     TaskCategory.entries.forEach { cat ->
-                        EditorChoicePill(
+                        EditorChoiceOption(
                             label = cat.label,
                             selected = category == cat,
                             onClick = { category = cat },
@@ -489,27 +451,32 @@ fun TaskEditorSheet(
             }
 
             // Priority
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                EditorChoicePill(
-                    label = "Normal",
-                    selected = priority == TaskPriority.NORMAL,
-                    modifier = Modifier.weight(1f),
-                    onClick = { priority = TaskPriority.NORMAL },
-                )
-                EditorChoicePill(
-                    label = "High Priority",
-                    selected = priority == TaskPriority.HIGH,
-                    leadingIcon = Icons.Rounded.Flag,
-                    iconTint = if (priority == TaskPriority.HIGH) SlotOneColors.OnDangerButton else SlotOneColors.Warning,
-                    selectedBg = SlotOneColors.DangerButton,
-                    selectedFg = SlotOneColors.OnDangerButton,
-                    modifier = Modifier.weight(1f),
-                    onClick = { priority = TaskPriority.HIGH },
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                TaskSectionLabel("Priority")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    EditorChoiceOption(
+                        label = "Normal",
+                        selected = priority == TaskPriority.NORMAL,
+                        minHeight = 44.dp,
+                        modifier = Modifier.weight(1f),
+                        onClick = { priority = TaskPriority.NORMAL },
+                    )
+                    EditorChoiceOption(
+                        label = "High priority",
+                        selected = priority == TaskPriority.HIGH,
+                        selectedBg = SlotOneColors.DangerButton,
+                        selectedFg = SlotOneColors.OnDangerButton,
+                        minHeight = 44.dp,
+                        modifier = Modifier.weight(1f),
+                        onClick = { priority = TaskPriority.HIGH },
+                    )
+                }
             }
+
+            HorizontalDivider(thickness = 1.dp, color = SlotOneColors.Hairline)
 
             // Footer Actions
             Row(
@@ -518,14 +485,18 @@ fun TaskEditorSheet(
             ) {
                 if (editingTask != null && onDelete != null) {
                     Surface(
-                        modifier = Modifier.bounceClick(haptic = true, onClick = { onDelete(editingTask.id) }),
-                        shape = RoundedCornerShape(16.dp),
-                        color = SlotOneColors.DangerSoft,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .bounceClick(haptic = true, onClick = { onDelete(editingTask.id) }),
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color.Transparent,
                         tonalElevation = 0.dp,
-                        border = BorderStroke(0.85.dp, SlotOneColors.DangerBorder),
+                        border = BorderStroke(1.dp, SlotOneColors.DangerBorder),
                     ) {
                         Box(
-                            modifier = Modifier.padding(horizontal = 17.dp, vertical = 15.dp),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .padding(horizontal = 16.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
@@ -541,6 +512,7 @@ fun TaskEditorSheet(
                 Surface(
                     modifier = Modifier
                         .weight(1f)
+                        .heightIn(min = 48.dp)
                         .bounceClick(enabled = canSave, haptic = true) {
                             onSave(
                                 editingTask?.id,
@@ -554,20 +526,23 @@ fun TaskEditorSheet(
                                 priority,
                             )
                         },
-                    shape = RoundedCornerShape(16.dp),
-                    color = if (canSave) SlotOneColors.AccentButton else SlotOneColors.SurfaceMuted,
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (canSave) SlotOneColors.Action else SlotOneColors.SurfaceMuted,
                     tonalElevation = 0.dp,
-                    border = if (!canSave) BorderStroke(0.85.dp, SlotOneColors.Hairline) else null,
+                    border = if (!canSave) BorderStroke(1.dp, SlotOneColors.Hairline) else null,
                 ) {
                     Box(
-                        modifier = Modifier.padding(vertical = 15.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = if (editingTask != null) "Save changes" else "Add task",
                             fontSize = 14.5.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (canSave) SlotOneColors.OnAccent else SlotOneColors.InkSubtle,
+                            color = if (canSave) SlotOneColors.OnAction else SlotOneColors.InkSubtle,
                         )
                     }
                 }
@@ -583,7 +558,7 @@ fun TaskEditorSheet(
             containerColor = SlotOneColors.SurfaceElevated,
             title = {
                 Text(
-                    text = "Deadline Time",
+                    text = "Deadline time",
                     fontWeight = FontWeight.Bold,
                     color = SlotOneColors.InkPrimary,
                 )
@@ -593,14 +568,14 @@ fun TaskEditorSheet(
                     state = picker,
                     colors = TimePickerDefaults.colors(
                         containerColor = SlotOneColors.SurfaceElevated,
-                        timeSelectorSelectedContainerColor = SlotOneColors.AccentSoft,
-                        timeSelectorUnselectedContainerColor = SlotOneColors.SurfaceMuted,
-                        timeSelectorSelectedContentColor = SlotOneColors.Accent,
-                        timeSelectorUnselectedContentColor = SlotOneColors.InkPrimary,
+                        timeSelectorSelectedContainerColor = SlotOneColors.SurfaceMuted,
+                        timeSelectorUnselectedContainerColor = SlotOneColors.Surface,
+                        timeSelectorSelectedContentColor = SlotOneColors.InkPrimary,
+                        timeSelectorUnselectedContentColor = SlotOneColors.InkSecondary,
                         periodSelectorBorderColor = SlotOneColors.HairlineStrong,
-                        periodSelectorSelectedContainerColor = SlotOneColors.AccentButton,
-                        periodSelectorUnselectedContainerColor = SlotOneColors.SurfaceMuted,
-                        periodSelectorSelectedContentColor = SlotOneColors.OnAccent,
+                        periodSelectorSelectedContainerColor = SlotOneColors.Action,
+                        periodSelectorUnselectedContainerColor = SlotOneColors.Surface,
+                        periodSelectorSelectedContentColor = SlotOneColors.OnAction,
                         periodSelectorUnselectedContentColor = SlotOneColors.InkSecondary,
                     ),
                 )
@@ -612,7 +587,7 @@ fun TaskEditorSheet(
                         showTimePicker = false
                     },
                 ) {
-                    Text("Set Time", fontWeight = FontWeight.Bold, color = SlotOneColors.Accent)
+                    Text("Set time", fontWeight = FontWeight.Bold, color = SlotOneColors.InkPrimary)
                 }
             },
             dismissButton = {
@@ -641,13 +616,13 @@ fun TaskEditorSheet(
             subheadContentColor = SlotOneColors.InkSecondary,
             navigationContentColor = SlotOneColors.InkPrimary,
             yearContentColor = SlotOneColors.InkPrimary,
-            currentYearContentColor = SlotOneColors.Accent,
-            selectedYearContentColor = SlotOneColors.OnAccent,
-            selectedYearContainerColor = SlotOneColors.AccentButton,
+            currentYearContentColor = SlotOneColors.InkPrimary,
+            selectedYearContentColor = SlotOneColors.OnAction,
+            selectedYearContainerColor = SlotOneColors.Action,
             dayContentColor = SlotOneColors.InkPrimary,
             disabledDayContentColor = SlotOneColors.InkSubtle,
-            selectedDayContentColor = SlotOneColors.OnAccent,
-            selectedDayContainerColor = SlotOneColors.AccentButton,
+            selectedDayContentColor = SlotOneColors.OnAction,
+            selectedDayContainerColor = SlotOneColors.Action,
             todayContentColor = SlotOneColors.Accent,
             todayDateBorderColor = SlotOneColors.Accent,
         )
@@ -666,7 +641,7 @@ fun TaskEditorSheet(
                         datePickerOpen = false
                     },
                 ) {
-                    Text("Select", fontWeight = FontWeight.Bold, color = SlotOneColors.Accent)
+                    Text("Select", fontWeight = FontWeight.Bold, color = SlotOneColors.InkPrimary)
                 }
             },
             dismissButton = {
@@ -681,59 +656,107 @@ fun TaskEditorSheet(
 }
 
 @Composable
-private fun EditorChoicePill(
+private fun TaskSectionLabel(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = text,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = SlotOneColors.InkMuted,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun TaskWarningStrip(
+    accentColor: Color,
+    backgroundColor: Color,
+    text: String,
+    onClick: (() -> Unit)? = null,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.heightIn(min = 48.dp) else Modifier)
+            .clip(RoundedCornerShape(topEnd = 8.dp, bottomEnd = 8.dp))
+            .background(backgroundColor)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .height(IntrinsicSize.Min),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .fillMaxHeight()
+                .background(accentColor),
+        )
+        Text(
+            text = text,
+            fontSize = 12.5.sp,
+            lineHeight = 18.sp,
+            fontWeight = FontWeight.Medium,
+            color = accentColor,
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+        )
+    }
+}
+
+@Composable
+private fun EditorChoiceOption(
     label: String,
     selected: Boolean,
     dotColor: Color? = null,
-    leadingIcon: ImageVector? = null,
-    iconTint: Color? = null,
     selectedBg: Color = SlotOneColors.Action,
     selectedFg: Color = SlotOneColors.OnAction,
+    minHeight: Dp = 40.dp,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val bg by animateColorAsState(
-        if (selected) selectedBg else SlotOneColors.SurfaceMuted,
+        if (selected) selectedBg else Color.Transparent,
         label = "editorChoiceBg",
     )
     val fg by animateColorAsState(
-        if (selected) selectedFg else SlotOneColors.InkSecondary,
+        if (selected) selectedFg else SlotOneColors.InkPrimary,
         label = "editorChoiceFg",
     )
 
     Surface(
-        modifier = modifier.bounceClick(haptic = true, onClick = onClick),
-        shape = RoundedCornerShape(11.dp),
+        modifier = modifier
+            .heightIn(min = minHeight)
+            .bounceClick(haptic = true, onClick = onClick),
+        shape = RoundedCornerShape(8.dp),
         color = bg,
+        tonalElevation = 0.dp,
+        border = if (!selected) BorderStroke(1.dp, SlotOneColors.HairlineStrong) else null,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+            modifier = Modifier
+                .heightIn(min = minHeight)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (dotColor != null) {
                 Box(
                     modifier = Modifier
-                        .size(7.dp)
+                        .size(6.dp)
                         .clip(CircleShape)
-                        .background(dotColor),
+                        .background(if (selected) selectedFg else dotColor),
                 )
-                Spacer(modifier = Modifier.width(6.dp))
-            } else if (leadingIcon != null) {
-                Icon(
-                    imageVector = leadingIcon,
-                    contentDescription = null,
-                    tint = iconTint ?: fg,
-                    modifier = Modifier.size(13.5.dp),
-                )
-                Spacer(modifier = Modifier.width(5.dp))
+                Spacer(modifier = Modifier.width(7.dp))
             }
             Text(
                 text = label,
-                fontSize = 12.sp,
+                fontSize = 13.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 color = fg,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

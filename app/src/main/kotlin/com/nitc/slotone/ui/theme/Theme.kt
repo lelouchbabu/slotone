@@ -3,13 +3,11 @@ package com.nitc.slotone.ui.theme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
@@ -23,7 +21,7 @@ import com.nitc.slotone.model.SubjectColorId
 
 @Immutable
 class SlotPalette(val dark: Boolean) {
-    // Pure studio OLED monochrome ladder (zero blue fog, zero olive/beige mud)
+    // The timetable image exporter also supports a dark print palette.
     val Canvas = if (dark) Color(0xFF000000) else Color(0xFFF8FAFC)
     val SurfaceSubtle = if (dark) Color(0xFF0C0C0D) else Color(0xFFEEF2F7)
     val Surface = if (dark) Color(0xFF141416) else Color(0xFFFFFFFF)
@@ -42,7 +40,7 @@ class SlotPalette(val dark: Boolean) {
     val InkMuted = if (dark) Color(0xFF9E9EA6) else Color(0xFF58687E)
     val InkSubtle = if (dark) Color(0xFF909099) else Color(0xFF5E6F84)
 
-    // Stark monochrome controls + Swiss Signal Vermilion hardware accent on OLED black.
+    // Controls and selection
     val Action = if (dark) Color(0xFFFFFFFF) else Color(0xFF0F172A)
     val OnAction = if (dark) Color(0xFF000000) else Color.White
     val Selection = Action
@@ -51,10 +49,10 @@ class SlotPalette(val dark: Boolean) {
     val TabFill = if (dark) Color(0xFF26262B) else Color(0xFFE2ECFF)
     val TabInk = if (dark) Color(0xFFFFFFFF) else Color(0xFF1749BE)
 
-    val Accent = if (dark) Color(0xFFFF7A4D) else Color(0xFF2058D6)
+    val Accent = if (dark) Color(0xFFFF7A4D) else Color(0xFF245BE0)
     val AccentSoft = if (dark) Color(0xFF22120D) else Color(0xFFEFF6FF)
     val AccentBorder = if (dark) Color(0xFF4A2519) else Color(0xFFBFDBFE)
-    val AccentButton = if (dark) Color(0xFFC93D16) else Color(0xFF2563EB)
+    val AccentButton = if (dark) Color(0xFFC93D16) else Color(0xFF245BE0)
     val OnAccent = Color.White
 
     val Safe = if (dark) Color(0xFF47E68A) else Color(0xFF12743B)
@@ -106,11 +104,8 @@ data class SubjectPalette(
 
 private val lightPalette = SlotPalette(false)
 private val darkPalette = SlotPalette(true)
-internal fun paletteFor(dark: Boolean) = if (dark) darkPalette else lightPalette
-private val LocalPalette = staticCompositionLocalOf { lightPalette }
-
 val SlotOneColors: SlotPalette
-    @Composable @ReadOnlyComposable get() = LocalPalette.current
+    @Composable @ReadOnlyComposable get() = lightPalette
 
 internal fun subjectPaletteFor(colorId: SubjectColorId, dark: Boolean): SubjectPalette =
     (if (dark) darkSubjects else lightSubjects).getValue(colorId)
@@ -275,9 +270,9 @@ fun AcademicDayKind.tone(isSwap: Boolean = false): CalendarTone {
     }
 }
 
-private fun SlotPalette.materialScheme() = (if (dark) darkColorScheme() else lightColorScheme()).copy(
+private fun SlotPalette.materialScheme() = lightColorScheme().copy(
     primary = Accent,
-    onPrimary = if (dark) Canvas else OnAccent,
+    onPrimary = OnAccent,
     primaryContainer = AccentSoft,
     onPrimaryContainer = Accent,
     secondary = InkPrimary,
@@ -285,15 +280,15 @@ private fun SlotPalette.materialScheme() = (if (dark) darkColorScheme() else lig
     secondaryContainer = SurfaceMuted,
     onSecondaryContainer = InkPrimary,
     tertiary = Buffer,
-    onTertiary = if (dark) Canvas else OnAccent,
+    onTertiary = OnAccent,
     tertiaryContainer = BufferSoft,
     onTertiaryContainer = Buffer,
     inverseSurface = InkPrimary,
     inverseOnSurface = Canvas,
-    inversePrimary = if (dark) lightPalette.Accent else darkPalette.Accent,
+    inversePrimary = darkPalette.Accent,
     surfaceTint = Accent,
-    surfaceDim = if (dark) Canvas else SurfaceSubtle,
-    surfaceBright = if (dark) SurfaceMuted else Surface,
+    surfaceDim = SurfaceSubtle,
+    surfaceBright = Surface,
     background = Canvas,
     onBackground = InkPrimary,
     surface = Surface,
@@ -315,7 +310,13 @@ private fun SlotPalette.materialScheme() = (if (dark) darkColorScheme() else lig
 )
 
 private val lightScheme = lightPalette.materialScheme()
-private val darkScheme = darkPalette.materialScheme()
+
+val Newsreader = FontFamily(
+    Font(R.font.newsreader_display, FontWeight.Normal),
+    Font(R.font.newsreader_display, FontWeight.Medium),
+    Font(R.font.newsreader_display, FontWeight.SemiBold),
+    Font(R.font.newsreader_display, FontWeight.Bold),
+)
 
 val DmSans = FontFamily(
     Font(R.font.dm_regular, FontWeight.Normal),
@@ -324,11 +325,20 @@ val DmSans = FontFamily(
 )
 
 val SlotOneTypography = Typography(
-    displayLarge = TextStyle(fontFamily = DmSans, fontWeight = FontWeight.Bold, fontSize = 56.sp, lineHeight = 64.sp),
-    displayMedium = TextStyle(fontFamily = DmSans, fontWeight = FontWeight.Bold, fontSize = 44.sp, lineHeight = 52.sp),
-    headlineLarge = TextStyle(fontFamily = DmSans, fontWeight = FontWeight.Bold, fontSize = 34.sp,
-        lineHeight = 40.sp, letterSpacing = (-1.35).sp),
-    bodyLarge = TextStyle(fontFamily = DmSans, fontSize = 16.sp, lineHeight = 22.sp),
+    displayLarge = TextStyle(
+        fontFamily = DmSans,
+        fontWeight = FontWeight.Bold,
+        fontSize = 56.sp,
+        lineHeight = 64.sp,
+        fontFeatureSettings = "tnum",
+    ),
+    displayMedium = TextStyle(
+        fontFamily = DmSans,
+        fontWeight = FontWeight.Bold,
+        fontSize = 44.sp,
+        lineHeight = 52.sp,
+        fontFeatureSettings = "tnum",
+    ),
     displaySmall = TextStyle(
         fontFamily = DmSans,
         fontWeight = FontWeight.Bold,
@@ -337,12 +347,20 @@ val SlotOneTypography = Typography(
         letterSpacing = (-0.8).sp,
         fontFeatureSettings = "tnum",
     ),
+    headlineLarge = TextStyle(
+        fontFamily = Newsreader,
+        fontWeight = FontWeight.Medium,
+        fontSize = 40.sp,
+        lineHeight = 45.sp,
+        letterSpacing = (-0.8).sp,
+        fontFeatureSettings = "tnum",
+    ),
     headlineMedium = TextStyle(
-        fontFamily = DmSans,
-        fontWeight = FontWeight.Bold,
-        fontSize = 27.sp,
-        lineHeight = 33.sp,
-        letterSpacing = (-0.6).sp,
+        fontFamily = Newsreader,
+        fontWeight = FontWeight.Medium,
+        fontSize = 30.sp,
+        lineHeight = 35.sp,
+        letterSpacing = (-0.5).sp,
         fontFeatureSettings = "tnum",
     ),
     headlineSmall = TextStyle(
@@ -373,6 +391,13 @@ val SlotOneTypography = Typography(
         fontSize = 13.sp,
         lineHeight = 18.sp,
         letterSpacing = (-0.1).sp,
+        fontFeatureSettings = "tnum",
+    ),
+    bodyLarge = TextStyle(
+        fontFamily = DmSans,
+        fontWeight = FontWeight.Normal,
+        fontSize = 16.sp,
+        lineHeight = 22.sp,
     ),
     bodyMedium = TextStyle(
         fontFamily = DmSans,
@@ -385,6 +410,7 @@ val SlotOneTypography = Typography(
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 17.sp,
+        fontFeatureSettings = "tnum",
     ),
     labelLarge = TextStyle(
         fontFamily = DmSans,
@@ -397,6 +423,7 @@ val SlotOneTypography = Typography(
         fontWeight = FontWeight.SemiBold,
         fontSize = 11.5.sp,
         lineHeight = 15.sp,
+        fontFeatureSettings = "tnum",
     ),
     labelSmall = TextStyle(
         fontFamily = FontFamily.Monospace,
@@ -407,27 +434,13 @@ val SlotOneTypography = Typography(
     ),
 )
 
-enum class Appearance { System, Light, Dark }
-
-val LocalAppearance = staticCompositionLocalOf { Appearance.System }
-val LocalSetAppearance = staticCompositionLocalOf<(Appearance) -> Unit> { {} }
-
 @Composable
-fun SlotOneTheme(
-    appearance: Appearance,
-    dark: Boolean,
-    onAppearanceChange: (Appearance) -> Unit,
-    content: @Composable () -> Unit,
-) {
-    val palette = paletteFor(dark)
+fun SlotOneTheme(content: @Composable () -> Unit) {
     CompositionLocalProvider(
-        LocalPalette provides palette,
-        LocalContentColor provides palette.InkPrimary,
-        LocalAppearance provides appearance,
-        LocalSetAppearance provides onAppearanceChange,
+        LocalContentColor provides lightPalette.InkPrimary,
     ) {
         MaterialTheme(
-            colorScheme = if (dark) darkScheme else lightScheme,
+            colorScheme = lightScheme,
             typography = SlotOneTypography,
             content = content,
         )

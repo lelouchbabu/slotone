@@ -49,23 +49,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.WbSunny
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -85,17 +74,24 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -112,6 +108,7 @@ import androidx.compose.ui.unit.sp
 import com.nitc.slotone.R
 import com.nitc.slotone.data.NitcSlots
 import com.nitc.slotone.model.SubjectColorId
+import com.nitc.slotone.ui.theme.Newsreader
 import com.nitc.slotone.ui.theme.SlotOneColors
 import com.nitc.slotone.ui.theme.palette
 import com.nitc.slotone.viewmodel.NavTab
@@ -229,12 +226,17 @@ fun SurfaceCard(
     elevated: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val resolvedBorder = when {
+        borderColor != Color.Transparent -> borderColor
+        elevated -> SlotOneColors.HairlineStrong
+        else -> Color.Transparent
+    }
     Surface(
         modifier = modifier,
         shape = shape,
         color = backgroundColor,
-        border = if (borderColor == Color.Transparent) null else BorderStroke(1.dp, borderColor),
-        shadowElevation = if (elevated) 2.dp else elevation,
+        border = if (resolvedBorder == Color.Transparent) null else BorderStroke(1.dp, resolvedBorder),
+        shadowElevation = elevation,
     ) { Column(content = content) }
 }
 
@@ -537,32 +539,65 @@ private val NAV_TABS = listOf(
 
 @Composable
 private fun DockIcon(tab: NavTab, active: Boolean, tint: Color, dayOfMonth: Int) {
-    val size = Modifier.size(23.dp)
-    if (tab == NavTab.CALENDAR) {
-        // The number is part of the icon, so it stays inside the leaf at large font scales.
-        val typeSize = with(LocalDensity.current) { 11.dp.toSp() }
-        Box(size, contentAlignment = Alignment.Center) {
-            Column(Modifier.size(19.dp).clip(RoundedCornerShape(4.dp))
-                .border(1.6.dp, tint, RoundedCornerShape(4.dp)),
-                horizontalAlignment = Alignment.CenterHorizontally) {
-                Spacer(Modifier.fillMaxWidth().height(4.dp).background(tint))
-                Text(dayOfMonth.toString(), color = tint, fontWeight = FontWeight.Bold,
-                    fontSize = typeSize, lineHeight = typeSize * 1.2f)
+    val strokeWidth = if (active) 1.85f else 1.65f
+    Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(22.dp)) {
+            scale(size.width / 24f, pivot = Offset.Zero) {
+                val pen = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                fun line(x: Float, y: Float, x2: Float, y2: Float) =
+                    drawLine(tint, Offset(x, y), Offset(x2, y2), strokeWidth, StrokeCap.Round)
+                when (tab) {
+                    NavTab.TODAY -> {
+                        drawCircle(tint, 4.6f, Offset(12f, 12f), style = pen)
+                        repeat(8) { i ->
+                            rotate(i * 45f, Offset(12f, 12f)) {
+                                line(12f, 2.2f, 12f, 4.4f)
+                            }
+                        }
+                    }
+                    NavTab.CALENDAR -> {
+                        drawRoundRect(tint, Offset(3.2f, 4.2f), Size(17.6f, 16.6f), CornerRadius(3.5f), style = pen)
+                        line(3.6f, 8.6f, 20.4f, 8.6f)
+                        line(8f, 2.2f, 8f, 5.4f)
+                        line(16f, 2.2f, 16f, 5.4f)
+                    }
+                    NavTab.TIMETABLE -> repeat(4) { i ->
+                        val origin = Offset(3.4f + (i % 2) * 10.2f, 3.4f + (i / 2) * 10.2f)
+                        drawRoundRect(tint, origin, Size(7f, 7f), CornerRadius(1.8f), style = pen)
+                    }
+                    NavTab.ATTENDANCE -> repeat(3) { i ->
+                        val height = 6.2f + i * 4.8f
+                        val origin = Offset(3.6f + i * 6.4f, 20.2f - height)
+                        drawRoundRect(tint, origin, Size(4f, height), CornerRadius(1.4f), style = pen)
+                    }
+                    NavTab.TOOLS -> {
+                        drawCircle(tint, 9f, Offset(12f, 12f), style = pen)
+                        val needle = Path().apply {
+                            moveTo(16.2f, 7.8f)
+                            lineTo(13.6f, 13.6f)
+                            lineTo(7.8f, 16.2f)
+                            lineTo(10.4f, 10.4f)
+                            close()
+                        }
+                        drawPath(needle, tint, style = pen)
+                    }
+                }
             }
         }
-        return
-    }
-    val icon = when (tab) {
-        NavTab.TODAY -> if (!SlotOneColors.dark) {
-            if (active) Icons.Rounded.WbSunny else Icons.Outlined.WbSunny
-        } else {
-            if (active) Icons.Rounded.DarkMode else Icons.Outlined.DarkMode
+        if (tab == NavTab.CALENDAR) {
+            // The day numeral stays optically locked to the calendar icon outline.
+            val typeSize = with(LocalDensity.current) { 9.dp.toSp() }
+            Text(
+                text = dayOfMonth.toString(),
+                modifier = Modifier.offset(y = 2.5.dp),
+                color = tint,
+                fontSize = typeSize,
+                lineHeight = typeSize,
+                fontWeight = FontWeight.Bold,
+                style = TextStyle(fontFeatureSettings = "tnum"),
+            )
         }
-        NavTab.TIMETABLE -> if (active) Icons.Rounded.GridView else Icons.Outlined.GridView
-        NavTab.TOOLS -> if (active) Icons.Rounded.Explore else Icons.Outlined.Explore
-        else -> Icons.Outlined.BarChart
     }
-    Icon(icon, null, size, tint = tint)
 }
 
 @Composable
@@ -574,60 +609,100 @@ fun BottomNavigation(
     modifier: Modifier = Modifier,
 ) {
     val c = SlotOneColors
-    val dock = RoundedCornerShape(28.dp)
+    val activeIndex = NAV_TABS.indexOfFirst { it.first == activeTab }
+    val slide = animateFloatAsState(
+        targetValue = activeIndex.coerceAtLeast(0).toFloat(),
+        animationSpec = SlotOneMotion.Travel,
+        label = "BottomNavigationMark",
+    )
+
     Column(
-        modifier.fillMaxWidth()
-            .navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 6.dp),
-    ) {
-        Surface(shape = dock, color = c.Surface, border = BorderStroke(1.dp, c.Hairline),
-            shadowElevation = if (c.dark) 0.dp else 1.dp) {
-            Row(Modifier.fillMaxWidth().padding(5.dp).selectableGroup()
-                .selectionTrack(NAV_TABS.indexOfFirst { it.first == activeTab }, NAV_TABS.size, c.TabFill, 22.dp)) {
-                NAV_TABS.forEach { (tab, label) ->
-                    val active = activeTab == tab
-                    val tint = if (active) c.TabInk else c.InkMuted
-                    Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(22.dp))
-                            .semantics { selected = active }
-                            .clickable(role = Role.Tab) { onSelectTab(tab) }
-                            .heightIn(min = 56.dp).padding(vertical = 5.dp),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Box {
-                            DockIcon(tab, active, tint, dayOfMonth)
-                            if (tab == NavTab.CALENDAR && calendarBadgeCount > 0) {
-                                Text(
-                                    if (calendarBadgeCount > 9) "9+" else calendarBadgeCount.toString(),
-                                    Modifier.align(Alignment.TopEnd).offset(10.dp, (-4).dp)
-                                        .background(c.Danger, CircleShape).padding(horizontal = 4.dp),
-                                    color = c.OnDanger, fontSize = 10.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold,
-                                )
-                            }
-                        }
-                        Spacer(Modifier.height(3.dp))
-                        Text(label, color = tint, fontSize = 11.5.sp, lineHeight = 15.sp, maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
+        modifier = modifier
+            .fillMaxWidth()
+            .background(c.Surface)
+            .drawWithCache {
+                val hairlinePx = 1.dp.toPx()
+                val markHeightPx = 2.dp.toPx()
+                val count = NAV_TABS.size
+                val rtl = layoutDirection == LayoutDirection.Rtl
+                onDrawWithContent {
+                    drawContent()
+                    drawLine(
+                        color = c.Hairline,
+                        start = Offset(0f, hairlinePx / 2f),
+                        end = Offset(size.width, hairlinePx / 2f),
+                        strokeWidth = hairlinePx,
+                    )
+                    if (activeIndex in 0 until count) {
+                        val segmentWidth = size.width / count
+                        val markWidth = (segmentWidth * 0.48f).coerceAtMost(36.dp.toPx())
+                        val pos = if (rtl) count - 1f - slide.value else slide.value
+                        val markLeft = pos * segmentWidth + (segmentWidth - markWidth) / 2f
+                        drawRect(
+                            color = c.Accent,
+                            topLeft = Offset(markLeft, 0f),
+                            size = Size(markWidth, markHeightPx),
+                        )
                     }
                 }
             }
-        }
-    }
-}
-
-// One moving background per control. Read its position during drawing to avoid recomposing pages.
-@Composable
-private fun Modifier.selectionTrack(index: Int, count: Int, fill: Color, corner: Dp): Modifier {
-    if (index !in 0 until count) return this
-    val position = animateFloatAsState(index.toFloat(), SlotOneMotion.Travel, label = "Selected tab")
-    return drawWithCache {
-        val width = size.width / count
-        val radius = CornerRadius(corner.toPx())
-        val rtl = layoutDirection == LayoutDirection.Rtl
-        onDrawBehind {
-            val x = if (rtl) count - 1f - position.value else position.value
-            drawRoundRect(fill, Offset(x * width, 0f), Size(width, size.height), radius)
+            .navigationBarsPadding(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .selectableGroup(),
+        ) {
+            NAV_TABS.forEach { (tab, label) ->
+                val active = activeTab == tab
+                val tint = if (active) c.Accent else c.InkMuted
+                val hasDueBadge = tab == NavTab.CALENDAR && calendarBadgeCount > 0
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics(mergeDescendants = true) {
+                            selected = active
+                            if (hasDueBadge) {
+                                contentDescription = "$label, $calendarBadgeCount due"
+                            }
+                        }
+                        .clickable(role = Role.Tab) { onSelectTab(tab) }
+                        .heightIn(min = 56.dp)
+                        .padding(top = 8.dp, bottom = 6.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        DockIcon(tab, active, tint, dayOfMonth)
+                        if (hasDueBadge) {
+                            Text(
+                                text = if (calendarBadgeCount > 9) "9+" else calendarBadgeCount.toString(),
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .offset(x = 10.dp, y = (-5).dp)
+                                    .background(c.DangerSoft, CircleShape)
+                                    .border(0.75.dp, c.DangerBorder, CircleShape)
+                                    .padding(horizontal = 4.dp, vertical = 0.5.dp),
+                                color = c.Danger,
+                                fontSize = 9.5.sp,
+                                lineHeight = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = label,
+                        color = tint,
+                        fontSize = 12.sp,
+                        lineHeight = 14.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    )
+                }
+            }
         }
     }
 }
@@ -640,27 +715,62 @@ fun SectionTabs(
     modifier: Modifier = Modifier,
 ) {
     val c = SlotOneColors
+    val count = items.size
+    val slide = animateFloatAsState(
+        targetValue = selectedIndex.coerceIn(0, (count - 1).coerceAtLeast(0)).toFloat(),
+        animationSpec = SlotOneMotion.Travel,
+        label = "SectionTabUnderline",
+    )
+
     Row(
-        modifier.fillMaxWidth().selectableGroup().clip(RoundedCornerShape(17.dp))
-            .background(c.SurfaceSubtle).padding(4.dp)
-            .selectionTrack(selectedIndex, items.size, if (c.dark) c.TabFill else c.Surface, 13.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .selectableGroup()
+            .drawWithCache {
+                val hairlinePx = 1.dp.toPx()
+                val underlinePx = 2.dp.toPx()
+                val rtl = layoutDirection == LayoutDirection.Rtl
+                onDrawBehind {
+                    drawLine(
+                        color = c.Hairline,
+                        start = Offset(0f, size.height - hairlinePx / 2f),
+                        end = Offset(size.width, size.height - hairlinePx / 2f),
+                        strokeWidth = hairlinePx,
+                    )
+                    if (count > 0 && selectedIndex in 0 until count) {
+                        val segmentWidth = size.width / count
+                        val pos = if (rtl) count - 1f - slide.value else slide.value
+                        drawRect(
+                            color = c.Accent,
+                            topLeft = Offset(pos * segmentWidth, size.height - hairlinePx - underlinePx),
+                            size = Size(segmentWidth, underlinePx),
+                        )
+                    }
+                }
+            },
     ) {
         items.forEachIndexed { index, label ->
             val active = index == selectedIndex
             Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(13.dp))
-                    .semantics { selected = active }.clickable(role = Role.Tab) { onSelect(index) }
-                    .heightIn(min = 40.dp).padding(vertical = 5.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { selected = active }
+                    .clickable(role = Role.Tab) { onSelect(index) }
+                    .heightIn(min = 46.dp)
+                    .padding(horizontal = 4.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 BasicText(
-                    label, Modifier.padding(horizontal = 4.dp),
+                    text = label,
                     style = MaterialTheme.typography.labelLarge.copy(
-                        color = if (active) c.TabInk else c.InkMuted,
+                        color = if (active) c.InkPrimary else c.InkMuted,
+                        fontSize = 14.sp,
+                        lineHeight = 18.sp,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                     ),
-                    autoSize = TextAutoSize.StepBased(10.sp, 14.sp, 1.sp),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    autoSize = TextAutoSize.StepBased(11.sp, 14.sp, 1.sp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -739,6 +849,7 @@ fun TactileCheckbox(
     }
 }
 
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun EmptyStatePlate(
     icon: ImageVector,
@@ -750,25 +861,49 @@ fun EmptyStatePlate(
     artwork: Int? = null,
     illustration: (@Composable () -> Unit)? = null,
 ) {
-    Column(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally) {
-        if (illustration != null) {
-            illustration()
-        } else if (artwork != null) {
-            Image(painterResource(artwork), null, Modifier.fillMaxWidth().height(124.dp))
-        } else {
-            Icon(icon, null, Modifier.size(32.dp), tint = SlotOneColors.Accent)
-        }
-        Spacer(Modifier.height(12.dp))
-        Text(title, fontSize = 21.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(6.dp))
-        Text(subtitle, fontSize = 14.sp, lineHeight = 21.sp,
-            textAlign = TextAlign.Center, color = SlotOneColors.InkMuted)
+    val c = SlotOneColors
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = title,
+            fontFamily = Newsreader,
+            fontWeight = FontWeight.Medium,
+            fontSize = 24.sp,
+            lineHeight = 30.sp,
+            letterSpacing = (-0.4).sp,
+            color = c.InkPrimary,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            lineHeight = 21.sp,
+            color = c.InkMuted,
+            textAlign = TextAlign.Center,
+        )
         if (ctaLabel != null && onCta != null) {
-            Spacer(Modifier.height(18.dp))
-            Text(ctaLabel, Modifier.clip(CircleShape).background(SlotOneColors.Action)
-                .bounceClick(onClick = onCta).padding(horizontal = 22.dp, vertical = 13.dp),
-                color = SlotOneColors.OnAction, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(20.dp))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(c.Action)
+                    .clickable(role = Role.Button, onClick = onCta)
+                    .heightIn(min = 44.dp)
+                    .padding(horizontal = 20.dp, vertical = 11.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = ctaLabel,
+                    color = c.OnAction,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         }
     }
 }
@@ -797,11 +932,11 @@ fun AnimatedToastOverlay(
             }
             SurfaceCard(
                 modifier = Modifier
-                    .padding(horizontal = 18.dp)
+                    .padding(horizontal = 20.dp)
                     .fillMaxWidth()
                     .semantics { liveRegion = LiveRegionMode.Polite },
-                shape = RoundedCornerShape(20.dp),
-                elevated = true,
+                shape = RoundedCornerShape(12.dp),
+                borderColor = SlotOneColors.HairlineStrong,
             ) {
                 Row(
                     modifier = Modifier.padding(start = 12.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),

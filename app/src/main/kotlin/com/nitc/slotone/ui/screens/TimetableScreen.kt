@@ -1,38 +1,32 @@
-@file:OptIn(ExperimentalLayoutApi::class)
-
 package com.nitc.slotone.ui.screens
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.QrCode2
@@ -40,6 +34,7 @@ import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,6 +49,13 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,13 +76,9 @@ import com.nitc.slotone.model.ScheduleOverride
 import com.nitc.slotone.model.SessionState
 import com.nitc.slotone.model.StudentTask
 import com.nitc.slotone.model.Subject
-import com.nitc.slotone.ui.components.EmptyStatePlate
-import com.nitc.slotone.ui.components.LivePulseDot
 import com.nitc.slotone.ui.components.LiveTimetableSheetCard
 import com.nitc.slotone.ui.components.SectionTabs
 import com.nitc.slotone.ui.components.StandardTimetableSheetCard
-import com.nitc.slotone.ui.components.StatusPill
-import com.nitc.slotone.ui.components.SurfaceCard
 import com.nitc.slotone.ui.components.bounceClick
 import com.nitc.slotone.ui.components.currentMinute
 import com.nitc.slotone.ui.sheets.computeLivePersonStatus
@@ -98,6 +96,7 @@ private enum class TimetableTabMode {
 
 private val TIMETABLE_MODE_LABELS = listOf("Week", "Slot 1", "Friends")
 private const val WEEK_PAGER_CENTER = 500
+private val ActionButtonShape = RoundedCornerShape(8.dp)
 
 @Composable
 fun TimetableScreen(
@@ -131,7 +130,7 @@ fun TimetableScreen(
     val baseMondayDate = remember(baseMondayIso) { LocalDate.parse(baseMondayIso) }
 
     var mode by rememberSaveable { mutableStateOf(TimetableTabMode.LIVE_WEEK) }
-    var showSlotCodes by remember { mutableStateOf(false) }
+    var showSlotCodes by rememberSaveable { mutableStateOf(subjects.isEmpty()) }
     var fullscreenOpen by remember { mutableStateOf(false) }
     var confirmDeleteId by remember { mutableStateOf<String?>(null) }
 
@@ -177,7 +176,6 @@ fun TimetableScreen(
     }
 
     val standardCells = remember(subjects) { TimetableEngine.buildStandardTimetable(subjects) }
-    val weekEndIso = remember(mondayIso) { TimetableEngine.addDaysIso(mondayIso, 4L) }
     val isCurrentWeek = mondayIso == baseMondayIso
 
     val activeWeekBundle = remember(
@@ -198,6 +196,18 @@ fun TimetableScreen(
         )
     }
 
+    val weekEndIso = activeWeekBundle.days.lastOrNull()?.date ?: TimetableEngine.addDaysIso(mondayIso, 4L)
+    val weekDayRangeLabel = remember(activeWeekBundle) {
+        val dayNums = activeWeekBundle.days.mapNotNull { it.academicDay.instructionalDayNumber }
+        when {
+            dayNums.size >= 2 -> "D${dayNums.first()}–D${dayNums.last()}"
+            dayNums.size == 1 -> "Day ${dayNums.first()}"
+            else -> activeWeekBundle.days.firstOrNull { !it.academicDay.hasRegularClasses }?.academicDay?.kind?.label
+        }
+    }
+
+    val isFirstUseWeek = subjects.isEmpty() && activeWeekBundle.days.all { it.sessions.isEmpty() }
+
     val weeklyLoad = remember(activeWeekBundle, tasks) {
         val sessionsByDate = activeWeekBundle.days.associate { it.date to it.sessions }
         TimetableEngine.computeWeeklyLoad(
@@ -207,45 +217,200 @@ fun TimetableScreen(
         )
     }
 
+    val c = SlotOneColors
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 8.dp, bottom = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(9.dp),
+        contentPadding = PaddingValues(top = 6.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item(key = "mode") {
-            SectionTabs(TIMETABLE_MODE_LABELS, mode.ordinal,
-                { mode = TimetableTabMode.entries[it] }, Modifier.padding(horizontal = 18.dp))
+            SectionTabs(
+                items = TIMETABLE_MODE_LABELS,
+                selectedIndex = mode.ordinal,
+                onSelect = { mode = TimetableTabMode.entries[it] },
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
         }
+
         if (mode == TimetableTabMode.LIVE_WEEK) {
-            item(key = "week_nav") {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).clickable { onJumpToDate(todayIso) }) {
-                        Text("${TimetableEngine.formatShortDate(mondayIso)} – ${TimetableEngine.formatShortDate(weekEndIso)}",
-                            fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        if (!isCurrentWeek) Text("Jump to this week", color = SlotOneColors.Accent, fontSize = 13.sp)
-                    }
-                    if (subjects.isNotEmpty()) {
-                        IconButton(onClick = onOpenExportImage) {
-                            Icon(Icons.Rounded.Image, "Export timetable image", Modifier.size(19.dp))
+            item(key = "week_header") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable(onClickLabel = "Jump to this week") { onJumpToDate(todayIso) },
+                        ) {
+                            BasicText(
+                                text = "${TimetableEngine.formatShortDate(mondayIso)} – ${TimetableEngine.formatShortDate(weekEndIso)}",
+                                modifier = Modifier.semantics { heading() },
+                                style = MaterialTheme.typography.headlineMedium.copy(
+                                    color = c.InkPrimary,
+                                    fontFeatureSettings = "tnum",
+                                ),
+                                autoSize = TextAutoSize.StepBased(20.sp, 30.sp, 0.5.sp),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = { onShiftWeek(-1) },
+                                modifier = Modifier.size(38.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ChevronLeft,
+                                    contentDescription = "Previous week",
+                                    tint = c.InkPrimary,
+                                    modifier = Modifier.size(21.dp),
+                                )
+                            }
+                            IconButton(
+                                onClick = { onShiftWeek(1) },
+                                modifier = Modifier.size(38.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ChevronRight,
+                                    contentDescription = "Next week",
+                                    tint = c.InkPrimary,
+                                    modifier = Modifier.size(21.dp),
+                                )
+                            }
                         }
                     }
-                    IconButton(onClick = { fullscreenOpen = true }) { Icon(Icons.Rounded.OpenInFull, "Landscape view", Modifier.size(19.dp)) }
-                    IconButton(onClick = { onShiftWeek(-1) }) { Icon(Icons.Rounded.ChevronLeft, "Previous week") }
-                    IconButton(onClick = { onShiftWeek(1) }) { Icon(Icons.Rounded.ChevronRight, "Next week") }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f, fill = false),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            if (isCurrentWeek) {
+                                Text(
+                                    text = "This week",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = c.Accent,
+                                    maxLines = 1,
+                                )
+                            } else {
+                                Text(
+                                    text = "Jump to today",
+                                    modifier = Modifier
+                                        .clickable(role = Role.Button) { onJumpToDate(todayIso) }
+                                        .padding(vertical = 4.dp),
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = c.Accent,
+                                    maxLines = 1,
+                                )
+                            }
+                            if (!weekDayRangeLabel.isNullOrBlank()) {
+                                Text(
+                                    text = "· $weekDayRangeLabel",
+                                    fontSize = 12.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Medium,
+                                    color = c.InkMuted,
+                                    style = TextStyle(fontFeatureSettings = "tnum"),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+
+                        if (!isFirstUseWeek) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (subjects.isNotEmpty()) {
+                                    InlineActionLink(
+                                        icon = Icons.Rounded.Image,
+                                        label = "Export",
+                                        contentDescription = "Export timetable image",
+                                        onClick = onOpenExportImage,
+                                    )
+                                }
+                                InlineActionLink(
+                                    icon = Icons.Rounded.OpenInFull,
+                                    label = "Rotate",
+                                    contentDescription = "Landscape view",
+                                    onClick = { fullscreenOpen = true },
+                                )
+                            }
+                        }
+                    }
                 }
             }
         } else if (mode == TimetableTabMode.SLOT_1) {
             item(key = "slot1_header") {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("NITC Slot 1", Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    if (subjects.isNotEmpty()) {
-                        IconButton(onClick = onOpenExportImage) {
-                            Icon(Icons.Rounded.Image, "Export timetable image", Modifier.size(19.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    BasicText(
+                        text = "Slot System 1",
+                        modifier = Modifier.semantics { heading() },
+                        style = MaterialTheme.typography.headlineMedium.copy(color = c.InkPrimary),
+                        autoSize = TextAutoSize.StepBased(20.sp, 30.sp, 0.5.sp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = if (showSlotCodes) "Hide codes" else "Show codes",
+                            modifier = Modifier
+                                .semantics { selected = showSlotCodes }
+                                .clickable(role = Role.Button) { showSlotCodes = !showSlotCodes }
+                                .padding(vertical = 4.dp),
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (showSlotCodes) c.Accent else c.InkSecondary,
+                            maxLines = 1,
+                        )
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (subjects.isNotEmpty()) {
+                                InlineActionLink(
+                                    icon = Icons.Rounded.Image,
+                                    label = "Export",
+                                    contentDescription = "Export timetable image",
+                                    onClick = onOpenExportImage,
+                                )
+                            }
+                            InlineActionLink(
+                                icon = Icons.Rounded.OpenInFull,
+                                label = "Rotate",
+                                contentDescription = "Landscape view",
+                                onClick = { fullscreenOpen = true },
+                            )
                         }
-                    }
-                    IconButton(onClick = { fullscreenOpen = true }) { Icon(Icons.Rounded.OpenInFull, "Landscape view", Modifier.size(19.dp)) }
-                    androidx.compose.material3.TextButton(onClick = { showSlotCodes = !showSlotCodes }) {
-                        Text(if (showSlotCodes) "Hide codes" else "Show codes")
                     }
                 }
             }
@@ -254,55 +419,66 @@ fun TimetableScreen(
         item(key = "main_mode_${mode.name}") {
             when (mode) {
                 TimetableTabMode.LIVE_WEEK -> {
-                    HorizontalPager(
-                        state = weekPagerState,
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        pageSpacing = 18.dp,
-                        beyondViewportPageCount = 0,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { page ->
-                        val pageMondayIso = remember(page, baseMondayDate) {
-                            baseMondayDate.plusWeeks((page - WEEK_PAGER_CENTER).toLong()).toString()
-                        }
-                        val pageBundle = remember(
-                            pageMondayIso,
-                            mondayIso,
-                            activeWeekBundle,
-                            subjects,
-                            activeOverrides,
-                            attendance,
-                            calendarOverrides,
-                            respectAcademicCalendar,
-                        ) {
-                            if (pageMondayIso == mondayIso) {
-                                activeWeekBundle
-                            } else {
-                                TimetableEngine.resolveWeekSessions(
-                                    mondayIso = pageMondayIso,
-                                    subjects = subjects,
-                                    overrides = activeOverrides,
-                                    attendanceRecords = attendance,
-                                    calendarOverrides = calendarOverrides,
-                                    respectAcademicCalendar = respectAcademicCalendar,
-                                )
-                            }
-                        }
-                        val pageEndIso = pageBundle.days.lastOrNull()?.date ?: TimetableEngine.addDaysIso(pageMondayIso, 4L)
-                        LiveTimetableSheetCard(
-                            days = pageBundle.days,
-                            todayIso = todayIso,
-                            fullscreenTitle = "${TimetableEngine.formatShortDate(pageMondayIso)} – ${TimetableEngine.formatShortDate(pageEndIso)}",
-                            fullscreenOpen = fullscreenOpen && page == weekPagerState.currentPage,
-                            onDismissFullscreen = { fullscreenOpen = false },
-                            onSelectSession = onSelectSession,
-                            onTapEmptyCell = onOpenExtraClass,
-                            onTapNonInstructionalRow = onOpenAcademicDayDetail,
+                    if (isFirstUseWeek) {
+                        EmptyWeekSection(
+                            onAddCourse = { onOpenAddSubject(null) },
+                            onExploreSlot1 = {
+                                showSlotCodes = true
+                                mode = TimetableTabMode.SLOT_1
+                            },
+                            modifier = Modifier.padding(horizontal = 20.dp),
                         )
+                    } else {
+                        HorizontalPager(
+                            state = weekPagerState,
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                            pageSpacing = 12.dp,
+                            beyondViewportPageCount = 0,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { page ->
+                            val pageMondayIso = remember(page, baseMondayDate) {
+                                baseMondayDate.plusWeeks((page - WEEK_PAGER_CENTER).toLong()).toString()
+                            }
+                            val pageBundle = remember(
+                                pageMondayIso,
+                                mondayIso,
+                                activeWeekBundle,
+                                subjects,
+                                activeOverrides,
+                                attendance,
+                                calendarOverrides,
+                                respectAcademicCalendar,
+                            ) {
+                                if (pageMondayIso == mondayIso) {
+                                    activeWeekBundle
+                                } else {
+                                    TimetableEngine.resolveWeekSessions(
+                                        mondayIso = pageMondayIso,
+                                        subjects = subjects,
+                                        overrides = activeOverrides,
+                                        attendanceRecords = attendance,
+                                        calendarOverrides = calendarOverrides,
+                                        respectAcademicCalendar = respectAcademicCalendar,
+                                    )
+                                }
+                            }
+                            val pageEndIso = pageBundle.days.lastOrNull()?.date ?: TimetableEngine.addDaysIso(pageMondayIso, 4L)
+                            LiveTimetableSheetCard(
+                                days = pageBundle.days,
+                                todayIso = todayIso,
+                                fullscreenTitle = "${TimetableEngine.formatShortDate(pageMondayIso)} – ${TimetableEngine.formatShortDate(pageEndIso)}",
+                                fullscreenOpen = fullscreenOpen && page == weekPagerState.currentPage,
+                                onDismissFullscreen = { fullscreenOpen = false },
+                                onSelectSession = onSelectSession,
+                                onTapEmptyCell = onOpenExtraClass,
+                                onTapNonInstructionalRow = onOpenAcademicDayDetail,
+                            )
+                        }
                     }
                 }
 
                 TimetableTabMode.SLOT_1 -> {
-                    Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    Box(modifier = Modifier.padding(horizontal = 12.dp)) {
                         StandardTimetableSheetCard(
                             cells = standardCells,
                             showSlotCodes = showSlotCodes,
@@ -315,7 +491,7 @@ fun TimetableScreen(
                 }
 
                 TimetableTabMode.FRIENDS -> {
-                    FriendsHubSection(
+                    FriendsSection(
                         friends = friends,
                         mySubjects = subjects,
                         myOverrides = activeOverrides,
@@ -328,162 +504,41 @@ fun TimetableScreen(
                         onShowMyQr = onOpenMyQr,
                         onSelectFriend = onSelectFriend,
                         onOpenGroupFree = onOpenGroupFree,
-                        modifier = Modifier.padding(horizontal = 16.dp),
+                        modifier = Modifier.padding(horizontal = 20.dp),
                     )
                 }
             }
         }
 
         if (mode != TimetableTabMode.FRIENDS) {
-            item(key = "courses_section") {
-                Column(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (mode == TimetableTabMode.LIVE_WEEK &&
-                        (subjects.isNotEmpty() || weeklyLoad.tasksDueThisWeek > 0)) {
+            val showWeeklyLoad = mode == TimetableTabMode.LIVE_WEEK &&
+                (subjects.isNotEmpty() || weeklyLoad.tasksDueThisWeek > 0)
+            val showCoursesSection = subjects.isNotEmpty() || mode == TimetableTabMode.SLOT_1
+
+            if (showWeeklyLoad) {
+                item(key = "weekly_load") {
+                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                         WeeklyLoadChart(weeklyLoad, activeWeekBundle.days, onOpenDay)
                     }
-                    if (subjects.isNotEmpty()) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Courses", Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                            androidx.compose.material3.TextButton(onClick = { onOpenAddSubject(null) }) {
-                                Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
-                                Text("Add course")
-                            }
-                        }
-                    }
-                    if (subjects.isEmpty()) {
-                        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("No courses yet", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                                Text("Add a course to fill your week.", fontSize = 13.sp, color = SlotOneColors.InkMuted)
-                            }
-                            androidx.compose.material3.TextButton(onClick = { onOpenAddSubject(null) }) {
-                                Text("Add course")
-                            }
-                        }
-                    } else {
-                        Column(Modifier.fillMaxWidth()) {
-                            subjects.forEachIndexed { idx, sub ->
-                                val isConfirming = confirmDeleteId == sub.id
+                }
+            }
 
-                                AnimatedContent(
-                                    targetState = isConfirming,
-                                    transitionSpec = { fadeIn() togetherWith fadeOut() },
-                                    label = "courseRow_${sub.id}",
-                                ) { confirming ->
-                                    if (confirming) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .background(SlotOneColors.DangerSoft)
-                                                .padding(horizontal = 14.dp, vertical = 13.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Text(
-                                                text = "Remove ${sub.name}?",
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = SlotOneColors.Danger,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .padding(end = 8.dp),
-                                            )
-                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                Surface(
-                                                    modifier = Modifier.bounceClick(onClick = { confirmDeleteId = null }),
-                                                    shape = CircleShape,
-                                                    color = SlotOneColors.Surface,
-                                                    tonalElevation = 0.dp,
-                                                    border = BorderStroke(0.75.dp, SlotOneColors.Hairline),
-                                                ) {
-                                                    Text(
-                                                        text = "Cancel",
-                                                        fontSize = 12.sp,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        color = SlotOneColors.InkSecondary,
-                                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                                    )
-                                                }
-                                                Surface(
-                                                    modifier = Modifier.bounceClick(
-                                                        haptic = true,
-                                                        onClick = {
-                                                            onDeleteSubject(sub.id)
-                                                            confirmDeleteId = null
-                                                        },
-                                                    ),
-                                                    shape = CircleShape,
-                                                    color = SlotOneColors.DangerButton,
-                                                    tonalElevation = 0.dp,
-                                                ) {
-                                                    Text(
-                                                        text = "Delete",
-                                                        fontSize = 12.sp,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        color = SlotOneColors.OnDangerButton,
-                                                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    } else {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clickable { onEditSubject(sub) }
-                                                .padding(start = 3.dp, end = 0.dp, top = 13.dp, bottom = 13.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                        ) {
-                                            CourseNotebook(sub)
-                                            Column(Modifier.weight(1f)) {
-                                                val sharedFriends = remember(sub.slots, friends) {
-                                                    sub.slots.flatMap { sl -> TimetableEngine.friendsSharingSlot(sl, friends) }
-                                                        .distinctBy { it.id }
-                                                }
-                                                val sharedTag = if (sharedFriends.isNotEmpty()) {
-                                                    val names = sharedFriends.take(2).joinToString(", ") { it.name.substringBefore(" ") }
-                                                    "With $names" + if (sharedFriends.size > 2) " +${sharedFriends.size - 2}" else ""
-                                                } else null
-                                                Text(sub.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                                                    maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                                Text(listOfNotNull(sub.slots.joinToString(", "), sub.instructor.takeIf { it.isNotBlank() }, "${sub.targetAttendance}% target", sharedTag)
-                                                    .joinToString("  ·  "),
-                                                    fontSize = 13.sp, color = SlotOneColors.InkMuted)
-                                            }
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                IconButton(
-                                                    onClick = { confirmDeleteId = sub.id },
-                                                    modifier = Modifier.size(36.dp),
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.DeleteOutline,
-                                                        contentDescription = "Remove ${sub.name}",
-                                                        tint = SlotOneColors.InkMuted,
-                                                        modifier = Modifier.size(18.dp),
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                if (idx < subjects.lastIndex) {
-                                    HorizontalDivider(
-                                        modifier = Modifier.padding(horizontal = 14.dp),
-                                        thickness = 0.75.dp,
-                                        color = SlotOneColors.Hairline,
-                                    )
-                                }
-                            }
-                        }
-                    }
+            if (showCoursesSection) {
+                item(key = "courses_section") {
+                    CoursesOpenList(
+                        subjects = subjects,
+                        friends = friends,
+                        confirmDeleteId = confirmDeleteId,
+                        onRequestDelete = { confirmDeleteId = it },
+                        onCancelDelete = { confirmDeleteId = null },
+                        onConfirmDelete = { id ->
+                            onDeleteSubject(id)
+                            confirmDeleteId = null
+                        },
+                        onEditSubject = onEditSubject,
+                        onAddCourse = { onOpenAddSubject(null) },
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                    )
                 }
             }
         }
@@ -491,7 +546,362 @@ fun TimetableScreen(
 }
 
 @Composable
-private fun FriendsHubSection(
+private fun InlineActionLink(
+    icon: ImageVector,
+    label: String,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    val c = SlotOneColors
+    Row(
+        modifier = Modifier
+            .heightIn(min = 32.dp)
+            .semantics(mergeDescendants = true) { this.contentDescription = contentDescription }
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = c.InkSecondary,
+            modifier = Modifier.size(14.dp),
+        )
+        Text(
+            text = label,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = c.InkSecondary,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun EmptyWeekSection(
+    onAddCourse: () -> Unit,
+    onExploreSlot1: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = SlotOneColors
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        HorizontalDivider(thickness = 1.dp, color = c.HairlineStrong)
+
+        Column(
+            modifier = Modifier.padding(vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = "SLOT SYSTEM 1 · WINTER 2026–27",
+                fontSize = 10.5.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 0.8.sp,
+                color = c.InkSubtle,
+            )
+            Text(
+                text = "No courses scheduled",
+                fontSize = 20.sp,
+                lineHeight = 26.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.4).sp,
+                color = c.InkPrimary,
+            )
+            Text(
+                text = "Assign your NITC slots once. Holidays, exams, and timetable swaps update automatically.",
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                color = c.InkMuted,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .bounceClick(haptic = true, onClick = onAddCourse),
+                    shape = ActionButtonShape,
+                    color = c.Action,
+                    shadowElevation = 0.dp,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = null,
+                            tint = c.OnAction,
+                            modifier = Modifier.size(17.dp),
+                        )
+                        Text(
+                            text = "Add course",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = c.OnAction,
+                        )
+                    }
+                }
+
+                Text(
+                    text = "Browse Slot 1",
+                    modifier = Modifier
+                        .clickable(role = Role.Button, onClick = onExploreSlot1)
+                        .padding(vertical = 10.dp),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = c.Accent,
+                )
+            }
+        }
+
+        HorizontalDivider(thickness = 0.75.dp, color = c.Hairline)
+    }
+}
+
+@Composable
+private fun CoursesOpenList(
+    subjects: List<Subject>,
+    friends: List<FriendProfile>,
+    confirmDeleteId: String?,
+    onRequestDelete: (String) -> Unit,
+    onCancelDelete: () -> Unit,
+    onConfirmDelete: (String) -> Unit,
+    onEditSubject: (Subject) -> Unit,
+    onAddCourse: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = SlotOneColors
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "Courses",
+                    modifier = Modifier.semantics { heading() },
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.3).sp,
+                    color = c.InkPrimary,
+                )
+                if (subjects.isNotEmpty()) {
+                    Text(
+                        text = "${subjects.size}",
+                        fontSize = 13.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Medium,
+                        color = c.InkMuted,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .heightIn(min = 36.dp)
+                    .clickable(role = Role.Button, onClick = onAddCourse)
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = null,
+                    tint = c.Accent,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = "Add course",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = c.Accent,
+                )
+            }
+        }
+
+        HorizontalDivider(thickness = 1.dp, color = c.HairlineStrong)
+
+        if (subjects.isEmpty()) {
+            Text(
+                text = "Tap any slot cell above to assign a course, or add one directly.",
+                modifier = Modifier.padding(vertical = 16.dp),
+                fontSize = 13.5.sp,
+                lineHeight = 19.sp,
+                color = c.InkMuted,
+            )
+            HorizontalDivider(thickness = 0.75.dp, color = c.Hairline)
+        } else {
+            subjects.forEachIndexed { idx, sub ->
+                val isConfirming = confirmDeleteId == sub.id
+                val pal = sub.color.palette()
+
+                if (isConfirming) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(c.DangerSoft)
+                            .padding(horizontal = 10.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Remove ${sub.name}?",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = c.Danger,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 12.dp),
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Cancel",
+                                modifier = Modifier
+                                    .clickable(role = Role.Button, onClick = onCancelDelete)
+                                    .padding(vertical = 4.dp),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = c.InkSecondary,
+                            )
+                            Text(
+                                text = "Delete",
+                                modifier = Modifier
+                                    .clickable(role = Role.Button) { onConfirmDelete(sub.id) }
+                                    .padding(vertical = 4.dp),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = c.Danger,
+                            )
+                        }
+                    }
+                } else {
+                    val sharedFriends = remember(sub.slots, friends) {
+                        sub.slots.flatMap { sl -> TimetableEngine.friendsSharingSlot(sl, friends) }
+                            .distinctBy { it.id }
+                    }
+                    val secondaryMeta = remember(sub.instructor, sharedFriends) {
+                        val sharedTag = if (sharedFriends.isNotEmpty()) {
+                            val names = sharedFriends.take(2).joinToString(", ") { it.name.substringBefore(" ") }
+                            "With $names" + if (sharedFriends.size > 2) " +${sharedFriends.size - 2}" else ""
+                        } else {
+                            null
+                        }
+                        listOfNotNull(
+                            sub.instructor.takeIf { it.isNotBlank() },
+                            sharedTag,
+                        ).joinToString(" · ")
+                    }
+                    val slotLine = remember(sub.slots) { sub.slots.joinToString(" · ") }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onEditSubject(sub) }
+                            .padding(vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(3.dp)
+                                .height(34.dp)
+                                .clip(RoundedCornerShape(1.5.dp))
+                                .background(pal.accent),
+                        )
+
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Text(
+                                text = sub.name,
+                                fontSize = 15.5.sp,
+                                lineHeight = 20.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = (-0.2).sp,
+                                color = c.InkPrimary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = slotLine,
+                                    fontSize = 12.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = c.InkSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                Text(
+                                    text = "· ${sub.targetAttendance}%",
+                                    fontSize = 11.5.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Medium,
+                                    color = c.InkSubtle,
+                                    style = TextStyle(fontFeatureSettings = "tnum"),
+                                    maxLines = 1,
+                                )
+                            }
+                            if (secondaryMeta.isNotBlank()) {
+                                Text(
+                                    text = secondaryMeta,
+                                    fontSize = 12.sp,
+                                    color = c.InkMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+
+                        IconButton(
+                            onClick = { onRequestDelete(sub.id) },
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.DeleteOutline,
+                                contentDescription = "Remove ${sub.name}",
+                                tint = c.InkSubtle,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+
+                if (idx < subjects.lastIndex) {
+                    HorizontalDivider(thickness = 0.75.dp, color = c.Hairline)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FriendsSection(
     friends: List<FriendProfile>,
     mySubjects: List<Subject>,
     myOverrides: List<ScheduleOverride>,
@@ -506,6 +916,8 @@ private fun FriendsHubSection(
     onOpenGroupFree: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val c = SlotOneColors
+
     val myTodayBusy = remember(mySubjects, myOverrides, calendarOverrides, respectAcademicCalendar, todayIso) {
         val mySessions = TimetableEngine.resolveSessionsForDate(
             dateStr = todayIso,
@@ -562,8 +974,47 @@ private fun FriendsHubSection(
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            BasicText(
+                text = "Friends",
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.headlineMedium.copy(color = c.InkPrimary),
+                autoSize = TextAutoSize.StepBased(20.sp, 30.sp, 0.5.sp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            if (friends.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = if (freeNowCount > 0) "$freeNowCount of ${friends.size} free now" else "All ${friends.size} in class",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (freeNowCount > 0) c.Safe else c.InkMuted,
+                        maxLines = 1,
+                    )
+                    if (friends.size >= 2) {
+                        Text(
+                            text = "Group free",
+                            modifier = Modifier
+                                .clickable(role = Role.Button, onClick = onOpenGroupFree)
+                                .padding(vertical = 4.dp),
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = c.Accent,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -571,239 +1022,166 @@ private fun FriendsHubSection(
             Surface(
                 modifier = Modifier
                     .weight(1f)
+                    .heightIn(min = 44.dp)
                     .bounceClick(haptic = true, onClick = onScanQr),
-                shape = RoundedCornerShape(18.dp),
-                color = SlotOneColors.AccentButton,
-                tonalElevation = 0.dp,
+                shape = ActionButtonShape,
+                color = c.Action,
+                shadowElevation = 0.dp,
             ) {
                 Row(
-                    modifier = Modifier.padding(vertical = 14.dp, horizontal = 14.dp),
+                    modifier = Modifier.padding(vertical = 11.dp, horizontal = 12.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Rounded.QrCodeScanner, null, tint = SlotOneColors.OnAccent, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Scan QR", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.OnAccent)
+                    Icon(Icons.Rounded.QrCodeScanner, null, tint = c.OnAction, modifier = Modifier.size(17.dp))
+                    Spacer(modifier = Modifier.width(7.dp))
+                    Text("Scan QR", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = c.OnAction)
                 }
             }
 
             Surface(
                 modifier = Modifier
                     .weight(1f)
+                    .heightIn(min = 44.dp)
                     .bounceClick(haptic = true, onClick = onShowMyQr),
-                shape = RoundedCornerShape(18.dp),
-                color = SlotOneColors.SurfaceElevated,
-                tonalElevation = 0.dp,
-                border = BorderStroke(0.85.dp, SlotOneColors.HairlineStrong),
+                shape = ActionButtonShape,
+                color = c.Surface,
+                border = BorderStroke(1.dp, c.HairlineStrong),
+                shadowElevation = 0.dp,
             ) {
                 Row(
-                    modifier = Modifier.padding(vertical = 14.dp, horizontal = 14.dp),
+                    modifier = Modifier.padding(vertical = 11.dp, horizontal = 12.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Rounded.QrCode2, null, tint = SlotOneColors.InkPrimary, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("My QR code", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = SlotOneColors.InkPrimary)
+                    Icon(Icons.Rounded.QrCode2, null, tint = c.InkPrimary, modifier = Modifier.size(17.dp))
+                    Spacer(modifier = Modifier.width(7.dp))
+                    Text("My QR", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = c.InkPrimary)
                 }
             }
         }
 
         if (friends.isEmpty()) {
-            EmptyStatePlate(
-                icon = Icons.Rounded.QrCodeScanner,
-                title = "Share your schedule",
-                subtitle = "Scan a friend’s QR code to see when you’re both free.",
-                illustration = { SharingArtwork() },
-            )
-        } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 2.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Friends · ${friends.size}",
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp,
-                    color = SlotOneColors.InkMuted,
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                HorizontalDivider(thickness = 1.dp, color = c.HairlineStrong)
+                Column(
+                    modifier = Modifier.padding(vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    if (friends.size >= 2) {
-                        Row(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(SlotOneColors.AccentSoft)
-                                .border(0.75.dp, SlotOneColors.AccentBorder, CircleShape)
-                                .bounceClick(haptic = true, onClick = onOpenGroupFree)
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(Icons.Rounded.Groups, null, tint = SlotOneColors.Accent, modifier = Modifier.size(13.dp))
-                            Text(
-                                text = "Group free",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = SlotOneColors.Accent,
-                            )
-                        }
-                    }
-                    Row(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(if (freeNowCount > 0) SlotOneColors.SafeSoft else SlotOneColors.AccentSoft)
-                            .border(
-                                width = 0.75.dp,
-                                color = if (freeNowCount > 0) SlotOneColors.SafeBorder else SlotOneColors.AccentBorder,
-                                shape = CircleShape,
-                            )
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        LivePulseDot(
-                            color = if (freeNowCount > 0) SlotOneColors.Safe else SlotOneColors.Accent,
-                            size = 5.5.dp,
-                        )
-                        Text(
-                            text = if (freeNowCount > 0) "$freeNowCount free right now" else "All in class",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (freeNowCount > 0) SlotOneColors.Safe else SlotOneColors.Accent,
-                        )
-                    }
+                    Text(
+                        text = "Compare schedules",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.3).sp,
+                        color = c.InkPrimary,
+                    )
+                    Text(
+                        text = "Scan a friend’s QR code to check who’s in class and find shared free hours.",
+                        fontSize = 13.5.sp,
+                        lineHeight = 19.5.sp,
+                        color = c.InkMuted,
+                    )
                 }
+                HorizontalDivider(thickness = 0.75.dp, color = c.Hairline)
             }
+        } else {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                HorizontalDivider(thickness = 1.dp, color = c.HairlineStrong)
 
-            SurfaceCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
                 friendItems.forEachIndexed { idx, (friend, status, sharedFree) ->
-                    val statusTint = if (status.isInClass) SlotOneColors.Accent else SlotOneColors.Safe
-                    val statusBg = if (status.isInClass) SlotOneColors.AccentSoft else SlotOneColors.SafeSoft
-                    val statusBorder = if (status.isInClass) SlotOneColors.AccentBorder else SlotOneColors.SafeBorder
+                    val statusTint = if (status.isInClass) c.Accent else c.Safe
+                    val sharedTimes = remember(sharedFree) {
+                        val shown = sharedFree.take(4).joinToString(" · ") { it.startTime }
+                        if (sharedFree.size > 4) "$shown +${sharedFree.size - 4}" else shown
+                    }
 
-                    Column(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onSelectFriend(friend) }
-                            .padding(horizontal = 14.dp, vertical = 13.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                            .padding(vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            val avatar = remember(friend.id) {
-                                val colors = NitcSlots.COLOR_OPTIONS
-                                colors[Math.floorMod(friend.id.hashCode(), colors.size)]
-                            }.palette()
-                            Box(Modifier.size(44.dp)) {
-                                Box(Modifier.fillMaxSize().background(avatar.fill, CircleShape),
-                                    contentAlignment = Alignment.Center) {
-                                    val initials = remember(friend.name) {
-                                        val words = friend.name.trim().split(" ").filter { it.isNotBlank() }
-                                        if (words.size > 1) "${words.first().first()}${words.last().first()}".uppercase()
-                                        else friend.name.take(2).uppercase()
-                                    }
-                                    Text(initials, color = avatar.onFill, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                }
-                                Box(Modifier.align(Alignment.BottomEnd).size(13.dp)
-                                    .background(statusTint, CircleShape).border(2.dp, SlotOneColors.Surface, CircleShape))
-                            }
+                        Box(
+                            modifier = Modifier
+                                .width(3.dp)
+                                .height(36.dp)
+                                .clip(RoundedCornerShape(1.5.dp))
+                                .background(statusTint),
+                        )
 
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Text(
                                     text = friend.name,
-                                    fontSize = 14.5.sp,
+                                    fontSize = 15.5.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = SlotOneColors.InkPrimary,
+                                    color = c.InkPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 8.dp),
                                 )
                                 Text(
-                                    text = "${friendLink(friend).label} · ${status.detail}",
-                                    fontSize = 11.5.sp,
-                                    color = SlotOneColors.InkMuted,
+                                    text = status.label,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = statusTint,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
 
-                            StatusPill(
-                                text = status.label,
-                                bg = statusBg,
-                                fg = statusTint,
-                                border = statusBorder,
+                            Text(
+                                text = "${status.detail} · ${friendLink(friend).label}",
+                                fontSize = 12.5.sp,
+                                color = c.InkMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
 
-                            Icon(
-                                imageVector = Icons.Rounded.ChevronRight,
-                                contentDescription = "View timetable",
-                                tint = SlotOneColors.InkSubtle,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-
-                        // Compact Shared-Free Availability Rail (when mutual free slots remain today)
-                        if (sharedFree.isNotEmpty()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 56.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            ) {
-                                Text(
-                                    text = "Free together:",
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = SlotOneColors.InkMuted,
-                                )
-                                sharedFree.take(3).forEach { p ->
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(SlotOneColors.SafeSoft)
-                                            .border(0.6.dp, SlotOneColors.SafeBorder, RoundedCornerShape(6.dp))
-                                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                                    ) {
-                                        Text(
-                                            text = p.startTime,
-                                            fontSize = 10.sp,
-                                            fontFamily = FontFamily.Monospace,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = SlotOneColors.Safe,
-                                        )
-                                    }
-                                }
-                                if (sharedFree.size > 3) {
+                            if (sharedTimes.isNotEmpty()) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
                                     Text(
-                                        text = "+${sharedFree.size - 3}",
-                                        fontSize = 10.sp,
+                                        text = "Free together",
+                                        fontSize = 11.5.sp,
+                                        color = c.InkSubtle,
+                                    )
+                                    Text(
+                                        text = sharedTimes,
+                                        fontSize = 11.5.sp,
                                         fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = SlotOneColors.InkMuted,
+                                        fontWeight = FontWeight.Medium,
+                                        color = c.Safe,
+                                        style = TextStyle(fontFeatureSettings = "tnum"),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
                         }
+
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronRight,
+                            contentDescription = "View timetable",
+                            tint = c.InkSubtle,
+                            modifier = Modifier.size(18.dp),
+                        )
                     }
 
                     if (idx < friendItems.lastIndex) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 14.dp),
-                            thickness = 0.75.dp,
-                            color = SlotOneColors.Hairline,
-                        )
+                        HorizontalDivider(thickness = 0.75.dp, color = c.Hairline)
                     }
                 }
             }

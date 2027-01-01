@@ -2,15 +2,9 @@
 
 package com.nitc.slotone.ui.screens
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,11 +15,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,31 +31,31 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Surface
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -76,9 +74,11 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle as ComposeTextStyle
@@ -90,6 +90,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nitc.slotone.MainActivity
 import com.nitc.slotone.data.NitcAcademicCalendar
 import com.nitc.slotone.data.NitcSlots
 import com.nitc.slotone.engine.TaskTimes
@@ -105,17 +106,15 @@ import com.nitc.slotone.model.ExamKind
 import com.nitc.slotone.model.ExamScheduleEntry
 import com.nitc.slotone.model.ExamSessionSlot
 import com.nitc.slotone.model.ResolvedClassSession
+import com.nitc.slotone.model.ResolvedExamItem
 import com.nitc.slotone.model.ScheduleOverride
 import com.nitc.slotone.model.SessionState
 import com.nitc.slotone.model.StudentTask
 import com.nitc.slotone.model.Subject
 import com.nitc.slotone.model.TaskCategory
 import com.nitc.slotone.model.TaskPriority
-import com.nitc.slotone.ui.components.EmptyStatePlate
 import com.nitc.slotone.ui.components.SectionTabs
 import com.nitc.slotone.ui.components.SlotOneMotion
-import com.nitc.slotone.ui.components.StatusPill
-import com.nitc.slotone.ui.components.SurfaceCard
 import com.nitc.slotone.ui.components.TactileCheckbox
 import com.nitc.slotone.ui.components.bounceClick
 import com.nitc.slotone.ui.components.currentMinute
@@ -123,6 +122,7 @@ import com.nitc.slotone.ui.sheets.ExamScheduleSheet
 import com.nitc.slotone.ui.sheets.TaskEditorSheet
 import com.nitc.slotone.ui.sheets.formatDueTimeDisplay
 import com.nitc.slotone.ui.sheets.formatTaskDueMeta
+import com.nitc.slotone.ui.theme.DmSans
 import com.nitc.slotone.ui.theme.SlotOneColors
 import com.nitc.slotone.ui.theme.palette
 import com.nitc.slotone.ui.theme.tone
@@ -149,6 +149,9 @@ private data class MilestoneStatus(
     val isActiveNow: Boolean,
     val isSwap: Boolean,
 )
+
+private val WEEKDAY_HEADERS = listOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
+private val PAGE_MARGIN = 20.dp
 
 @Composable
 fun CalendarScreen(
@@ -227,22 +230,15 @@ fun CalendarScreen(
         }
     }
 
-    var plannerModeIndex by remember { mutableIntStateOf(0) } // 0 = Day, 1 = Tasks, 2 = Milestones
+    var plannerModeIndex by remember { mutableIntStateOf(0) } // 0 = Calendar, 1 = Tasks, 2 = Key dates
     var quickTitle by remember { mutableStateOf("") }
     var bindQuickAddToDate by remember { mutableStateOf(true) }
     var taskFilter by remember { mutableStateOf(PlannerTaskFilter.ALL) }
     var completedExpanded by remember { mutableStateOf(false) }
     var showAllMilestones by remember { mutableStateOf(false) }
     var examSheetOpen by remember { mutableStateOf(false) }
+    var showMonths by remember { mutableStateOf(false) }
 
-    val resolvedExams = remember(examSchedule, subjects) {
-        TimetableEngine.resolveExamsForSubjects(examSchedule, subjects)
-    }
-    val selectedDateExams = remember(resolvedExams, selectedDateIso) {
-        resolvedExams.filter { it.entry.date == selectedDateIso }
-    }
-
-    // Task Editor Sheet state
     var editorOpen by remember { mutableStateOf(false) }
     var editingTask by remember { mutableStateOf<StudentTask?>(null) }
     var editorDefaultDueDate by remember { mutableStateOf<String?>(null) }
@@ -260,7 +256,13 @@ fun CalendarScreen(
         taskBuckets.upcoming.size +
         taskBuckets.anytime.size
 
-    // Instructional progress out of 65 days (advances only on instructional days)
+    val resolvedExams = remember(examSchedule, subjects) {
+        TimetableEngine.resolveExamsForSubjects(examSchedule, subjects)
+    }
+    val selectedDateExams = remember(resolvedExams, selectedDateIso) {
+        resolvedExams.filter { it.entry.date == selectedDateIso }
+    }
+
     val semesterCurrentDay = remember(todayIso) {
         NitcAcademicCalendar.INSTRUCTIONAL_DAY_NUMBERS[todayIso]
             ?: NitcAcademicCalendar.INSTRUCTIONAL_DAY_NUMBERS.entries
@@ -268,7 +270,6 @@ fun CalendarScreen(
                 .coerceIn(0, NitcAcademicCalendar.TOTAL_INSTRUCTIONAL_DAYS)
     }
 
-    // Precompute milestone statuses & countdowns once per day
     val milestoneStatuses = remember(todayDate) {
         NitcAcademicCalendar.OFFICIAL_MILESTONES.map { m ->
             val start = LocalDate.parse(m.startDate)
@@ -292,8 +293,6 @@ fun CalendarScreen(
             )
         }
     }
-
-    var showMonths by remember { mutableStateOf(false) }
 
     val selectedDayInfo = remember(selectedDateIso, calendarOverrides, respectAcademicCalendar) {
         NitcAcademicCalendar.resolveDay(selectedDateIso, calendarOverrides, respectAcademicCalendar)
@@ -322,14 +321,14 @@ fun CalendarScreen(
         tasksByDate[selectedDateIso].orEmpty()
     }
 
-    val selectDateAndNavigate: (String, Boolean) -> Unit = { targetIso, switchToDay ->
+    val selectDateAndNavigate: (String, Boolean) -> Unit = { targetIso, switchToCalendar ->
         selectedDateIso = targetIso
         NitcAcademicCalendar.monthIndexForDate(targetIso)?.let { targetPage ->
             if (targetPage != monthPagerState.currentPage) {
                 scope.launch { monthPagerState.animateScrollToPage(targetPage) }
             }
         }
-        if (switchToDay) {
+        if (switchToCalendar) {
             plannerModeIndex = 0
         }
     }
@@ -342,20 +341,20 @@ fun CalendarScreen(
         editorOpen = true
     }
 
-    LaunchedEffect(plannerAction) {
-        if (plannerAction != null) {
-            plannerModeIndex = if (plannerAction == com.nitc.slotone.MainActivity.OPEN_CALENDAR) 0 else 1
-            if (plannerAction == com.nitc.slotone.MainActivity.ADD_TASK) openTaskEditorNew(todayIso, "", false)
-            onPlannerActionHandled()
-        }
-    }
-
     val openTaskEditorExisting: (StudentTask) -> Unit = { task ->
         editingTask = task
         editorDefaultDueDate = task.dueDate
         editorInitialTitle = ""
         editorOpenedFromQuickAdd = false
         editorOpen = true
+    }
+
+    LaunchedEffect(plannerAction) {
+        if (plannerAction != null) {
+            plannerModeIndex = if (plannerAction == MainActivity.OPEN_CALENDAR) 0 else 1
+            if (plannerAction == MainActivity.ADD_TASK) openTaskEditorNew(todayIso, "", false)
+            onPlannerActionHandled()
+        }
     }
 
     val quickBoundDate = if (bindQuickAddToDate) selectedDateIso else null
@@ -372,517 +371,152 @@ fun CalendarScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 8.dp, bottom = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(9.dp),
+        contentPadding = PaddingValues(top = 6.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item(key = "planner_switcher") {
+        item(key = "planner_tabs") {
             SectionTabs(
-                listOf("Calendar", if (openCount > 0) "Tasks ($openCount)" else "Tasks", "Key dates"),
-                plannerModeIndex, { plannerModeIndex = it }, Modifier.padding(horizontal = 18.dp),
+                items = listOf(
+                    "Calendar",
+                    if (openCount > 0) "Tasks ($openCount)" else "Tasks",
+                    "Key dates",
+                ),
+                selectedIndex = plannerModeIndex,
+                onSelect = { plannerModeIndex = it },
+                modifier = Modifier.padding(horizontal = PAGE_MARGIN),
             )
-        }
-        if (plannerModeIndex == 0) {
-            item(key = "month") {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) {
-                        Row(Modifier.clickable { showMonths = true }.padding(vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            val month = currentMonth.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
-                            Text("$month ${currentMonth.year}", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                            Icon(Icons.Rounded.KeyboardArrowDown, "Select month", Modifier.size(21.dp))
-                        }
-                        DropdownMenu(expanded = showMonths, onDismissRequest = { showMonths = false }) {
-                            NitcAcademicCalendar.CALENDAR_MONTHS.forEachIndexed { index, ym ->
-                                DropdownMenuItem(
-                                    text = { Text("${ym.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)} ${ym.year}") },
-                                    onClick = {
-                                        showMonths = false
-                                        scope.launch { monthPagerState.scrollToPage(index) }
-                                    },
-                                )
-                            }
-                        }
-                    }
-                    TextButton(onClick = { examSheetOpen = true }) {
-                        Text(if (examSchedule.isEmpty()) "Exams" else "Exams (${examSchedule.size})")
-                    }
-                    if (awayFromToday && NitcAcademicCalendar.monthIndexForDate(todayIso) != null) {
-                        TextButton(onClick = { selectDateAndNavigate(todayIso, false) }) { Text("Today") }
-                    } else {
-                        TextButton(onClick = { openTaskEditorNew(selectedDateIso, "", false) }) {
-                            Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
-                            Text("Task")
-                        }
-                    }
-                }
-            }
-            // Keep the month height fixed when paging.
-            item(key = "cal_grid_pager") {
-                HorizontalPager(
-                    state = monthPagerState,
-                    contentPadding = PaddingValues(horizontal = 18.dp),
-                    pageSpacing = 18.dp,
-                    beyondViewportPageCount = 0,
-                    modifier = Modifier.fillMaxWidth(),
-                ) { page ->
-                    val ym = NitcAcademicCalendar.CALENDAR_MONTHS[page]
-                    val cells = remember(
-                        ym,
-                        tasks,
-                        subjects,
-                        overrides,
-                        calendarOverrides,
-                        respectAcademicCalendar,
-                        todayDate,
-                    ) {
-                        TimetableEngine.buildMonthGridCells(
-                            yearMonth = ym,
-                            tasks = tasks,
-                            subjects = subjects,
-                            overrides = overrides,
-                            calendarOverrides = calendarOverrides,
-                            respectAcademicCalendar = respectAcademicCalendar,
-                            today = todayDate,
-                        )
-                    }
-
-                    SurfaceCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
-                        borderColor = Color.Transparent,
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(5.dp),
-                        ) {
-                            // Weekday Header Row
-                            Row(modifier = Modifier.fillMaxWidth()) {
-                                listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEachIndexed { idx, label ->
-                                    Text(
-                                        text = label,
-                                        modifier = Modifier.weight(1f),
-                                        textAlign = TextAlign.Center,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = if (idx >= 5) {
-                                            SlotOneColors.InkSubtle
-                                        } else {
-                                            SlotOneColors.InkMuted
-                                        },
-                                    )
-                                }
-                            }
-
-                            // Fixed 6 rows x 7 columns = 42 cells + connected multi-day bands on shared Canvas
-                            val examBg = SlotOneColors.ExamSoft
-                            val examBorder = SlotOneColors.ExamBorder
-                            val festBg = SlotOneColors.FestSoft
-                            val festBorder = SlotOneColors.FestBorder
-
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                for (row in 0 until 6) {
-                                    Box(modifier = Modifier.fillMaxWidth()) {
-                                        // Shared Canvas drawing connected range bands for Mid-Sem, End-Sem, Ragam '27
-                                        Canvas(modifier = Modifier.matchParentSize()) {
-                                            val gapPx = 4.dp.toPx()
-                                            val cellW = (size.width - gapPx * 6f) / 7f
-                                            val radius = 12.dp.toPx()
-                                            val strokePx = 0.85.dp.toPx()
-                                            val insetY = 1.dp.toPx()
-                                            val bandH = size.height - insetY * 2f
-
-                                            var col = 0
-                                            while (col < 7) {
-                                                val cell = cells[row * 7 + col]
-                                                val rangeKind = cell.connectedRangeKind()
-                                                if (rangeKind != null && cell.inCurrentMonth) {
-                                                    var endCol = col
-                                                    while (endCol + 1 < 7) {
-                                                        val next = cells[row * 7 + endCol + 1]
-                                                        if (next.inCurrentMonth && next.connectedRangeKind() == rangeKind) {
-                                                            endCol++
-                                                        } else {
-                                                            break
-                                                        }
-                                                    }
-                                                    val left = col * (cellW + gapPx)
-                                                    val right = endCol * (cellW + gapPx) + cellW
-                                                    val fillColor = if (rangeKind == AcademicDayKind.FEST) festBg else examBg
-                                                    val strokeColor = if (rangeKind == AcademicDayKind.FEST) festBorder else examBorder
-
-                                                    val roundLeft = col == 0 ||
-                                                        cells[row * 7 + col - 1].connectedRangeKind() != rangeKind
-                                                    val roundRight = endCol == 6 ||
-                                                        cells[row * 7 + endCol + 1].connectedRangeKind() != rangeKind
-
-                                                    val path = Path().apply {
-                                                        addRoundRect(
-                                                            RoundRect(
-                                                                rect = Rect(left, insetY, right, insetY + bandH),
-                                                                topLeft = CornerRadius(if (roundLeft) radius else 4.dp.toPx()),
-                                                                bottomLeft = CornerRadius(if (roundLeft) radius else 4.dp.toPx()),
-                                                                topRight = CornerRadius(if (roundRight) radius else 4.dp.toPx()),
-                                                                bottomRight = CornerRadius(if (roundRight) radius else 4.dp.toPx()),
-                                                            ),
-                                                        )
-                                                    }
-                                                    drawPath(path = path, color = fillColor)
-                                                    drawPath(
-                                                        path = path,
-                                                        color = strokeColor,
-                                                        style = Stroke(width = strokePx),
-                                                    )
-                                                    col = endCol + 1
-                                                } else {
-                                                    col++
-                                                }
-                                            }
-                                        }
-
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                        ) {
-                                            for (col in 0 until 7) {
-                                                val cell = cells[row * 7 + col]
-                                                CalendarMonthCell(
-                                                    cell = cell,
-                                                    isSelected = cell.dateIso == selectedDateIso,
-                                                    isToday = cell.dateIso == todayIso,
-                                                    isInConnectedBand = cell.inCurrentMonth && cell.connectedRangeKind() != null,
-                                                    onClick = {
-                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                        selectDateAndNavigate(cell.dateIso, false)
-                                                    },
-                                                    modifier = Modifier
-                                                        .weight(1f)
-                                                        .height(42.dp),
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            // Unambiguous 5-item visual legend (distinct symbols for Swap vs Task vs Exam)
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceEvenly,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                LegendDotItem("Holiday", SlotOneColors.Danger)
-                                LegendPillItem("Exam", SlotOneColors.Exam)
-                                LegendDotItem("Ragam", SlotOneColors.Fest)
-                                LegendSwapItem("Swap", SlotOneColors.Accent)
-                                LegendDiamondItem("Task", SlotOneColors.Accent)
-                            }
-                        }
-                    }
-                }
-            }
-
         }
 
         when (plannerModeIndex) {
             0 -> {
-                item(key = "day_academic_card") {
-                    AnimatedContent(
-                        targetState = selectedDayInfo,
-                        transitionSpec = {
-                            (fadeIn(tween(SlotOneMotion.FastMs)) + slideInVertically(tween(SlotOneMotion.FastMs)) { it / 10 }) togetherWith
-                                fadeOut(tween(120))
+                item(key = "month_masthead") {
+                    MonthMasthead(
+                        currentMonth = currentMonth,
+                        monthIdx = monthIdx,
+                        showMonths = showMonths,
+                        onToggleMonths = { showMonths = it },
+                        onSelectMonth = { index ->
+                            showMonths = false
+                            scope.launch { monthPagerState.scrollToPage(index) }
                         },
-                        label = "selectedDayInfoAnim",
-                        modifier = Modifier.padding(horizontal = 18.dp),
-                    ) { info ->
-                        AcademicDayCard(
-                            info = info,
-                            activeClassCount = activeSelectedSessions.size,
-                            onJumpToDate = { onJumpToDate(info.date) },
-                            onEditDay = { onEditCalendarDay(info.date) },
+                        examCount = examSchedule.size,
+                        showTodayAction = awayFromToday && NitcAcademicCalendar.monthIndexForDate(todayIso) != null,
+                        onOpenExams = { examSheetOpen = true },
+                        onJumpToday = { selectDateAndNavigate(todayIso, false) },
+                        onAddTask = { openTaskEditorNew(selectedDateIso, "", false) },
+                        modifier = Modifier.padding(horizontal = PAGE_MARGIN),
+                    )
+                }
+
+                item(key = "month_grid_pager") {
+                    HorizontalPager(
+                        state = monthPagerState,
+                        contentPadding = PaddingValues(horizontal = PAGE_MARGIN),
+                        pageSpacing = 24.dp,
+                        beyondViewportPageCount = 0,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { page ->
+                        val ym = NitcAcademicCalendar.CALENDAR_MONTHS[page]
+                        val cells = remember(
+                            ym,
+                            tasks,
+                            subjects,
+                            overrides,
+                            calendarOverrides,
+                            respectAcademicCalendar,
+                            todayDate,
+                        ) {
+                            TimetableEngine.buildMonthGridCells(
+                                yearMonth = ym,
+                                tasks = tasks,
+                                subjects = subjects,
+                                overrides = overrides,
+                                calendarOverrides = calendarOverrides,
+                                respectAcademicCalendar = respectAcademicCalendar,
+                                today = todayDate,
+                            )
+                        }
+
+                        OpenMonthGrid(
+                            cells = cells,
+                            selectedDateIso = selectedDateIso,
+                            todayIso = todayIso,
+                            onSelectDate = { iso ->
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                selectDateAndNavigate(iso, false)
+                            },
                         )
                     }
                 }
 
-                if (activeSelectedSessions.isNotEmpty()) {
-                    item(key = "day_schedule_agenda") {
-                        SelectedDayScheduleCard(
-                            sessions = activeSelectedSessions,
-                            onSelectSession = onSelectSession,
-                            modifier = Modifier.padding(horizontal = 18.dp),
-                        )
-                    }
-                }
-
-                if (selectedDateExams.isNotEmpty()) {
-                    item(key = "day_exams_card") {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 18.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 2.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text("Scheduled exams", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                                TextButton(onClick = { examSheetOpen = true }) { Text("Edit slots") }
-                            }
-                            SurfaceCard(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(18.dp),
-                                backgroundColor = SlotOneColors.ExamSoft,
-                                borderColor = SlotOneColors.ExamBorder,
-                            ) {
-                                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    selectedDateExams.forEachIndexed { idx, ex ->
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        ) {
-                                            StatusPill(
-                                                text = ex.entry.slotCode,
-                                                bg = SlotOneColors.Surface,
-                                                fg = SlotOneColors.Exam,
-                                                border = SlotOneColors.ExamBorder,
-                                                mono = true,
-                                            )
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = ex.subject?.name ?: "Slot ${ex.entry.slotCode}",
-                                                    fontSize = 14.5.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = SlotOneColors.InkPrimary,
-                                                )
-                                                val details = listOfNotNull(
-                                                    ex.entry.kind.label,
-                                                    "${ex.entry.session.label} · ${ex.entry.session.timeRange}",
-                                                    ex.entry.venue.takeIf { it.isNotBlank() },
-                                                ).joinToString(" · ")
-                                                Text(details, fontSize = 12.sp, color = SlotOneColors.InkSecondary)
-                                            }
-                                        }
-                                        if (idx < selectedDateExams.lastIndex) {
-                                            HorizontalDivider(thickness = 0.6.dp, color = SlotOneColors.ExamBorder)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                item(key = "day_tasks_card") {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 18.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 2.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text("Deadlines", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            TextButton(onClick = { openTaskEditorNew(selectedDateIso, "", false) }) {
-                                Text("Add task")
-                            }
-                        }
-                        if (selectedDateTasks.isEmpty()) {
-                            Text("Nothing due", color = SlotOneColors.InkMuted, fontSize = 14.sp)
-                        } else {
-                            SurfaceCard(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(20.dp),
-                            ) {
-                                selectedDateTasks.forEachIndexed { idx, task ->
-                                    PlannerTaskRow(
-                                        task = task,
-                                        clock = clock,
-                                        todayDate = todayDate,
-                                        tomorrowIso = tomorrowIso,
-                                        subject = task.subjectId?.let { subjectById[it] },
-                                        showDateChip = false,
-                                        onToggle = { onToggleTask(task.id) },
-                                        onEdit = { openTaskEditorExisting(task) },
-                                        onReschedule = { nextDate -> onRescheduleTask(task.id, nextDate) },
-                                        onTapDate = null,
-                                    )
-                                    if (idx < selectedDateTasks.lastIndex) {
-                                        HorizontalDivider(
-                                            modifier = Modifier.padding(horizontal = 14.dp),
-                                            thickness = 0.6.dp,
-                                            color = SlotOneColors.Hairline,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
+                item(key = "selected_day_agenda") {
+                    SelectedDayAgenda(
+                        info = selectedDayInfo,
+                        isToday = selectedDateIso == todayIso,
+                        sessions = activeSelectedSessions,
+                        exams = selectedDateExams,
+                        tasks = selectedDateTasks,
+                        clock = clock,
+                        todayDate = todayDate,
+                        tomorrowIso = tomorrowIso,
+                        subjectById = subjectById,
+                        onEditDay = { onEditCalendarDay(selectedDayInfo.date) },
+                        onJumpToDate = { onJumpToDate(selectedDayInfo.date) },
+                        onSelectSession = onSelectSession,
+                        onOpenExams = { examSheetOpen = true },
+                        onAddDeadline = { openTaskEditorNew(selectedDateIso, "", false) },
+                        onToggleTask = onToggleTask,
+                        onEditTask = openTaskEditorExisting,
+                        onRescheduleTask = onRescheduleTask,
+                        modifier = Modifier.padding(horizontal = PAGE_MARGIN),
+                    )
                 }
             }
 
             1 -> {
-                if (tasks.isNotEmpty()) item(key = "task_progress") {
-                    TaskProgress(taskBuckets.completed.size, tasks.size, taskBuckets.overdue.size) {
-                        taskFilter = if (taskFilter == PlannerTaskFilter.DONE) PlannerTaskFilter.ALL else PlannerTaskFilter.DONE
+                if (tasks.isNotEmpty()) {
+                    item(key = "task_progress") {
+                        TaskProgress(
+                            done = taskBuckets.completed.size,
+                            total = tasks.size,
+                            showingDone = taskFilter == PlannerTaskFilter.DONE,
+                        ) {
+                            taskFilter = if (taskFilter == PlannerTaskFilter.DONE) {
+                                PlannerTaskFilter.ALL
+                            } else {
+                                PlannerTaskFilter.DONE
+                            }
+                        }
                     }
                 }
-                item(key = "tasks_quick_add_bar") {
-                    val boundChipLabel = when {
+
+                item(key = "tasks_quick_add") {
+                    val boundLabel = when {
                         !bindQuickAddToDate -> "Anytime"
                         selectedDateIso == todayIso -> "Today"
                         selectedDateIso == tomorrowIso -> "Tomorrow"
                         else -> TimetableEngine.formatShortDate(selectedDateIso)
                     }
-                    val placeholderText = "Add a task…"
-
-                    SurfaceCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 18.dp),
-                        shape = RoundedCornerShape(18.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 10.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Surface(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .bounceClick(haptic = true) {
-                                        bindQuickAddToDate = !bindQuickAddToDate
-                                    },
-                                shape = CircleShape,
-                                color = if (bindQuickAddToDate) SlotOneColors.AccentSoft else SlotOneColors.SurfaceMuted,
-                                border = BorderStroke(
-                                    0.75.dp,
-                                    if (bindQuickAddToDate) SlotOneColors.AccentBorder else SlotOneColors.Hairline,
-                                ),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = if (bindQuickAddToDate) {
-                                            Icons.Rounded.CalendarToday
-                                        } else {
-                                            Icons.Rounded.AllInclusive
-                                        },
-                                        contentDescription = "Toggle date binding",
-                                        tint = if (bindQuickAddToDate) SlotOneColors.Accent else SlotOneColors.InkSecondary,
-                                        modifier = Modifier.size(12.dp),
-                                    )
-                                    Text(
-                                        text = boundChipLabel,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (bindQuickAddToDate) SlotOneColors.Accent else SlotOneColors.InkSecondary,
-                                        maxLines = 1,
-                                    )
-                                }
-                            }
-
-                            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                                if (quickTitle.isEmpty()) {
-                                    Text(
-                                        text = placeholderText,
-                                        fontSize = 13.5.sp,
-                                        color = SlotOneColors.InkMuted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                BasicTextField(
-                                    value = quickTitle,
-                                    onValueChange = { quickTitle = it.take(120) },
-                                    singleLine = true,
-                                    textStyle = ComposeTextStyle(
-                                        fontSize = 13.5.sp,
-                                        color = SlotOneColors.InkPrimary,
-                                        fontWeight = FontWeight.Medium,
-                                    ),
-                                    cursorBrush = SolidColor(SlotOneColors.Accent),
-                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                                    keyboardActions = KeyboardActions(onDone = { submitQuickAdd() }),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 8.dp),
-                                )
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(SlotOneColors.SurfaceMuted)
-                                    .border(0.75.dp, SlotOneColors.Hairline, CircleShape)
-                                    .bounceClick(haptic = true) {
-                                        openTaskEditorNew(quickBoundDate, quickTitle.trim(), true)
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Tune,
-                                    contentDescription = "More task options",
-                                    tint = SlotOneColors.InkSecondary,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-
-                            val hasDraft = quickTitle.isNotBlank()
-                            val sendBg by animateColorAsState(
-                                targetValue = if (hasDraft) SlotOneColors.AccentButton else SlotOneColors.SurfaceMuted,
-                                label = "quickSendBg",
-                            )
-                            val sendFg by animateColorAsState(
-                                targetValue = if (hasDraft) SlotOneColors.OnAccent else SlotOneColors.InkMuted,
-                                label = "quickSendFg",
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(sendBg)
-                                    .bounceClick(enabled = hasDraft, haptic = true, onClick = submitQuickAdd),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.ArrowUpward,
-                                    contentDescription = "Add quick task",
-                                    tint = sendFg,
-                                    modifier = Modifier.size(17.dp),
-                                )
-                            }
-                        }
-                    }
+                    PaperQuickAddRow(
+                        title = quickTitle,
+                        boundLabel = boundLabel,
+                        isBoundToDate = bindQuickAddToDate,
+                        onTitleChange = { quickTitle = it.take(120) },
+                        onToggleDateBinding = { bindQuickAddToDate = !bindQuickAddToDate },
+                        onOpenOptions = { openTaskEditorNew(quickBoundDate, quickTitle.trim(), true) },
+                        onSubmit = submitQuickAdd,
+                        modifier = Modifier.padding(horizontal = PAGE_MARGIN),
+                    )
                 }
 
-                if (tasks.isNotEmpty() || taskFilter != PlannerTaskFilter.ALL) item(key = "tasks_filter_row") {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        PlannerTaskFilter.entries.forEach { filter ->
-                            val selected = taskFilter == filter
-                            Text(filter.label, Modifier.clip(CircleShape)
-                                .background(if (selected) SlotOneColors.TabFill else Color.Transparent)
-                                .semantics { this.selected = selected }
-                                .clickable { taskFilter = filter }.padding(horizontal = 10.dp, vertical = 9.dp),
-                                color = if (selected) SlotOneColors.TabInk else SlotOneColors.InkMuted,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, fontSize = 14.sp)
-                        }
+                if (tasks.isNotEmpty() || taskFilter != PlannerTaskFilter.ALL) {
+                    item(key = "tasks_filter_strip") {
+                        TaskFilterStrip(
+                            selected = taskFilter,
+                            overdueCount = taskBuckets.overdue.size,
+                            onSelect = { taskFilter = it },
+                            modifier = Modifier.padding(horizontal = PAGE_MARGIN),
+                        )
                     }
                 }
 
@@ -897,31 +531,34 @@ fun CalendarScreen(
                 val showDoneOnly = taskFilter == PlannerTaskFilter.DONE
 
                 if (showOverdue) {
-                    item(key = "tasks_sec_overdue") {
-                        PlannerTaskGroupCard(
+                    item(key = "tasks_overdue") {
+                        PaperTaskGroup(
                             title = "Overdue",
                             count = taskBuckets.overdue.size,
-                            titleColor = SlotOneColors.Danger,
+                            accentColor = SlotOneColors.Danger,
+                            ruleColor = SlotOneColors.DangerBorder,
                             tasks = taskBuckets.overdue,
                             clock = clock,
                             todayDate = todayDate,
                             tomorrowIso = tomorrowIso,
                             subjectById = subjectById,
+                            omitOverduePrefix = true,
                             onToggle = onToggleTask,
                             onEdit = openTaskEditorExisting,
                             onReschedule = onRescheduleTask,
                             onTapDate = { iso -> selectDateAndNavigate(iso, true) },
-                            modifier = Modifier.padding(horizontal = 18.dp),
+                            modifier = Modifier.padding(horizontal = PAGE_MARGIN),
                         )
                     }
                 }
 
                 if (showToday) {
-                    item(key = "tasks_sec_today") {
-                        PlannerTaskGroupCard(
+                    item(key = "tasks_today") {
+                        PaperTaskGroup(
                             title = "Today",
                             count = taskBuckets.today.size,
-                            titleColor = SlotOneColors.Accent,
+                            accentColor = SlotOneColors.Accent,
+                            ruleColor = SlotOneColors.AccentBorder,
                             tasks = taskBuckets.today,
                             clock = clock,
                             todayDate = todayDate,
@@ -931,17 +568,18 @@ fun CalendarScreen(
                             onEdit = openTaskEditorExisting,
                             onReschedule = onRescheduleTask,
                             onTapDate = { iso -> selectDateAndNavigate(iso, true) },
-                            modifier = Modifier.padding(horizontal = 18.dp),
+                            modifier = Modifier.padding(horizontal = PAGE_MARGIN),
                         )
                     }
                 }
 
                 if (showUpcoming) {
-                    item(key = "tasks_sec_upcoming") {
-                        PlannerTaskGroupCard(
+                    item(key = "tasks_upcoming") {
+                        PaperTaskGroup(
                             title = "Upcoming",
                             count = taskBuckets.upcoming.size,
-                            titleColor = SlotOneColors.InkPrimary,
+                            accentColor = SlotOneColors.InkSecondary,
+                            ruleColor = SlotOneColors.HairlineStrong,
                             tasks = taskBuckets.upcoming,
                             clock = clock,
                             todayDate = todayDate,
@@ -951,17 +589,18 @@ fun CalendarScreen(
                             onEdit = openTaskEditorExisting,
                             onReschedule = onRescheduleTask,
                             onTapDate = { iso -> selectDateAndNavigate(iso, true) },
-                            modifier = Modifier.padding(horizontal = 18.dp),
+                            modifier = Modifier.padding(horizontal = PAGE_MARGIN),
                         )
                     }
                 }
 
                 if (showAnytime) {
-                    item(key = "tasks_sec_anytime") {
-                        PlannerTaskGroupCard(
+                    item(key = "tasks_anytime") {
+                        PaperTaskGroup(
                             title = "Anytime",
                             count = taskBuckets.anytime.size,
-                            titleColor = SlotOneColors.InkPrimary,
+                            accentColor = SlotOneColors.InkSecondary,
+                            ruleColor = SlotOneColors.HairlineStrong,
                             tasks = taskBuckets.anytime,
                             clock = clock,
                             todayDate = todayDate,
@@ -971,7 +610,7 @@ fun CalendarScreen(
                             onEdit = openTaskEditorExisting,
                             onReschedule = onRescheduleTask,
                             onTapDate = { iso -> selectDateAndNavigate(iso, true) },
-                            modifier = Modifier.padding(horizontal = 18.dp),
+                            modifier = Modifier.padding(horizontal = PAGE_MARGIN),
                         )
                     }
                 }
@@ -986,337 +625,77 @@ fun CalendarScreen(
                 if (isFilterEmpty) {
                     item(key = "tasks_empty") {
                         val (emptyTitle, emptySub) = when (taskFilter) {
-                            PlannerTaskFilter.OVERDUE -> "No overdue tasks" to "Everything is on track."
-                            PlannerTaskFilter.UPCOMING -> "No upcoming deadlines" to "Tap a calendar date or add a task with a deadline."
-                            PlannerTaskFilter.ANYTIME -> "No anytime tasks" to "Toggle the date chip in the quick-add bar to add an undated task."
-                            PlannerTaskFilter.DONE -> "No completed tasks yet" to "Check off tasks as you finish them and they'll appear here."
-                            PlannerTaskFilter.ALL -> "No open tasks" to "Add an assignment or a deadline above."
+                            PlannerTaskFilter.OVERDUE -> "Nothing overdue" to "Every deadline is on track."
+                            PlannerTaskFilter.UPCOMING -> "No upcoming deadlines" to "Pick a date on the calendar or add a dated task above."
+                            PlannerTaskFilter.ANYTIME -> "No anytime tasks" to "Switch the quick-add date to Anytime for undated notes."
+                            PlannerTaskFilter.DONE -> "Nothing completed yet" to "Finished items collect here once checked off."
+                            PlannerTaskFilter.ALL -> "No open tasks" to "Jot down an assignment or deadline on the line above."
                         }
-                        EmptyStatePlate(
-                            icon = Icons.Rounded.TaskAlt,
+                        EditorialEmptyNote(
                             title = emptyTitle,
-                            artwork = if (SlotOneColors.dark) com.nitc.slotone.R.drawable.notebook_dark else com.nitc.slotone.R.drawable.notebook,
                             subtitle = emptySub,
-                            modifier = Modifier.padding(horizontal = 18.dp),
+                            modifier = Modifier.padding(horizontal = PAGE_MARGIN),
                         )
                     }
                 }
 
                 if (taskBuckets.completed.isNotEmpty() && (taskFilter == PlannerTaskFilter.ALL || showDoneOnly)) {
-                    item(key = "tasks_sec_completed") {
-                        val expanded = showDoneOnly || completedExpanded
-                        SurfaceCard(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 18.dp),
-                            shape = RoundedCornerShape(20.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { if (!showDoneOnly) completedExpanded = !completedExpanded }
-                                    .padding(horizontal = 16.dp, vertical = 13.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = "Completed (${taskBuckets.completed.size})",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = SlotOneColors.InkSecondary,
-                                )
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    Text(
-                                        text = "Clear",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = SlotOneColors.Danger,
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .bounceClick(haptic = true, onClick = onClearCompleted)
-                                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                                    )
-                                    if (!showDoneOnly) {
-                                        Icon(
-                                            imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                                            contentDescription = "Toggle completed",
-                                            tint = SlotOneColors.InkMuted,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                    }
-                                }
-                            }
-
-                            AnimatedVisibility(visible = expanded) {
-                                Column {
-                                    HorizontalDivider(thickness = 0.6.dp, color = SlotOneColors.Hairline)
-                                    taskBuckets.completed.forEachIndexed { idx, task ->
-                                        PlannerTaskRow(
-                                            task = task,
-                                            clock = clock,
-                                            todayDate = todayDate,
-                                            tomorrowIso = tomorrowIso,
-                                            subject = task.subjectId?.let { subjectById[it] },
-                                            showDateChip = !task.dueDate.isNullOrBlank(),
-                                            onToggle = { onToggleTask(task.id) },
-                                            onEdit = { openTaskEditorExisting(task) },
-                                            onReschedule = { nextDate -> onRescheduleTask(task.id, nextDate) },
-                                            onTapDate = task.dueDate?.let { iso ->
-                                                { selectDateAndNavigate(iso, true) }
-                                            },
-                                        )
-                                        if (idx < taskBuckets.completed.lastIndex) {
-                                            HorizontalDivider(
-                                                modifier = Modifier.padding(horizontal = 14.dp),
-                                                thickness = 0.5.dp,
-                                                color = SlotOneColors.Hairline,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                    item(key = "tasks_completed") {
+                        CompletedTasksSection(
+                            tasks = taskBuckets.completed,
+                            expanded = showDoneOnly || completedExpanded,
+                            collapsible = !showDoneOnly,
+                            clock = clock,
+                            todayDate = todayDate,
+                            tomorrowIso = tomorrowIso,
+                            subjectById = subjectById,
+                            onToggleExpand = { completedExpanded = !completedExpanded },
+                            onClearCompleted = onClearCompleted,
+                            onToggleTask = onToggleTask,
+                            onEditTask = openTaskEditorExisting,
+                            onRescheduleTask = onRescheduleTask,
+                            onTapDate = { iso -> selectDateAndNavigate(iso, true) },
+                            modifier = Modifier.padding(horizontal = PAGE_MARGIN),
+                        )
                     }
                 }
             }
 
             else -> {
-                item(key = "progress") { SemesterFlight(semesterCurrentDay) }
+                item(key = "semester_flight") {
+                    SemesterFlight(semesterCurrentDay)
+                }
 
                 val nextMilestone = milestoneStatuses.firstOrNull { !it.isPast }
                 if (nextMilestone != null) {
-                    item(key = "next_milestone_spotlight") {
-                        val m = nextMilestone.milestone
-                        val tone = m.category.tone(isSwap = nextMilestone.isSwap)
-                        val daysNum = ChronoUnit.DAYS.between(todayDate, LocalDate.parse(m.startDate)).toInt().coerceAtLeast(0)
-                        val countLabel = when {
-                            nextMilestone.isActiveNow -> "NOW"
-                            daysNum == 1 -> "DAY"
-                            else -> "DAYS"
-                        }
-                        val countNumber = if (nextMilestone.isActiveNow) "00" else daysNum.toString().padStart(2, '0')
-                        val dateRangeLabel = if (m.endDate != null) {
-                            "${TimetableEngine.formatShortDate(m.startDate)} – ${TimetableEngine.formatShortDate(m.endDate)}"
-                        } else {
-                            TimetableEngine.formatShortDate(m.startDate)
-                        }
-                        val c = SlotOneColors
-                        SurfaceCard(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 18.dp),
-                            shape = RoundedCornerShape(20.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .bounceClick(haptic = true) {
-                                        selectDateAndNavigate(m.startDate, true)
-                                    }
-                                    .padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            ) {
-                                // Mechanical Split-Flap Departure-Board Countdown Tile
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(width = 58.dp, height = 46.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(c.SurfaceElevated)
-                                            .border(1.dp, c.HairlineStrong, RoundedCornerShape(10.dp)),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(
-                                            text = countNumber,
-                                            fontSize = 24.sp,
-                                            fontFamily = FontFamily.Monospace,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = 1.sp,
-                                            color = tone.fg,
-                                        )
-                                        // Center split-flap hinge seam + side rivets
-                                        Canvas(Modifier.fillMaxSize()) {
-                                            val cy = size.height / 2f
-                                            drawLine(
-                                                color = c.Canvas.copy(alpha = 0.78f),
-                                                start = androidx.compose.ui.geometry.Offset(0f, cy),
-                                                end = androidx.compose.ui.geometry.Offset(size.width, cy),
-                                                strokeWidth = 1.6.dp.toPx(),
-                                            )
-                                            drawCircle(c.HairlineStrong, 2.dp.toPx(), androidx.compose.ui.geometry.Offset(4.dp.toPx(), cy))
-                                            drawCircle(c.HairlineStrong, 2.dp.toPx(), androidx.compose.ui.geometry.Offset(size.width - 4.dp.toPx(), cy))
-                                        }
-                                    }
-                                    Text(
-                                        text = countLabel,
-                                        fontSize = 9.5.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 1.1.sp,
-                                        color = c.InkMuted,
-                                    )
-                                }
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Text(
-                                        text = m.title,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = c.InkPrimary,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = listOfNotNull(dateRangeLabel, m.detail.takeIf { it.isNotBlank() }).joinToString(" · "),
-                                        fontSize = 12.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        color = c.InkMuted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                        }
+                    item(key = "key_dates_spotlight") {
+                        KeyDateSpotlight(
+                            status = nextMilestone,
+                            todayDate = todayDate,
+                            onInspect = { selectDateAndNavigate(nextMilestone.milestone.startDate, true) },
+                            modifier = Modifier.padding(horizontal = PAGE_MARGIN),
+                        )
                     }
                 }
 
-                // Full NITC Winter 2026-27 Timeline with Upcoming / Full Semester toggle
-                item(key = "key_dates_list") {
+                item(key = "key_dates_almanac") {
                     val displayedMilestones = remember(milestoneStatuses, showAllMilestones) {
                         if (showAllMilestones) {
                             milestoneStatuses
                         } else {
                             val upcoming = milestoneStatuses.filter { !it.isPast }
                             val lastPast = milestoneStatuses.lastOrNull { it.isPast }
-                            if (upcoming.isEmpty()) {
-                                milestoneStatuses
-                            } else {
-                                listOfNotNull(lastPast) + upcoming
-                            }
+                            if (upcoming.isEmpty()) milestoneStatuses else listOfNotNull(lastPast) + upcoming
                         }
                     }
-
-                    SurfaceCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 18.dp),
-                        shape = RoundedCornerShape(20.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 13.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column {
-                                Text(
-                                    text = "NITC Winter 2026–27",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = SlotOneColors.InkPrimary,
-                                )
-                                Text(
-                                    text = "Tap any milestone to inspect its date",
-                                    fontSize = 11.sp,
-                                    color = SlotOneColors.InkMuted,
-                                )
-                            }
-                            Surface(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .bounceClick(haptic = true) { showAllMilestones = !showAllMilestones },
-                                shape = CircleShape,
-                                color = SlotOneColors.SurfaceMuted,
-                                border = BorderStroke(0.75.dp, SlotOneColors.Hairline),
-                            ) {
-                                Text(
-                                    text = if (showAllMilestones) "Upcoming" else "All (${milestoneStatuses.size})",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = SlotOneColors.InkPrimary,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                )
-                            }
-                        }
-                        HorizontalDivider(thickness = 0.6.dp, color = SlotOneColors.Hairline)
-
-                        displayedMilestones.forEachIndexed { idx, status ->
-                            val milestone = status.milestone
-                            val tone = milestone.category.tone(isSwap = status.isSwap)
-                            val dateRangeLabel = if (milestone.endDate != null) {
-                                "${TimetableEngine.formatShortDate(milestone.startDate)} – ${TimetableEngine.formatShortDate(milestone.endDate)}"
-                            } else {
-                                TimetableEngine.formatShortDate(milestone.startDate)
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .bounceClick(haptic = true) {
-                                        selectDateAndNavigate(milestone.startDate, true)
-                                    }
-                                    .padding(horizontal = 16.dp, vertical = 11.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(11.dp),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .clip(CircleShape)
-                                        .background(if (status.isPast) SlotOneColors.InkSubtle else tone.dot),
-                                )
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                                ) {
-                                    Text(
-                                        text = milestone.title,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (status.isPast) SlotOneColors.InkMuted else SlotOneColors.InkPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    val sub = buildString {
-                                        append(dateRangeLabel)
-                                        if (milestone.detail.isNotBlank()) {
-                                            append(" · ${milestone.detail}")
-                                        }
-                                    }
-                                    Text(
-                                        text = sub,
-                                        fontSize = 11.sp,
-                                        color = SlotOneColors.InkMuted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                StatusPill(
-                                    text = status.badgeText,
-                                    bg = if (status.isPast) SlotOneColors.SurfaceMuted else tone.bg,
-                                    fg = if (status.isPast) SlotOneColors.InkMuted else tone.fg,
-                                    border = if (status.isPast) SlotOneColors.Hairline else tone.border,
-                                    mono = true,
-                                )
-                            }
-                            if (idx < displayedMilestones.lastIndex) {
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(horizontal = 16.dp),
-                                    thickness = 0.5.dp,
-                                    color = SlotOneColors.Hairline,
-                                )
-                            }
-                        }
-                    }
+                    KeyDatesAlmanac(
+                        milestones = displayedMilestones,
+                        totalCount = milestoneStatuses.size,
+                        showAll = showAllMilestones,
+                        onToggleShowAll = { showAllMilestones = !showAllMilestones },
+                        onInspectDate = { iso -> selectDateAndNavigate(iso, true) },
+                        modifier = Modifier.padding(horizontal = PAGE_MARGIN),
+                    )
                 }
             }
         }
@@ -1364,6 +743,167 @@ fun CalendarScreen(
     }
 }
 
+@Composable
+private fun MonthMasthead(
+    currentMonth: YearMonth,
+    monthIdx: Int,
+    showMonths: Boolean,
+    onToggleMonths: (Boolean) -> Unit,
+    onSelectMonth: (Int) -> Unit,
+    examCount: Int,
+    showTodayAction: Boolean,
+    onOpenExams: () -> Unit,
+    onJumpToday: () -> Unit,
+    onAddTask: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val monthName = remember(currentMonth) {
+        currentMonth.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+    }
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(modifier = Modifier.weight(1f)) {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(role = Role.Button, onClickLabel = "Choose month") {
+                        onToggleMonths(true)
+                    }
+                    .heightIn(min = 42.dp)
+                    .padding(end = 4.dp),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                BasicText(
+                    text = monthName,
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .semantics { heading() },
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        color = SlotOneColors.InkPrimary,
+                    ),
+                    autoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = 30.sp, stepSize = 1.sp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = currentMonth.year.toString(),
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = SlotOneColors.InkMuted,
+                    style = ComposeTextStyle(fontFeatureSettings = "tnum"),
+                    maxLines = 1,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
+                Icon(
+                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = "Select month",
+                    tint = SlotOneColors.InkMuted,
+                    modifier = Modifier
+                        .padding(start = 1.dp, bottom = 3.dp)
+                        .size(18.dp),
+                )
+            }
+
+            DropdownMenu(
+                expanded = showMonths,
+                onDismissRequest = { onToggleMonths(false) },
+                containerColor = SlotOneColors.Surface,
+            ) {
+                NitcAcademicCalendar.CALENDAR_MONTHS.forEachIndexed { index, ym ->
+                    val isCurrent = index == monthIdx
+                    DropdownMenuItem(
+                        text = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = "${ym.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)} ${ym.year}",
+                                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isCurrent) SlotOneColors.Accent else SlotOneColors.InkPrimary,
+                                )
+                                if (isCurrent) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = SlotOneColors.Accent,
+                                        modifier = Modifier.size(15.dp),
+                                    )
+                                }
+                            }
+                        },
+                        onClick = { onSelectMonth(index) },
+                    )
+                }
+            }
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            EditorialActionText(
+                label = if (examCount > 0) "Exams · $examCount" else "Exams",
+                color = if (examCount > 0) SlotOneColors.Exam else SlotOneColors.InkSecondary,
+                onClick = onOpenExams,
+            )
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(13.dp)
+                    .background(SlotOneColors.HairlineStrong),
+            )
+            if (showTodayAction) {
+                EditorialActionText(
+                    label = "Today",
+                    color = SlotOneColors.Accent,
+                    fontWeight = FontWeight.Bold,
+                    onClick = onJumpToday,
+                )
+            } else {
+                EditorialActionText(
+                    label = "+ Task",
+                    color = SlotOneColors.Accent,
+                    fontWeight = FontWeight.Bold,
+                    onClick = onAddTask,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorialActionText(
+    label: String,
+    color: Color,
+    fontWeight: FontWeight = FontWeight.SemiBold,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .semantics { contentDescription = label }
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 40.dp)
+            .padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            fontSize = 13.sp,
+            fontWeight = fontWeight,
+            color = color,
+            maxLines = 1,
+        )
+    }
+}
+
 private fun CalendarGridCell.connectedRangeKind(): AcademicDayKind? = when (academicDay.kind) {
     AcademicDayKind.MID_SEM,
     AcademicDayKind.END_SEM,
@@ -1373,7 +913,147 @@ private fun CalendarGridCell.connectedRangeKind(): AcademicDayKind? = when (acad
 }
 
 @Composable
-private fun CalendarMonthCell(
+private fun OpenMonthGrid(
+    cells: List<CalendarGridCell>,
+    selectedDateIso: String,
+    todayIso: String,
+    onSelectDate: (String) -> Unit,
+) {
+    val examBg = SlotOneColors.ExamSoft
+    val festBg = SlotOneColors.FestSoft
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 2.dp),
+        ) {
+            WEEKDAY_HEADERS.forEachIndexed { idx, label ->
+                Text(
+                    text = label,
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.Center,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.75.sp,
+                    color = if (idx >= 5) SlotOneColors.InkSubtle else SlotOneColors.InkMuted,
+                    maxLines = 1,
+                )
+            }
+        }
+
+        HorizontalDivider(
+            thickness = 0.75.dp,
+            color = SlotOneColors.HairlineStrong.copy(alpha = 0.65f),
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            for (row in 0 until 6) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    // Restrained pastel highlighter bands spanning consecutive Mid-Sem, End-Sem, and Ragam days.
+                    Canvas(modifier = Modifier.matchParentSize()) {
+                        val gapPx = 2.dp.toPx()
+                        val cellW = (size.width - gapPx * 6f) / 7f
+                        val outerR = CornerRadius(10.dp.toPx())
+                        val innerR = CornerRadius(2.dp.toPx())
+                        val insetY = 2.dp.toPx()
+                        val bandH = size.height - insetY * 2f
+
+                        var col = 0
+                        while (col < 7) {
+                            val cell = cells[row * 7 + col]
+                            val rangeKind = cell.connectedRangeKind()
+                            if (rangeKind != null && cell.inCurrentMonth) {
+                                var endCol = col
+                                while (endCol + 1 < 7) {
+                                    val next = cells[row * 7 + endCol + 1]
+                                    if (next.inCurrentMonth && next.connectedRangeKind() == rangeKind) {
+                                        endCol++
+                                    } else {
+                                        break
+                                    }
+                                }
+                                val left = col * (cellW + gapPx)
+                                val right = endCol * (cellW + gapPx) + cellW
+                                val fillColor = if (rangeKind == AcademicDayKind.FEST) festBg else examBg
+
+                                val roundLeft = col == 0 ||
+                                    !cells[row * 7 + col - 1].inCurrentMonth ||
+                                    cells[row * 7 + col - 1].connectedRangeKind() != rangeKind
+                                val roundRight = endCol == 6 ||
+                                    !cells[row * 7 + endCol + 1].inCurrentMonth ||
+                                    cells[row * 7 + endCol + 1].connectedRangeKind() != rangeKind
+
+                                val leftR = if (roundLeft) outerR else innerR
+                                val rightR = if (roundRight) outerR else innerR
+                                val path = Path().apply {
+                                    addRoundRect(
+                                        RoundRect(
+                                            rect = Rect(left, insetY, right, insetY + bandH),
+                                            topLeft = leftR,
+                                            bottomLeft = leftR,
+                                            topRight = rightR,
+                                            bottomRight = rightR,
+                                        ),
+                                    )
+                                }
+                                drawPath(path = path, color = fillColor)
+                                col = endCol + 1
+                            } else {
+                                col++
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        for (col in 0 until 7) {
+                            val cell = cells[row * 7 + col]
+                            OpenMonthCell(
+                                cell = cell,
+                                isSelected = cell.dateIso == selectedDateIso,
+                                isToday = cell.dateIso == todayIso,
+                                isInConnectedBand = cell.inCurrentMonth && cell.connectedRangeKind() != null,
+                                onClick = { onSelectDate(cell.dateIso) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(44.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        HorizontalDivider(
+            modifier = Modifier.padding(top = 4.dp),
+            thickness = 0.6.dp,
+            color = SlotOneColors.Hairline,
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LegendDot("Holiday", SlotOneColors.Danger)
+            LegendBand("Exam", SlotOneColors.ExamSoft, SlotOneColors.Exam)
+            LegendBand("Ragam", SlotOneColors.FestSoft, SlotOneColors.Fest)
+            LegendSwap("Swap", SlotOneColors.Accent)
+            LegendDiamond("Task", SlotOneColors.Accent)
+        }
+    }
+}
+
+@Composable
+private fun OpenMonthCell(
     cell: CalendarGridCell,
     isSelected: Boolean,
     isToday: Boolean,
@@ -1387,47 +1067,49 @@ private fun CalendarMonthCell(
             info.kind != AcademicDayKind.WEEKEND &&
             info.kind != AcademicDayKind.BREAK)
     val tone = info.kind.tone(isSwap = info.isTimetableSwap)
-    val shape = RoundedCornerShape(14.dp)
-    val bg = when {
-        isSelected -> SlotOneColors.DateFill
-        isToday -> SlotOneColors.AccentSoft
-        else -> Color.Transparent
-    }
 
-    val textColor = when {
+    val numeralColor = when {
         isSelected -> SlotOneColors.OnDate
-        !cell.inCurrentMonth -> SlotOneColors.InkMuted.copy(alpha = 0.72f)
+        !cell.inCurrentMonth -> SlotOneColors.InkSubtle.copy(alpha = 0.36f)
         isToday -> SlotOneColors.Accent
         isSpecialEvent -> tone.fg
-        info.kind == AcademicDayKind.WEEKEND || info.kind == AcademicDayKind.BREAK ->
-            SlotOneColors.InkMuted
+        info.kind == AcademicDayKind.WEEKEND || info.kind == AcademicDayKind.BREAK -> SlotOneColors.InkMuted
         else -> SlotOneColors.InkPrimary
     }
 
-    val swapCode = info.followsWeekday?.shortLabel?.uppercase() ?: "TT"
+    val swapLetter = info.followsWeekday?.shortLabel?.take(1)?.uppercase() ?: "T"
 
     Box(
         modifier = modifier
-            .semantics { selected = isSelected }
-            .clip(shape)
-            .background(bg)
+            .semantics {
+                selected = isSelected
+                contentDescription = buildString {
+                    append(cell.dayOfMonth)
+                    if (isToday) append(", Today")
+                    if (info.isTimetableSwap && info.followsWeekday != null) {
+                        append(", ${info.followsWeekday.fullLabel} timetable")
+                    } else if (isSpecialEvent) {
+                        append(", ${info.title}")
+                    }
+                    if (cell.openTaskCount > 0) {
+                        append(", ${cell.openTaskCount} task")
+                        if (cell.openTaskCount > 1) append("s")
+                    }
+                }
+            }
+            .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        // Subtle top-right dot if user applied a custom academic override
         if (info.isCustomOverride) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 6.dp, end = 6.dp)
-                    .size(4.dp)
+                    .padding(top = 4.dp, end = 5.dp)
+                    .size(3.5.dp)
                     .clip(CircleShape)
                     .background(
-                        when {
-                            isSelected -> SlotOneColors.OnDate
-                            cell.inCurrentMonth -> SlotOneColors.Accent
-                            else -> SlotOneColors.Accent.copy(alpha = 0.5f)
-                        },
+                        if (cell.inCurrentMonth) SlotOneColors.Accent else SlotOneColors.Accent.copy(alpha = 0.4f),
                     ),
             )
         }
@@ -1436,20 +1118,40 @@ private fun CalendarMonthCell(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Text(
-                text = cell.dayOfMonth.toString(),
-                fontSize = 15.sp,
-                fontWeight = if (isSelected || (isToday && cell.inCurrentMonth) || (isSpecialEvent && cell.inCurrentMonth)) {
-                    FontWeight.Bold
-                } else {
-                    FontWeight.Medium
-                },
-                color = textColor,
-                style = ComposeTextStyle(fontFeatureSettings = "tnum"),
-                lineHeight = 14.sp,
-            )
+            // Single cobalt circular selection; Today gets a quiet hairline ring when unselected.
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .then(
+                        when {
+                            isSelected -> Modifier.background(SlotOneColors.DateFill)
+                            isToday && cell.inCurrentMonth -> Modifier.border(
+                                width = 1.25.dp,
+                                color = SlotOneColors.Accent,
+                                shape = CircleShape,
+                            )
+                            else -> Modifier
+                        },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = cell.dayOfMonth.toString(),
+                    fontSize = 14.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = when {
+                        isSelected || (isToday && cell.inCurrentMonth) -> FontWeight.Bold
+                        isSpecialEvent && cell.inCurrentMonth -> FontWeight.SemiBold
+                        else -> FontWeight.Medium
+                    },
+                    color = numeralColor,
+                    style = ComposeTextStyle(fontFeatureSettings = "tnum"),
+                    maxLines = 1,
+                )
+            }
 
-            // Fixed-height semantic indicator row keeps numbers evenly aligned across all 42 cells
+            // Fixed-height indicator row keeps every numeral aligned across all 42 cells.
             Box(
                 modifier = Modifier.height(10.dp),
                 contentAlignment = Alignment.Center,
@@ -1461,25 +1163,21 @@ private fun CalendarMonthCell(
                             horizontalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             Text(
-                                text = "↪${swapCode.take(1)}",
+                                text = "↪$swapLetter",
                                 fontSize = 8.sp,
                                 fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (isSelected) SlotOneColors.OnDate else SlotOneColors.Accent,
+                                fontWeight = FontWeight.Bold,
+                                color = SlotOneColors.Accent,
                                 lineHeight = 8.5.sp,
                                 maxLines = 1,
                             )
                             if (cell.openTaskCount > 0) {
                                 Box(
                                     modifier = Modifier
-                                        .size(4.dp)
+                                        .size(3.8.dp)
                                         .rotate(45f)
                                         .background(
-                                            when {
-                                                isSelected -> SlotOneColors.OnDate
-                                                cell.hasOverdueTask -> SlotOneColors.Danger
-                                                else -> SlotOneColors.Accent
-                                            },
+                                            if (cell.hasOverdueTask) SlotOneColors.Danger else SlotOneColors.Accent,
                                         ),
                                 )
                             }
@@ -1487,7 +1185,7 @@ private fun CalendarMonthCell(
                     }
 
                     cell.openTaskCount > 0 || (isSpecialEvent && !isInConnectedBand && cell.inCurrentMonth) -> {
-                        val indicatorAlpha = if (!cell.inCurrentMonth && !isSelected) 0.55f else 1f
+                        val alpha = if (!cell.inCurrentMonth && !isSelected) 0.4f else 1f
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(3.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -1495,44 +1193,22 @@ private fun CalendarMonthCell(
                             if (isSpecialEvent && !isInConnectedBand && cell.inCurrentMonth) {
                                 Box(
                                     modifier = Modifier
-                                        .size(4.5.dp)
+                                        .size(4.dp)
                                         .clip(CircleShape)
-                                        .background(
-                                            if (isSelected) SlotOneColors.OnDate.copy(alpha = 0.85f) else tone.dot,
-                                        ),
+                                        .background(tone.dot),
                                 )
                             }
                             if (cell.openTaskCount > 0) {
-                                val taskColor = when {
-                                    isSelected -> SlotOneColors.OnDate
-                                    cell.hasOverdueTask -> SlotOneColors.Danger
-                                    else -> SlotOneColors.Accent
-                                }
+                                val taskColor = if (cell.hasOverdueTask) SlotOneColors.Danger else SlotOneColors.Accent
                                 Box(
                                     modifier = Modifier
-                                        .size(4.5.dp)
+                                        .size(4.dp)
                                         .rotate(45f)
-                                        .background(taskColor.copy(alpha = taskColor.alpha * indicatorAlpha)),
+                                        .background(taskColor.copy(alpha = alpha)),
                                 )
                             }
                         }
                     }
-
-                    cell.classCount > 0 && cell.inCurrentMonth && !isInConnectedBand -> {
-                        Box(
-                            modifier = Modifier
-                                .width(8.dp)
-                                .height(2.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (isSelected) {
-                                        SlotOneColors.OnDate
-                                    } else {
-                                        SlotOneColors.HairlineStrong.copy(alpha = 0.7f)
-                                    },
-                                ),
-                        )
-                    }
                 }
             }
         }
@@ -1540,248 +1216,892 @@ private fun CalendarMonthCell(
 }
 
 @Composable
-private fun AcademicDayCard(
+private fun SelectedDayAgenda(
     info: AcademicDayInfo,
-    activeClassCount: Int,
-    onJumpToDate: () -> Unit,
-    onEditDay: () -> Unit,
-) {
-    val tone = info.kind.tone(info.isTimetableSwap)
-    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            val date = remember(info.date) { LocalDate.parse(info.date) }
-            Column(Modifier.padding(end = 12.dp).width(48.dp).clip(RoundedCornerShape(11.dp))
-                .background(SlotOneColors.Surface), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(date.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).uppercase(),
-                    Modifier.fillMaxWidth().background(SlotOneColors.DateFill).padding(vertical = 2.dp),
-                    color = SlotOneColors.OnDate, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold,
-                    fontSize = 10.sp, lineHeight = 13.sp, letterSpacing = .7.sp)
-                Text(date.dayOfMonth.toString(), Modifier.padding(vertical = 3.dp),
-                    fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold)
-            }
-            Column(Modifier.weight(1f)) {
-                Text(date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH),
-                    fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text("${date.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)} ${date.year}",
-                    color = SlotOneColors.InkMuted, fontSize = 13.sp)
-            }
-            TextButton(onClick = onEditDay) { Text(if (info.isCustomOverride) "Edited" else "Edit day") }
-        }
-        if (info.kind != AcademicDayKind.INSTRUCTIONAL || info.isCustomOverride) {
-            Text(info.title, color = tone.fg, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            if (info.subtitle.isNotBlank()) Text(info.subtitle, fontSize = 14.sp, color = SlotOneColors.InkSecondary)
-        }
-        val detail = listOfNotNull(
-            info.instructionalDayNumber?.let { "Day $it of 65" },
-            if (info.isTimetableSwap) "${info.followsWeekday?.fullLabel} timetable" else null,
-            if (info.isMoonDependent) "Subject to moon sighting" else null,
-            if (info.isOptionalExam) "Optional exam" else null,
-            info.milestoneNote,
-        ).joinToString("  ·  ")
-        if (detail.isNotBlank()) Text(detail, fontSize = 14.sp, color = SlotOneColors.InkMuted)
-        Text(when (activeClassCount) {
-            0 -> "View day"
-            1 -> "View 1 class"
-            else -> "View $activeClassCount classes"
-        }, Modifier.clickable(onClick = onJumpToDate).padding(vertical = 10.dp),
-            fontSize = 14.sp, fontWeight = FontWeight.Bold, color = SlotOneColors.Accent)
-    }
-}
-
-@Composable
-private fun SelectedDayScheduleCard(
+    isToday: Boolean,
     sessions: List<ResolvedClassSession>,
-    onSelectSession: (ResolvedClassSession) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
-    ) {
-        SurfaceCard(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-        ) {
-            sessions.forEachIndexed { idx, session ->
-                val pal = session.subject.color.palette()
-                val timeRange = NitcSlots.getPeriodTimeRange(session.periodId, session.spanPeriods)
-                val startTime = timeRange.substringBefore(" – ")
-                val endTime = timeRange.substringAfter(" – ")
-                val statusDotColor = when (session.attendance?.status) {
-                    AttendanceStatus.PRESENT -> SlotOneColors.Safe
-                    AttendanceStatus.ABSENT -> SlotOneColors.Danger
-                    AttendanceStatus.NOT_TAKEN -> SlotOneColors.Warning
-                    else -> null
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .bounceClick(pressedScale = 0.985f, haptic = true) { onSelectSession(session) }
-                        .padding(horizontal = 14.dp, vertical = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Column(
-                        modifier = Modifier.width(44.dp),
-                        horizontalAlignment = Alignment.End,
-                    ) {
-                        Text(
-                            text = startTime,
-                            fontSize = 11.5.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            color = SlotOneColors.InkPrimary,
-                            style = ComposeTextStyle(fontFeatureSettings = "tnum"),
-                            maxLines = 1,
-                        )
-                        Text(
-                            text = endTime,
-                            fontSize = 10.sp,
-                            fontFamily = FontFamily.Monospace,
-                            color = SlotOneColors.InkMuted,
-                            style = ComposeTextStyle(fontFeatureSettings = "tnum"),
-                            maxLines = 1,
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .width(3.5.dp)
-                            .height(28.dp)
-                            .clip(CircleShape)
-                            .background(pal.accent),
-                    )
-
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(
-                            text = session.subject.name,
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = SlotOneColors.InkPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (session.subject.instructor.isNotBlank()) {
-                            Text(
-                                text = session.subject.instructor,
-                                fontSize = 11.sp,
-                                color = SlotOneColors.InkMuted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        if (statusDotColor != null) {
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(statusDotColor),
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(7.dp))
-                                .background(pal.fill)
-                                .border(0.75.dp, pal.border, RoundedCornerShape(7.dp))
-                                .padding(horizontal = 7.dp, vertical = 3.dp),
-                        ) {
-                            Text(
-                                text = if (session.state == SessionState.EXTRA) "EXTRA" else session.slotCode,
-                                fontSize = 10.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold,
-                                color = pal.onFill,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                }
-
-                if (idx < sessions.lastIndex) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 14.dp),
-                        thickness = 0.55.dp,
-                        color = SlotOneColors.Hairline,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlannerTaskGroupCard(
-    title: String,
-    count: Int,
-    titleColor: Color,
+    exams: List<ResolvedExamItem>,
     tasks: List<StudentTask>,
     clock: LocalDateTime,
     todayDate: LocalDate,
     tomorrowIso: String,
     subjectById: Map<String, Subject>,
+    onEditDay: () -> Unit,
+    onJumpToDate: () -> Unit,
+    onSelectSession: (ResolvedClassSession) -> Unit,
+    onOpenExams: () -> Unit,
+    onAddDeadline: () -> Unit,
+    onToggleTask: (String) -> Unit,
+    onEditTask: (StudentTask) -> Unit,
+    onRescheduleTask: (String, String?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val date = remember(info.date) { LocalDate.parse(info.date) }
+    val headingText = remember(date) {
+        val dow = date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+        val mon = date.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
+        "$dow, ${date.dayOfMonth} $mon"
+    }
+
+    val isNotableKind = info.kind != AcademicDayKind.INSTRUCTIONAL &&
+        info.kind != AcademicDayKind.WEEKEND &&
+        info.kind != AcademicDayKind.BREAK
+    val tone = info.kind.tone(info.isTimetableSwap)
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        HorizontalDivider(
+            thickness = 0.9.dp,
+            color = SlotOneColors.HairlineStrong.copy(alpha = 0.7f),
+        )
+
+        // Selected day header: single concise heading + legible actions, zero boxed frames.
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                BasicText(
+                    text = headingText,
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics { heading() },
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontSize = 22.sp,
+                        lineHeight = 27.sp,
+                        color = SlotOneColors.InkPrimary,
+                    ),
+                    autoSize = TextAutoSize.StepBased(minFontSize = 17.sp, maxFontSize = 22.sp, stepSize = 1.sp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    EditorialActionText(
+                        label = if (info.isCustomOverride) "Edited" else "Edit",
+                        color = if (info.isCustomOverride) SlotOneColors.Accent else SlotOneColors.InkSecondary,
+                        onClick = onEditDay,
+                    )
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .bounceClick(haptic = true, onClick = onJumpToDate)
+                            .heightIn(min = 40.dp)
+                            .padding(start = 6.dp, end = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Open",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = SlotOneColors.Accent,
+                            maxLines = 1,
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronRight,
+                            contentDescription = null,
+                            tint = SlotOneColors.Accent,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+            }
+
+            SelectedDayNoteLine(
+                info = info,
+                isToday = isToday,
+                isNotableKind = isNotableKind,
+                toneFg = tone.fg,
+                toneDot = tone.dot,
+                hasSessions = sessions.isNotEmpty(),
+            )
+        }
+
+        // Exams on this date
+        if (exams.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                AgendaSectionRule(
+                    label = "Exams",
+                    count = exams.size,
+                    labelColor = SlotOneColors.Exam,
+                    actionLabel = "Edit",
+                    onAction = onOpenExams,
+                )
+                exams.forEachIndexed { idx, ex ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min)
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(2.5.dp)
+                                .fillMaxHeight()
+                                .clip(CircleShape)
+                                .background(SlotOneColors.Exam),
+                        )
+                        Text(
+                            text = ex.entry.slotCode,
+                            fontSize = 12.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            color = SlotOneColors.Exam,
+                            modifier = Modifier.width(38.dp),
+                            maxLines = 1,
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = ex.subject?.name ?: "Slot ${ex.entry.slotCode}",
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = SlotOneColors.InkPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            val details = listOfNotNull(
+                                ex.entry.kind.label,
+                                "${ex.entry.session.label} · ${ex.entry.session.timeRange}",
+                                ex.entry.venue.takeIf { it.isNotBlank() },
+                            ).joinToString(" · ")
+                            Text(
+                                text = details,
+                                fontSize = 12.sp,
+                                color = SlotOneColors.InkMuted,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    if (idx < exams.lastIndex) {
+                        HorizontalDivider(thickness = 0.55.dp, color = SlotOneColors.Hairline)
+                    }
+                }
+            }
+        }
+
+        // Open class schedule for the selected date
+        if (sessions.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                AgendaSectionRule(
+                    label = "Classes",
+                    count = sessions.size,
+                    labelColor = SlotOneColors.InkMuted,
+                )
+                sessions.forEachIndexed { idx, session ->
+                    OpenAgendaClassRow(
+                        session = session,
+                        onClick = { onSelectSession(session) },
+                    )
+                    if (idx < sessions.lastIndex) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(start = 56.dp),
+                            thickness = 0.55.dp,
+                            color = SlotOneColors.Hairline,
+                        )
+                    }
+                }
+            }
+        }
+
+        // Deadlines for the selected date
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            AgendaSectionRule(
+                label = "Deadlines",
+                count = tasks.size.takeIf { it > 0 },
+                labelColor = if (tasks.isNotEmpty()) SlotOneColors.Accent else SlotOneColors.InkMuted,
+                actionLabel = "+ Add",
+                onAction = onAddDeadline,
+            )
+            if (tasks.isEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(role = Role.Button, onClick = onAddDeadline)
+                        .heightIn(min = 44.dp)
+                        .padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "No deadlines — tap to add",
+                        fontSize = 13.5.sp,
+                        color = SlotOneColors.InkMuted,
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = "Add deadline",
+                        tint = SlotOneColors.Accent,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            } else {
+                tasks.forEachIndexed { idx, task ->
+                    PaperTaskRow(
+                        task = task,
+                        clock = clock,
+                        todayDate = todayDate,
+                        tomorrowIso = tomorrowIso,
+                        subject = task.subjectId?.let { subjectById[it] },
+                        showDate = false,
+                        onToggle = { onToggleTask(task.id) },
+                        onEdit = { onEditTask(task) },
+                        onReschedule = { nextDate -> onRescheduleTask(task.id, nextDate) },
+                        onTapDate = null,
+                    )
+                    if (idx < tasks.lastIndex) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(start = 42.dp),
+                            thickness = 0.55.dp,
+                            color = SlotOneColors.Hairline,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SelectedDayNoteLine(
+    info: AcademicDayInfo,
+    isToday: Boolean,
+    isNotableKind: Boolean,
+    toneFg: Color,
+    toneDot: Color,
+    hasSessions: Boolean,
+) {
+    val showAccentBlock = isNotableKind || info.isTimetableSwap || info.isCustomOverride
+
+    if (showAccentBlock) {
+        val headline = when {
+            info.isTimetableSwap && info.instructionalDayNumber != null && info.followsWeekday != null ->
+                "Day ${info.instructionalDayNumber} of ${NitcAcademicCalendar.TOTAL_INSTRUCTIONAL_DAYS} · Follows ${info.followsWeekday.fullLabel}'s timetable"
+            info.isTimetableSwap && info.followsWeekday != null ->
+                "Follows ${info.followsWeekday.fullLabel}'s timetable"
+            else -> info.title
+        }
+        val detail = when {
+            info.isTimetableSwap -> info.milestoneNote?.takeIf {
+                it.contains("Last Instructional", ignoreCase = true)
+            }?.let { "Last instructional day" }
+            else -> listOfNotNull(
+                info.subtitle.takeIf { it.isNotBlank() && !it.equals(info.title, ignoreCase = true) },
+                if (info.isMoonDependent && !info.subtitle.contains("moon", ignoreCase = true)) {
+                    "Subject to moon sighting"
+                } else {
+                    null
+                },
+                if (info.isOptionalExam && !info.subtitle.contains("Optional", ignoreCase = true)) {
+                    "Optional exam slot"
+                } else {
+                    null
+                },
+            ).joinToString(" · ").takeIf { it.isNotBlank() }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
+                .padding(vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(2.5.dp)
+                    .fillMaxHeight()
+                    .clip(CircleShape)
+                    .background(toneDot),
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = if (isToday) "Today · $headline" else headline,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = toneFg,
+                    style = ComposeTextStyle(fontFeatureSettings = "tnum"),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!detail.isNullOrBlank()) {
+                    Text(
+                        text = detail,
+                        fontSize = 12.5.sp,
+                        color = SlotOneColors.InkSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    } else {
+        val parts = buildList {
+            if (isToday) add("Today")
+            if (info.instructionalDayNumber != null) {
+                add("Day ${info.instructionalDayNumber} of ${NitcAcademicCalendar.TOTAL_INSTRUCTIONAL_DAYS}")
+            } else if (info.kind == AcademicDayKind.BREAK) {
+                add(info.title)
+                if (info.subtitle.isNotBlank()) add(info.subtitle)
+            } else {
+                add(info.kind.label)
+            }
+            if (!info.milestoneNote.isNullOrBlank()) {
+                add(info.milestoneNote)
+            }
+            if (!hasSessions && info.kind != AcademicDayKind.BREAK) {
+                add(if (info.hasRegularClasses) "No classes scheduled" else "No regular classes")
+            }
+        }
+        Text(
+            text = parts.joinToString(" · "),
+            fontSize = 13.sp,
+            color = if (isToday) SlotOneColors.Accent else SlotOneColors.InkMuted,
+            fontWeight = if (isToday) FontWeight.Medium else FontWeight.Normal,
+            style = ComposeTextStyle(fontFeatureSettings = "tnum"),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun AgendaSectionRule(
+    label: String,
+    count: Int? = null,
+    labelColor: Color = SlotOneColors.InkMuted,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = label.uppercase(Locale.ENGLISH),
+                    modifier = Modifier.semantics { heading() },
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    color = labelColor,
+                    maxLines = 1,
+                )
+                if (count != null) {
+                    Text(
+                        text = count.toString(),
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.SemiBold,
+                        color = SlotOneColors.InkSubtle,
+                        style = ComposeTextStyle(fontFeatureSettings = "tnum"),
+                    )
+                }
+            }
+
+            if (actionLabel != null && onAction != null) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .bounceClick(haptic = true, onClick = onAction)
+                        .heightIn(min = 32.dp)
+                        .padding(horizontal = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = actionLabel,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = SlotOneColors.Accent,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+        HorizontalDivider(
+            thickness = 0.65.dp,
+            color = SlotOneColors.Hairline,
+        )
+    }
+}
+
+@Composable
+private fun OpenAgendaClassRow(
+    session: ResolvedClassSession,
+    onClick: () -> Unit,
+) {
+    val pal = session.subject.color.palette()
+    val timeRange = remember(session.periodId, session.spanPeriods) {
+        NitcSlots.getPeriodTimeRange(session.periodId, session.spanPeriods)
+    }
+    val startTime = timeRange.substringBefore(" – ")
+    val endTime = timeRange.substringAfter(" – ")
+    val statusDotColor = when (session.attendance?.status) {
+        AttendanceStatus.PRESENT -> SlotOneColors.Safe
+        AttendanceStatus.ABSENT -> SlotOneColors.Danger
+        AttendanceStatus.NOT_TAKEN -> SlotOneColors.Warning
+        else -> null
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .bounceClick(pressedScale = 0.99f, haptic = true, onClick = onClick)
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(
+            modifier = Modifier.width(44.dp),
+            horizontalAlignment = Alignment.Start,
+        ) {
+            Text(
+                text = startTime,
+                fontSize = 12.5.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                color = SlotOneColors.InkPrimary,
+                style = ComposeTextStyle(fontFeatureSettings = "tnum"),
+                maxLines = 1,
+            )
+            Text(
+                text = endTime,
+                fontSize = 10.5.sp,
+                fontFamily = FontFamily.Monospace,
+                color = SlotOneColors.InkMuted,
+                style = ComposeTextStyle(fontFeatureSettings = "tnum"),
+                maxLines = 1,
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .width(2.5.dp)
+                .height(28.dp)
+                .clip(CircleShape)
+                .background(pal.accent),
+        )
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = session.subject.name,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = SlotOneColors.InkPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (session.subject.instructor.isNotBlank()) {
+                Text(
+                    text = session.subject.instructor,
+                    fontSize = 12.sp,
+                    color = SlotOneColors.InkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (statusDotColor != null) {
+                Box(
+                    modifier = Modifier
+                        .size(6.5.dp)
+                        .clip(CircleShape)
+                        .background(statusDotColor),
+                )
+            }
+            Text(
+                text = if (session.state == SessionState.EXTRA) "EXTRA" else session.slotCode,
+                fontSize = 11.5.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.SemiBold,
+                color = pal.onFill,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PaperQuickAddRow(
+    title: String,
+    boundLabel: String,
+    isBoundToDate: Boolean,
+    onTitleChange: (String) -> Unit,
+    onToggleDateBinding: () -> Unit,
+    onOpenOptions: () -> Unit,
+    onSubmit: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val hasDraft = title.isNotBlank()
+    val ruleColor by animateColorAsState(
+        targetValue = if (hasDraft) SlotOneColors.Accent else SlotOneColors.HairlineStrong,
+        animationSpec = tween(SlotOneMotion.FastMs),
+        label = "quickAddRule",
+    )
+    val submitTint by animateColorAsState(
+        targetValue = if (hasDraft) SlotOneColors.OnAccent else SlotOneColors.InkSubtle,
+        animationSpec = tween(SlotOneMotion.FastMs),
+        label = "quickAddSubmitTint",
+    )
+    val submitBg by animateColorAsState(
+        targetValue = if (hasDraft) SlotOneColors.AccentButton else Color.Transparent,
+        animationSpec = tween(SlotOneMotion.FastMs),
+        label = "quickAddSubmitBg",
+    )
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable(
+                        role = Role.Button,
+                        onClickLabel = "Toggle quick-add date",
+                        onClick = onToggleDateBinding,
+                    )
+                    .heightIn(min = 38.dp)
+                    .padding(horizontal = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = boundLabel,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isBoundToDate) SlotOneColors.Accent else SlotOneColors.InkMuted,
+                    maxLines = 1,
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(16.dp)
+                    .background(SlotOneColors.HairlineStrong),
+            )
+
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (title.isEmpty()) {
+                    Text(
+                        text = "Add a task…",
+                        fontSize = 15.sp,
+                        color = SlotOneColors.InkMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                BasicTextField(
+                    value = title,
+                    onValueChange = onTitleChange,
+                    singleLine = true,
+                    textStyle = ComposeTextStyle(
+                        fontFamily = DmSans,
+                        fontSize = 15.sp,
+                        color = SlotOneColors.InkPrimary,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    cursorBrush = SolidColor(SlotOneColors.Accent),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { onSubmit() }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                )
+            }
+
+            IconButton(
+                onClick = onOpenOptions,
+                modifier = Modifier.size(36.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Tune,
+                    contentDescription = "More task options",
+                    tint = SlotOneColors.InkMuted,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(submitBg)
+                    .bounceClick(enabled = hasDraft, haptic = true, onClick = onSubmit),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.ArrowUpward,
+                    contentDescription = "Add quick task",
+                    tint = submitTint,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
+        }
+        HorizontalDivider(
+            thickness = if (hasDraft) 1.25.dp else 0.75.dp,
+            color = ruleColor,
+        )
+    }
+}
+
+@Composable
+private fun TaskFilterStrip(
+    selected: PlannerTaskFilter,
+    overdueCount: Int,
+    onSelect: (PlannerTaskFilter) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PlannerTaskFilter.entries.forEach { filter ->
+                val isSelected = selected == filter
+                val emphasizeOverdue = isSelected && filter == PlannerTaskFilter.OVERDUE && overdueCount > 0
+                val ink = when {
+                    emphasizeOverdue -> SlotOneColors.Danger
+                    isSelected -> SlotOneColors.InkPrimary
+                    else -> SlotOneColors.InkMuted
+                }
+                val rule = when {
+                    emphasizeOverdue -> SlotOneColors.Danger
+                    isSelected -> SlotOneColors.Accent
+                    else -> Color.Transparent
+                }
+
+                Column(
+                    modifier = Modifier
+                        .semantics { this.selected = isSelected }
+                        .clickable(role = Role.Tab) { onSelect(filter) }
+                        .heightIn(min = 38.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        modifier = Modifier.padding(top = 6.dp, bottom = 7.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = filter.label,
+                            fontSize = 13.5.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = ink,
+                            maxLines = 1,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .width(24.dp)
+                            .height(2.dp)
+                            .background(rule),
+                    )
+                }
+            }
+        }
+        HorizontalDivider(
+            thickness = 0.65.dp,
+            color = SlotOneColors.Hairline,
+        )
+    }
+}
+
+@Composable
+private fun PaperTaskGroup(
+    title: String,
+    count: Int,
+    accentColor: Color,
+    ruleColor: Color,
+    tasks: List<StudentTask>,
+    clock: LocalDateTime,
+    todayDate: LocalDate,
+    tomorrowIso: String,
+    subjectById: Map<String, Subject>,
+    omitOverduePrefix: Boolean = false,
     onToggle: (String) -> Unit,
     onEdit: (StudentTask) -> Unit,
     onReschedule: (String, String?) -> Unit,
     onTapDate: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
-    ) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 2.dp),
+                .padding(bottom = 6.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = title,
-                fontSize = 18.sp,
+                text = title.uppercase(Locale.ENGLISH),
+                modifier = Modifier.semantics { heading() },
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                color = titleColor,
+                letterSpacing = 1.sp,
+                color = accentColor,
             )
             Text(
-                text = "$count",
-                fontSize = 11.sp,
+                text = count.toString(),
+                fontSize = 11.5.sp,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.SemiBold,
-                color = SlotOneColors.InkMuted,
+                color = SlotOneColors.InkSubtle,
                 style = ComposeTextStyle(fontFeatureSettings = "tnum"),
             )
         }
+        HorizontalDivider(thickness = 0.75.dp, color = ruleColor)
 
-        Column(Modifier.fillMaxWidth()) {
-            tasks.forEachIndexed { idx, task ->
-                PlannerTaskRow(
-                    task = task,
-                    clock = clock,
-                    todayDate = todayDate,
-                    tomorrowIso = tomorrowIso,
-                    subject = task.subjectId?.let { subjectById[it] },
-                    showDateChip = !task.dueDate.isNullOrBlank(),
-                    onToggle = { onToggle(task.id) },
-                    onEdit = { onEdit(task) },
-                    onReschedule = { nextDate -> onReschedule(task.id, nextDate) },
-                    onTapDate = task.dueDate?.let { iso -> { onTapDate(iso) } },
+        tasks.forEachIndexed { idx, task ->
+            PaperTaskRow(
+                task = task,
+                clock = clock,
+                todayDate = todayDate,
+                tomorrowIso = tomorrowIso,
+                subject = task.subjectId?.let { subjectById[it] },
+                showDate = !task.dueDate.isNullOrBlank(),
+                omitOverduePrefix = omitOverduePrefix,
+                onToggle = { onToggle(task.id) },
+                onEdit = { onEdit(task) },
+                onReschedule = { nextDate -> onReschedule(task.id, nextDate) },
+                onTapDate = task.dueDate?.let { iso -> { onTapDate(iso) } },
+            )
+            if (idx < tasks.lastIndex) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 42.dp),
+                    thickness = 0.55.dp,
+                    color = SlotOneColors.Hairline,
                 )
-                if (idx < tasks.lastIndex) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 14.dp),
-                        thickness = 0.55.dp,
-                        color = SlotOneColors.Hairline,
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompletedTasksSection(
+    tasks: List<StudentTask>,
+    expanded: Boolean,
+    collapsible: Boolean,
+    clock: LocalDateTime,
+    todayDate: LocalDate,
+    tomorrowIso: String,
+    subjectById: Map<String, Subject>,
+    onToggleExpand: () -> Unit,
+    onClearCompleted: () -> Unit,
+    onToggleTask: (String) -> Unit,
+    onEditTask: (StudentTask) -> Unit,
+    onRescheduleTask: (String, String?) -> Unit,
+    onTapDate: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(enabled = collapsible, onClick = onToggleExpand)
+                .heightIn(min = 40.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = "COMPLETED",
+                    modifier = Modifier.semantics { heading() },
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    color = SlotOneColors.InkMuted,
+                )
+                Text(
+                    text = tasks.size.toString(),
+                    fontSize = 11.5.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.SemiBold,
+                    color = SlotOneColors.InkSubtle,
+                    style = ComposeTextStyle(fontFeatureSettings = "tnum"),
+                )
+                if (collapsible) {
+                    Icon(
+                        imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        contentDescription = "Toggle completed tasks",
+                        tint = SlotOneColors.InkMuted,
+                        modifier = Modifier.size(16.dp),
                     )
+                }
+            }
+
+            EditorialActionText(
+                label = "Clear",
+                color = SlotOneColors.Danger,
+                onClick = onClearCompleted,
+            )
+        }
+        HorizontalDivider(thickness = 0.65.dp, color = SlotOneColors.Hairline)
+
+        AnimatedVisibility(visible = expanded) {
+            Column {
+                tasks.forEachIndexed { idx, task ->
+                    PaperTaskRow(
+                        task = task,
+                        clock = clock,
+                        todayDate = todayDate,
+                        tomorrowIso = tomorrowIso,
+                        subject = task.subjectId?.let { subjectById[it] },
+                        showDate = !task.dueDate.isNullOrBlank(),
+                        onToggle = { onToggleTask(task.id) },
+                        onEdit = { onEditTask(task) },
+                        onReschedule = { nextDate -> onRescheduleTask(task.id, nextDate) },
+                        onTapDate = task.dueDate?.let { iso -> { onTapDate(iso) } },
+                    )
+                    if (idx < tasks.lastIndex) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(start = 42.dp),
+                            thickness = 0.55.dp,
+                            color = SlotOneColors.Hairline,
+                        )
+                    }
                 }
             }
         }
@@ -1789,13 +2109,14 @@ private fun PlannerTaskGroupCard(
 }
 
 @Composable
-private fun PlannerTaskRow(
+private fun PaperTaskRow(
     task: StudentTask,
     clock: LocalDateTime,
     todayDate: LocalDate,
     tomorrowIso: String,
     subject: Subject?,
-    showDateChip: Boolean,
+    showDate: Boolean,
+    omitOverduePrefix: Boolean = false,
     onToggle: () -> Unit,
     onEdit: () -> Unit,
     onReschedule: (String?) -> Unit,
@@ -1807,8 +2128,9 @@ private fun PlannerTaskRow(
     val isDueToday = !task.completed && task.dueDate == todayDate.toString() && !isOverdue
     val isDueTomorrow = !task.completed && task.dueDate == tomorrowIso
 
-    val dueLabel = remember(task.dueDate, task.dueTime, task.completed, todayDate) {
-        formatTaskDueMeta(task, todayDate)
+    val dueLabel = remember(task.dueDate, task.dueTime, task.completed, todayDate, omitOverduePrefix) {
+        val formatted = formatTaskDueMeta(task, todayDate)
+        if (omitOverduePrefix) formatted.removePrefix("Overdue · ") else formatted
     }
     val timeOnlyLabel = remember(task.dueTime) { formatDueTimeDisplay(task.dueTime) }
 
@@ -1820,13 +2142,22 @@ private fun PlannerTaskRow(
         else -> SlotOneColors.InkSecondary
     }
 
+    val due = if (showDate && task.dueDate != null) dueLabel else timeOnlyLabel
+    val showHighPriority = !task.completed && task.priority == TaskPriority.HIGH
+    val secondaryMeta = listOfNotNull(
+        task.category.takeIf { it != TaskCategory.GENERAL }?.label,
+        task.reminderMinutesBefore?.takeUnless { task.completed }?.let { mins ->
+            if (mins == 0) "At deadline" else "${mins}m early"
+        },
+    ).joinToString(" · ").takeIf { it.isNotEmpty() }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onEdit)
-            .padding(start = 10.dp, end = 14.dp, top = 11.dp, bottom = 11.dp),
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         TactileCheckbox(
             checked = task.completed,
@@ -1837,71 +2168,145 @@ private fun PlannerTaskRow(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(top = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp),
+                .padding(top = 5.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(
-                    text = task.title,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (task.completed) SlotOneColors.InkMuted else SlotOneColors.InkPrimary,
-                    textDecoration = if (task.completed) TextDecoration.LineThrough else TextDecoration.None,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (!task.completed && task.priority == TaskPriority.HIGH) {
-                    Icon(
-                        imageVector = Icons.Rounded.Flag,
-                        contentDescription = "High priority",
-                        tint = SlotOneColors.Warning,
-                        modifier = Modifier.size(14.dp),
-                    )
-                }
-            }
+            Text(
+                text = task.title,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+                fontWeight = if (task.completed) FontWeight.Normal else FontWeight.Medium,
+                color = if (task.completed) SlotOneColors.InkMuted else SlotOneColors.InkPrimary,
+                textDecoration = if (task.completed) TextDecoration.LineThrough else TextDecoration.None,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
 
             if (task.notes.isNotBlank()) {
                 Text(
                     text = task.notes,
-                    fontSize = 12.sp,
+                    fontSize = 12.5.sp,
                     color = SlotOneColors.InkMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
 
+            if (due != null || subject != null || showHighPriority || secondaryMeta != null) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    var hasPreceding = false
+                    if (due != null) {
+                        Text(
+                            text = due,
+                            modifier = if (onTapDate != null) {
+                                Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .bounceClick(onClick = onTapDate)
+                            } else {
+                                Modifier
+                            },
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = dueFg,
+                            maxLines = 1,
+                        )
+                        hasPreceding = true
+                    }
 
-            val due = if (showDateChip && task.dueDate != null) dueLabel else timeOnlyLabel
-            val meta = listOfNotNull(
-                subject?.let { NitcSlots.getShortSubjectLabel(it.name) },
-                task.category.takeIf { it != TaskCategory.GENERAL }?.label,
-                task.reminderMinutesBefore?.takeUnless { task.completed }?.let { if (it == 0) "At deadline" else "${it}m early" },
-            )
-            if (due != null || meta.isNotEmpty()) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (due != null) Text(due, if (onTapDate != null) Modifier.bounceClick(onClick = onTapDate) else Modifier,
-                        fontSize = 13.sp, fontWeight = FontWeight.Medium, color = dueFg)
-                    if (meta.isNotEmpty()) Text(meta.joinToString("  ·  "), fontSize = 13.sp,
-                        color = pal?.onFill ?: SlotOneColors.InkMuted)
+                    if (subject != null && pal != null) {
+                        if (hasPreceding) {
+                            Text(text = "·", fontSize = 12.sp, color = SlotOneColors.InkSubtle)
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(5.5.dp)
+                                    .clip(CircleShape)
+                                    .background(pal.accent),
+                            )
+                            Text(
+                                text = NitcSlots.getShortSubjectLabel(subject.name),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = SlotOneColors.InkSecondary,
+                                maxLines = 1,
+                            )
+                        }
+                        hasPreceding = true
+                    }
+
+                    if (showHighPriority) {
+                        if (hasPreceding) {
+                            Text(text = "·", fontSize = 12.sp, color = SlotOneColors.InkSubtle)
+                        }
+                        Text(
+                            text = "High",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = SlotOneColors.Danger,
+                            maxLines = 1,
+                        )
+                        hasPreceding = true
+                    }
+
+                    if (secondaryMeta != null) {
+                        if (hasPreceding) {
+                            Text(text = "·", fontSize = 12.sp, color = SlotOneColors.InkSubtle)
+                        }
+                        Text(
+                            text = secondaryMeta,
+                            fontSize = 12.sp,
+                            color = SlotOneColors.InkMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }
+
         if (!task.completed) {
             var options by remember(task.id) { mutableStateOf(false) }
             Box {
-                IconButton(onClick = { options = true }) {
-                    Icon(Icons.Rounded.MoreHoriz, "Task options", tint = SlotOneColors.InkMuted)
+                IconButton(
+                    onClick = { options = true },
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.MoreHoriz,
+                        contentDescription = "Task options",
+                        tint = SlotOneColors.InkSubtle,
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
-                DropdownMenu(expanded = options, onDismissRequest = { options = false }) {
-                    DropdownMenuItem(text = { Text("Edit task") }, onClick = { options = false; onEdit() })
-                    if (task.dueDate != tomorrowIso) DropdownMenuItem(text = { Text("Move to tomorrow") },
-                        onClick = { options = false; onReschedule(tomorrowIso) })
-                    if (task.dueDate != null) DropdownMenuItem(text = { Text("Remove date") },
-                        onClick = { options = false; onReschedule(null) })
+                DropdownMenu(
+                    expanded = options,
+                    onDismissRequest = { options = false },
+                    containerColor = SlotOneColors.Surface,
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Edit task") },
+                        onClick = { options = false; onEdit() },
+                    )
+                    if (task.dueDate != tomorrowIso) {
+                        DropdownMenuItem(
+                            text = { Text("Move to tomorrow") },
+                            onClick = { options = false; onReschedule(tomorrowIso) },
+                        )
+                    }
+                    if (task.dueDate != null) {
+                        DropdownMenuItem(
+                            text = { Text("Remove date") },
+                            onClick = { options = false; onReschedule(null) },
+                        )
+                    }
                 }
             }
         }
@@ -1909,20 +2314,287 @@ private fun PlannerTaskRow(
 }
 
 @Composable
-private fun LegendDotItem(label: String, color: Color) {
+private fun EditorialEmptyNote(
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 36.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineMedium.copy(
+                fontSize = 22.sp,
+                lineHeight = 28.sp,
+                color = SlotOneColors.InkPrimary,
+            ),
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            text = subtitle,
+            fontSize = 13.5.sp,
+            lineHeight = 20.sp,
+            color = SlotOneColors.InkMuted,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun KeyDateSpotlight(
+    status: MilestoneStatus,
+    todayDate: LocalDate,
+    onInspect: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val milestone = status.milestone
+    val tone = milestone.category.tone(isSwap = status.isSwap)
+    val daysUntil = remember(todayDate, milestone.startDate) {
+        ChronoUnit.DAYS.between(todayDate, LocalDate.parse(milestone.startDate)).toInt().coerceAtLeast(0)
+    }
+    val countdownLabel = when {
+        status.isActiveNow -> "Active now"
+        daysUntil == 0 -> "Today"
+        daysUntil == 1 -> "Tomorrow"
+        else -> "In $daysUntil days"
+    }
+    val dateRangeLabel = remember(milestone.startDate, milestone.endDate) {
+        if (milestone.endDate != null) {
+            "${TimetableEngine.formatShortDate(milestone.startDate)} – ${TimetableEngine.formatShortDate(milestone.endDate)}"
+        } else {
+            TimetableEngine.formatShortDate(milestone.startDate)
+        }
+    }
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        HorizontalDivider(thickness = 0.75.dp, color = tone.border)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(tone.bg.copy(alpha = 0.45f))
+                .bounceClick(pressedScale = 0.99f, haptic = true, onClick = onInspect)
+                .height(IntrinsicSize.Min)
+                .padding(vertical = 14.dp, horizontal = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .fillMaxHeight()
+                    .clip(CircleShape)
+                    .background(tone.dot),
+            )
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = if (status.isActiveNow) "HAPPENING NOW" else "UP NEXT",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp,
+                        color = tone.fg,
+                    )
+                    Text(
+                        text = countdownLabel,
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        color = tone.fg,
+                        style = ComposeTextStyle(fontFeatureSettings = "tnum"),
+                    )
+                }
+
+                Text(
+                    text = milestone.title,
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontSize = 21.sp,
+                        lineHeight = 26.sp,
+                        color = SlotOneColors.InkPrimary,
+                    ),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+
+                val meta = listOfNotNull(
+                    dateRangeLabel,
+                    milestone.detail.takeIf { it.isNotBlank() },
+                ).joinToString(" · ")
+                Text(
+                    text = meta,
+                    fontSize = 12.5.sp,
+                    color = SlotOneColors.InkSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = "Inspect milestone date",
+                tint = SlotOneColors.InkSubtle,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        HorizontalDivider(thickness = 0.75.dp, color = tone.border)
+    }
+}
+
+@Composable
+private fun KeyDatesAlmanac(
+    milestones: List<MilestoneStatus>,
+    totalCount: Int,
+    showAll: Boolean,
+    onToggleShowAll: () -> Unit,
+    onInspectDate: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "WINTER 2026–27 ALMANAC",
+                modifier = Modifier.semantics { heading() },
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+                color = SlotOneColors.InkMuted,
+            )
+            EditorialActionText(
+                label = if (showAll) "Upcoming" else "All ($totalCount)",
+                color = SlotOneColors.Accent,
+                onClick = onToggleShowAll,
+            )
+        }
+
+        HorizontalDivider(
+            thickness = 0.75.dp,
+            color = SlotOneColors.HairlineStrong.copy(alpha = 0.75f),
+        )
+
+        milestones.forEachIndexed { idx, status ->
+            val milestone = status.milestone
+            val tone = milestone.category.tone(isSwap = status.isSwap)
+            val startLabel = remember(milestone.startDate) { TimetableEngine.formatShortDate(milestone.startDate) }
+            val endLabel = remember(milestone.endDate) {
+                milestone.endDate?.let { TimetableEngine.formatShortDate(it) }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(if (status.isActiveNow) tone.bg.copy(alpha = 0.5f) else Color.Transparent)
+                    .clickable(role = Role.Button) { onInspectDate(milestone.startDate) }
+                    .padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Column(
+                    modifier = Modifier.width(58.dp),
+                    verticalArrangement = Arrangement.spacedBy(1.dp),
+                ) {
+                    Text(
+                        text = startLabel,
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = if (status.isPast) FontWeight.Normal else FontWeight.SemiBold,
+                        color = if (status.isPast) SlotOneColors.InkMuted else SlotOneColors.InkPrimary,
+                        style = ComposeTextStyle(fontFeatureSettings = "tnum"),
+                        maxLines = 1,
+                    )
+                    if (endLabel != null) {
+                        Text(
+                            text = "– $endLabel",
+                            fontSize = 10.5.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = SlotOneColors.InkSubtle,
+                            style = ComposeTextStyle(fontFeatureSettings = "tnum"),
+                            maxLines = 1,
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .width(2.5.dp)
+                        .height(24.dp)
+                        .clip(CircleShape)
+                        .background(if (status.isPast) SlotOneColors.HairlineStrong else tone.dot),
+                )
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = milestone.title,
+                        fontSize = 14.sp,
+                        fontWeight = if (status.isActiveNow) FontWeight.Bold else FontWeight.Medium,
+                        color = if (status.isPast) SlotOneColors.InkMuted else SlotOneColors.InkPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (milestone.detail.isNotBlank()) {
+                        Text(
+                            text = milestone.detail,
+                            fontSize = 12.sp,
+                            color = SlotOneColors.InkMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+
+                Text(
+                    text = status.badgeText,
+                    fontSize = 11.5.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = if (status.isActiveNow) FontWeight.Bold else FontWeight.Medium,
+                    color = if (status.isPast) SlotOneColors.InkSubtle else tone.fg,
+                    style = ComposeTextStyle(fontFeatureSettings = "tnum"),
+                    maxLines = 1,
+                )
+            }
+
+            if (idx < milestones.lastIndex) {
+                HorizontalDivider(thickness = 0.55.dp, color = SlotOneColors.Hairline)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LegendDot(label: String, color: Color) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(6.dp)
+                .size(5.dp)
                 .clip(CircleShape)
                 .background(color),
         )
         Text(
             text = label,
-            fontSize = 10.sp,
+            fontSize = 10.5.sp,
             fontWeight = FontWeight.Medium,
             color = SlotOneColors.InkMuted,
             maxLines = 1,
@@ -1931,7 +2603,7 @@ private fun LegendDotItem(label: String, color: Color) {
 }
 
 @Composable
-private fun LegendPillItem(label: String, color: Color) {
+private fun LegendBand(label: String, fill: Color, accent: Color) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1939,13 +2611,14 @@ private fun LegendPillItem(label: String, color: Color) {
         Box(
             modifier = Modifier
                 .width(12.dp)
-                .height(5.dp)
-                .clip(CircleShape)
-                .background(color.copy(alpha = 0.85f)),
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(fill)
+                .border(0.75.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(3.dp)),
         )
         Text(
             text = label,
-            fontSize = 10.sp,
+            fontSize = 10.5.sp,
             fontWeight = FontWeight.Medium,
             color = SlotOneColors.InkMuted,
             maxLines = 1,
@@ -1954,7 +2627,7 @@ private fun LegendPillItem(label: String, color: Color) {
 }
 
 @Composable
-private fun LegendSwapItem(label: String, color: Color) {
+private fun LegendSwap(label: String, color: Color) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -1962,13 +2635,13 @@ private fun LegendSwapItem(label: String, color: Color) {
         Text(
             text = "↪",
             fontSize = 10.5.sp,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.Bold,
             color = color,
             maxLines = 1,
         )
         Text(
             text = label,
-            fontSize = 10.sp,
+            fontSize = 10.5.sp,
             fontWeight = FontWeight.Medium,
             color = SlotOneColors.InkMuted,
             maxLines = 1,
@@ -1977,20 +2650,20 @@ private fun LegendSwapItem(label: String, color: Color) {
 }
 
 @Composable
-private fun LegendDiamondItem(label: String, color: Color) {
+private fun LegendDiamond(label: String, color: Color) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(5.5.dp)
+                .size(4.5.dp)
                 .rotate(45f)
                 .background(color),
         )
         Text(
             text = label,
-            fontSize = 10.sp,
+            fontSize = 10.5.sp,
             fontWeight = FontWeight.Medium,
             color = SlotOneColors.InkMuted,
             maxLines = 1,
